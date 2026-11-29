@@ -1211,4 +1211,15 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_cpu_vram_cycles), sizeof(m_cpu_vram_cycles));
     else
         m_cpu_vram_cycles = 0;
+
+    m_address_register &= 0x1F;
+    m_vpos = CLAMP(m_vpos, 0, HUC6260_LINES - 1);
+    m_v_state = CLAMP(m_v_state, 0, HuC6270_VERTICAL_STATE_COUNT - 1);
+    m_h_state = CLAMP(m_h_state, 0, HuC6270_HORIZONTAL_STATE_COUNT - 1);
+    m_line_buffer_index = CLAMP(m_line_buffer_index, 0, HUC6270_MAX_BACKGROUND_WIDTH);
+    if ((m_h_state == HuC6270_HORIZONTAL_STATE_HDW) && (m_line_buffer_index >= HUC6270_MAX_BACKGROUND_WIDTH))
+        m_line_buffer_index = HUC6270_MAX_BACKGROUND_WIDTH - 1;
+    m_sprite_count = CLAMP(m_sprite_count, 0, HUC6270_SPRITES * 2);
+    if (m_active_line && ((m_vpos < HUC6270_ACTIVE_DISPLAY_START) || (m_vpos >= HUC6270_BOTTOM_BLANKING_START)))
+        m_active_line = false;
 }

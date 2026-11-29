@@ -210,7 +210,10 @@ void Audio::LoadState(std::istream& stream, int version)
     using namespace std;
     stream.read(reinterpret_cast<char*> (&m_cycle_counter), sizeof(m_cycle_counter));
     if (version >= 32)
+    {
         stream.read(reinterpret_cast<char*> (&m_sample_clock_counter), sizeof(m_sample_clock_counter));
+        m_sample_clock_counter %= GG_MASTER_CLOCK_RATE;
+    }
     else
         m_sample_clock_counter = 0;
     m_psg->LoadState(stream, version);

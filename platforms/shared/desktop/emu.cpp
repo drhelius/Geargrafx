@@ -788,7 +788,11 @@ void update_savestates_data(void)
         if (!geargrafx->GetSaveStateHeader(i + 1, dir, &emu_savestates[i]))
             continue;
 
-        if (emu_savestates[i].screenshot_size > 0)
+        size_t screenshot_expected_size = (size_t)emu_savestates[i].screenshot_width *
+            emu_savestates[i].screenshot_height * 4;
+
+        if ((emu_savestates[i].screenshot_size > 0) && (emu_savestates[i].screenshot_size == screenshot_expected_size) &&
+            (emu_savestates[i].screenshot_size <= 0x4000000))
         {
             emu_savestates_screenshots[i].data = new u8[emu_savestates[i].screenshot_size];
             emu_savestates_screenshots[i].size = emu_savestates[i].screenshot_size;

@@ -540,7 +540,7 @@ void Memory::LoadState(std::istream& stream, int version, size_t end)
     u32 card_ram_read_size = serialized_card_ram_size;
     if (card_ram_read_size > sizeof(m_card_ram))
         card_ram_read_size = sizeof(m_card_ram);
-    m_card_ram_size = card_ram_read_size;
+    m_card_ram_size = card_ram_read_size & ~0x1FFFu;
     stream.read(reinterpret_cast<char*> (m_card_ram), sizeof(u8) * card_ram_read_size);
     if (serialized_card_ram_size > card_ram_read_size)
         stream.ignore(static_cast<streamsize>(serialized_card_ram_size - card_ram_read_size));

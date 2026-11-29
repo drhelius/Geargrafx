@@ -298,6 +298,7 @@ void Adpcm::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_length), sizeof(m_length));
     stream.read(reinterpret_cast<char*> (&m_sample), sizeof(m_sample));
     stream.read(reinterpret_cast<char*> (&m_step_index), sizeof(m_step_index));
+    m_step_index = MIN(m_step_index, 48);
     stream.read(reinterpret_cast<char*> (&m_adpcm_cycle_counter), sizeof(m_adpcm_cycle_counter));
 
     m_cycles_per_sample = CalculateCyclesPerSample(m_sample_rate & 0x0F);

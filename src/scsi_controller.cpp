@@ -1060,7 +1060,7 @@ void ScsiController::LoadState(std::istream& stream, int version)
         return;
 
     u32 max_data_buffer_offset = m_data_buffer.empty() ?
-        k_scsi_data_buffer_capacity : (u32)m_data_buffer.size();
+        k_scsi_data_buffer_capacity : (u32)m_data_buffer.size() - 1;
 
     if (m_data_buffer_offset > max_data_buffer_offset)
     {

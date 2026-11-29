@@ -587,10 +587,13 @@ void HuC6280PSG::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_channels[i].vol_right), sizeof(m_channels[i].vol_right));
         stream.read(reinterpret_cast<char*> (&m_channels[i].wave), sizeof(m_channels[i].wave));
         stream.read(reinterpret_cast<char*> (&m_channels[i].wave_index), sizeof(m_channels[i].wave_index));
+        m_channels[i].wave_index &= 0x1F;
         stream.read(reinterpret_cast<char*> (m_channels[i].wave_data), sizeof(m_channels[i].wave_data));
         stream.read(reinterpret_cast<char*> (&m_channels[i].noise_control), sizeof(m_channels[i].noise_control));
         stream.read(reinterpret_cast<char*> (&m_channels[i].noise_enabled), sizeof(m_channels[i].noise_enabled));
         stream.read(reinterpret_cast<char*> (&m_channels[i].noise_freq), sizeof(m_channels[i].noise_freq));
+        if (m_channels[i].noise_freq == 0)
+            m_channels[i].noise_freq = 32;
         stream.read(reinterpret_cast<char*> (&m_channels[i].noise_seed), sizeof(m_channels[i].noise_seed));
         stream.read(reinterpret_cast<char*> (&m_channels[i].noise_counter), sizeof(m_channels[i].noise_counter));
         stream.read(reinterpret_cast<char*> (&m_channels[i].counter), sizeof(m_channels[i].counter));
