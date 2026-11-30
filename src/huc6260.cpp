@@ -164,8 +164,7 @@ void HuC6260::InitGrayscalePalette(int palette)
 {
     for (int i = 0; i < 512; i++)
     {
-        const u8* color = m_rgba888_palette[palette][i];
-        u8 luma = (u8)(((299 * color[0]) + (587 * color[1]) + (114 * color[2]) + 500) / 1000);
+        u8 luma = (u8)(((k_huc6260_composite_luma[i] * 255) + 15) / 31);
         u8* gray = m_rgba888_palette[palette][512 + i];
 
         gray[0] = luma;
