@@ -139,6 +139,9 @@ private:
     void CropFrame(bool multiple_speeds);
     void SanitizeState();
     void LatchBlackAndWhite();
+    template <bool is_sgx, bool is_laseractive>
+    NO_INLINE bool ClockSplitLine(u32 cycles);
+    void SplitLine(bool is_laseractive);
     template <int BPP>
     void ApplyLowPassFilter(u8* buffer = NULL, int width = 0, int height = 0, int speed = -1);
     float GetLowPassAlpha(int speed);
@@ -169,6 +172,8 @@ private:
     bool m_multiple_speeds;
     bool m_scaled_width;
     bool m_active_line;
+    bool m_split_pending;
+    s32 m_split_pending_speed;
     s32 m_hpos;
     s32 m_vpos;
     s32 m_pixel_index;
@@ -218,6 +223,7 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
 static const int k_huc6260_total_lines[2] = { HUC6260_LINES - 1, HUC6260_LINES };
+static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };
 static const int k_huc6260_full_line_width[4] = { 342, 455, 683, 683 };
 static const int k_huc6260_line_width[2][4] = {
     { 256, 341, 512, 512 },

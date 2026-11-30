@@ -49,6 +49,7 @@ HuC6260::HuC6260(HuC6202* huc6202, HuC6280* huc6280, Random* random, LaserActive
     m_reset_value = -1;
     m_palette = 0;
     m_speed = HuC6260_SPEED_5_36_MHZ;
+    m_split_pending = false;
     m_bw = 0;
     m_bw_line = false;
     m_bw_enabled = true;
@@ -184,6 +185,7 @@ void HuC6260::Reset()
     m_clock_divider = 4;
     m_multiple_speeds = false;
     m_scaled_width = false;
+    m_split_pending = false;
     m_hpos = 0;
     m_vpos = 0;
     m_pixel_index = 0;
@@ -272,6 +274,12 @@ void HuC6260::WriteRegister(u16 address, u8 value)
 
             if (old_speed != m_speed)
             {
+                if (!m_split_pending)
+                {
+                    m_split_pending = true;
+                    m_split_pending_speed = old_speed;
+                }
+
                 m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
                 m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
                 m_multiple_speeds = true;
@@ -324,6 +332,48 @@ void HuC6260::WriteRegister(u16 address, u8 value)
             Debug("HuC6260 Write unused register");
             break;
     }
+}
+
+void HuC6260::SplitLine(bool is_laseractive)
+{
+    m_split_pending = false;
+
+    if (is_laseractive || !m_active_line || (m_split_pending_speed == m_speed))
+        return;
+
+    s32 old_divider = k_huc6260_divider[m_split_pending_speed];
+    s32 old_start = k_huc6260_line_start[m_overscan][m_split_pending_speed];
+    s32 old_width = k_huc6260_line_width[m_overscan][m_split_pending_speed];
+    s32 old_count = MIN(CLAMP(m_pixel_x + 1 - old_start, 0, old_width), m_pixel_index);
+    s32 row_start = m_pixel_index - old_count;
+
+    if (old_count == old_width)
+    {
+        m_pixel_x = k_huc6260_full_line_width[m_speed];
+        return;
+    }
+
+    u16 line[683];
+    memcpy(line, m_vce_buffer + row_start, old_count * sizeof(u16));
+
+    m_pixel_x = m_hpos / m_clock_divider;
+    s32 count = CLAMP(m_pixel_x + 1 - m_screen_start_x, 0, m_screen_end_x - m_screen_start_x);
+
+    for (s32 i = 0; i < count; i++)
+    {
+        u16 pixel = HUC6270_PIXEL_BLACK;
+
+        if (old_count > 0)
+        {
+            s32 position = (i * m_clock_divider) + (m_clock_divider >> 1);
+            pixel = line[MIN(position / old_divider, old_count - 1)];
+        }
+
+        m_vce_buffer[row_start + i] = pixel;
+    }
+
+    m_pixel_index = row_start + count;
+    m_line_speed[m_vpos - HUC6270_LINES_TOP_BLANKING] = m_speed;
 }
 
 void HuC6260::CalculateScreenBounds()

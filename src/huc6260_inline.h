@@ -35,12 +35,22 @@ INLINE void HuC6260::TraceVceEvent(u8 event)
 template <bool is_sgx, bool is_laseractive>
 INLINE bool HuC6260::Clock(u32 cycles)
 {
+    if (unlikely(m_split_pending))
+        return ClockSplitLine<is_sgx, is_laseractive>(cycles);
+
     if (m_clock_divider == 4)
         return ClockTemplate<is_sgx, is_laseractive, 4>(cycles);
     else if (m_clock_divider == 3)
         return ClockTemplate<is_sgx, is_laseractive, 3>(cycles);
     else
         return ClockTemplate<is_sgx, is_laseractive, 2>(cycles);
+}
+
+template <bool is_sgx, bool is_laseractive>
+NO_INLINE bool HuC6260::ClockSplitLine(u32 cycles)
+{
+    SplitLine(is_laseractive);
+    return Clock<is_sgx, is_laseractive>(cycles);
 }
 
 template <bool is_sgx, bool is_laseractive, int divider>
@@ -203,14 +213,15 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
                 TraceVceEvent(TRACE_VCE_VSYNC_END);
             }
 
-            if (!is_laseractive && m_vpos >= 14 && m_vpos < 256)
-                m_line_speed[m_vpos - 14] = m_speed;
             m_vpos++;
             if (m_vpos >= k_huc6260_total_lines[m_blur])
             {
                 m_vpos = 0;
                 m_blur = (m_control_register >> 2) & 0x01;
             }
+
+            if (!is_laseractive && m_vpos >= 14 && m_vpos < 256)
+                m_line_speed[m_vpos - 14] = m_speed;
 
             // End of active display
             if (!is_laseractive && (m_vpos == 256))
@@ -391,6 +402,7 @@ INLINE void HuC6260::SanitizeState()
     m_hsync = m_hsync ? true : false;
     m_vsync = m_vsync ? true : false;
     m_multiple_speeds = m_multiple_speeds ? true : false;
+    m_split_pending = false;
 
     for (int i = 0; i < 512; i++)
         m_color_table[i] &= 0x01FF;
