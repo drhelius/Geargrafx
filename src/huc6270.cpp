@@ -455,7 +455,7 @@ void HuC6270::EndOfLine()
     if(m_need_to_increment_raster_line)
         IncrementRasterLine();
 
-    if (m_vpos == m_huc6260->GetTotalLines())
+    if (m_vpos >= m_huc6260->GetTotalLines())
     {
         m_vpos = 0;
         m_line_scroll_frame++;

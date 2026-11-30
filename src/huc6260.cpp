@@ -267,8 +267,6 @@ void HuC6260::WriteRegister(u16 address, u8 value)
             // Control register
             m_control_register = value;
 
-            m_blur = (m_control_register >> 2) & 0x01;
-
             s32 old_speed = m_speed;
             m_speed = m_control_register & 0x03;
 

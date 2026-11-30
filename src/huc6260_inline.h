@@ -206,8 +206,11 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
             if (!is_laseractive && m_vpos >= 14 && m_vpos < 256)
                 m_line_speed[m_vpos - 14] = m_speed;
             m_vpos++;
-            if (m_vpos == k_huc6260_total_lines[m_blur])
+            if (m_vpos >= k_huc6260_total_lines[m_blur])
+            {
                 m_vpos = 0;
+                m_blur = (m_control_register >> 2) & 0x01;
+            }
 
             // End of active display
             if (!is_laseractive && (m_vpos == 256))
@@ -365,7 +368,7 @@ INLINE void HuC6260::SanitizeState()
 {
     m_color_table_address &= 0x01FF;
     m_speed = m_control_register & 0x03;
-    m_blur = (m_control_register >> 2) & 0x01;
+    m_blur &= 0x01;
     LatchBlackAndWhite();
 
     switch (m_speed)
