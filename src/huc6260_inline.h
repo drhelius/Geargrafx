@@ -90,16 +90,26 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
                     u16 win_2_width = m_huc6202->GetWindow2Width();
                     int in_win_1 = (win_1_width >= 0x40) && (m_pixel_x < win_1_width);
                     int in_win_2 = ((win_2_width >= 0x40) && (m_pixel_x < win_2_width)) << 1;
-                    u16 win_mode = (in_win_1 | in_win_2) << 14;
+                    int win_mode = (in_win_1 | in_win_2) << 4;
                     bool pixel_1_black = (pixel_1 & HUC6270_PIXEL_BLACK) != 0;
                     bool pixel_2_black = (pixel_2 & HUC6270_PIXEL_BLACK) != 0;
-                    u16 is_pixel_1_transparent = (!pixel_1_black && ((pixel_1 & 0x0F) == 0)) ? 0x2000 : 0;
-                    u16 is_pixel_2_transparent = (!pixel_2_black && ((pixel_2 & 0x0F) == 0)) ? 0x2000 : 0;
-                    u16 is_vdc_1_sprite = (pixel_1 & 0x100) << 4;
-                    u16 is_vdc_2_sprite = (pixel_2 & 0x100) << 4;
+                    int is_pixel_1_transparent = (!pixel_1_black && ((pixel_1 & 0x0F) == 0)) ? 0x02 : 0;
+                    int is_pixel_2_transparent = (!pixel_2_black && ((pixel_2 & 0x0F) == 0)) ? 0x08 : 0;
+                    int is_vdc_1_sprite = (pixel_1 >> 8) & 0x01;
+                    int is_vdc_2_sprite = (pixel_2 >> 6) & 0x04;
+                    int classification = is_vdc_1_sprite | is_pixel_1_transparent | is_vdc_2_sprite | is_pixel_2_transparent;
+                    u8 source = m_huc6202->GetSourceSelection()[win_mode | classification];
+                    u16 pixel = 0;
 
-                    m_vce_buffer_1[m_pixel_index] = (pixel_1_black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel_1] | m_bw)) | is_pixel_1_transparent | is_vdc_1_sprite | win_mode;
-                    m_vce_buffer_2[m_pixel_index] = (pixel_2_black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel_2] | m_bw)) | is_pixel_2_transparent | is_vdc_2_sprite;
+                    if (source == HuC6202::HuC6202_SOURCE_VDC_1)
+                        pixel = pixel_1;
+                    else if (source == HuC6202::HuC6202_SOURCE_VDC_2)
+                        pixel = pixel_2;
+
+                    if (pixel & HUC6270_PIXEL_BLACK)
+                        m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
+                    else
+                        m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
 
                     m_pixel_index++;
                 }
@@ -113,9 +123,9 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
                     if (m_active_line && (m_pixel_x >= m_screen_start_x) && (m_pixel_x < m_screen_end_x))
                     {
                         if (pixel & HUC6270_PIXEL_BLACK)
-                            m_vce_buffer_1[m_pixel_index] = HUC6270_PIXEL_BLACK;
+                            m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
                         else
-                            m_vce_buffer_1[m_pixel_index] = m_color_table[pixel] | m_bw;
+                            m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
                         m_pixel_index++;
                     }
                 }
@@ -131,7 +141,7 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
 
                     int index = (m_vpos * 683) + m_pixel_x;
                     bool black = (pixel & HUC6270_PIXEL_BLACK) != 0;
-                    m_vce_buffer_1[index] = black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel & 0x1FF] | m_bw);
+                    m_vce_buffer[index] = black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel & 0x1FF] | m_bw);
 
                     if (black || pixel == 0x100)
                         m_laseractive_classification[index] = 3;
@@ -176,7 +186,7 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
                 {
                     for (int x = 0; x < 683; x++)
                     {
-                        m_vce_buffer_1[262 * 683 + x] = HUC6270_PIXEL_BLACK;
+                        m_vce_buffer[262 * 683 + x] = HUC6270_PIXEL_BLACK;
                         m_laseractive_classification[262 * 683 + x] = 3;
                     }
 
@@ -202,7 +212,7 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
             // End of active display
             if (!is_laseractive && (m_vpos == 256))
             {
-                RenderFrame<is_sgx>();
+                RenderFrame();
                 m_pixel_index = 0;
                 frame_ready = true;
             }
@@ -221,27 +231,16 @@ INLINE bool HuC6260::ClockTemplate(u32 cycles)
     return frame_ready;
 }
 
-template <bool is_sgx>
 INLINE void HuC6260::RenderFrame()
 {
     bool multiple_speeds = m_multiple_speeds;
 
     if (IsValidPointer(m_frame_buffer))
     {
-        if (is_sgx)
-        {
-            if (m_pixel_format == GG_PIXEL_RGB565)
-                RenderFrameTemplate<true, 2>();
-            else
-                RenderFrameTemplate<true, 4>();
-        }
+        if (m_pixel_format == GG_PIXEL_RGB565)
+            RenderFrameTemplate<2>();
         else
-        {
-            if (m_pixel_format == GG_PIXEL_RGB565)
-                RenderFrameTemplate<false, 2>();
-            else
-                RenderFrameTemplate<false, 4>();
-        }
+            RenderFrameTemplate<4>();
 
         if (multiple_speeds)
             AdjustForMultipleDividers();
@@ -291,7 +290,7 @@ INLINE void HuC6260::RenderLaserActiveLine(int source_y)
         int source_x = (x + master_crop) / divider;
         source_x = CLAMP(source_x, 0, k_huc6260_full_line_width[speed] - 1);
         int source_index = source_y * 683 + source_x;
-        u16 color = m_vce_buffer_1[source_index];
+        u16 color = m_vce_buffer[source_index];
         m_laseractive_output_classification[x] = m_laseractive_classification[source_index];
 
         u8* destination = m_scale_buffer + x * 4;
@@ -323,91 +322,42 @@ INLINE void HuC6260::RenderLaserActiveLine(int source_y)
     }
 }
 
-template <bool is_sgx, int bytes_per_pixel>
+template <int bytes_per_pixel>
 void HuC6260::RenderFrameTemplate()
 {
     u8* palette888 = &m_rgba888_palette[m_palette][0][0];
     u16* palette565 = &m_rgb565_palette[m_palette][0];
     int frame_buffer_index = 0;
 
-    if (is_sgx)
+    for (int i = 0; i < m_pixel_index; i++)
     {
-        const u8* source_selection = m_huc6202->GetSourceSelection();
-
-        for (int i = 0; i < m_pixel_index; i++)
+        u16 final_pixel = m_vce_buffer[i];
+        if (final_pixel & HUC6270_PIXEL_BLACK)
         {
-            u16 pixel_1 = m_vce_buffer_1[i];
-            u16 pixel_2 = m_vce_buffer_2[i];
-            int win_mode = (pixel_1 >> 14) & 0x0003;
-            int classification = ((pixel_1 >> 12) & 0x03) | ((pixel_2 >> 10) & 0x0C);
-            u8 source = source_selection[(win_mode * 16) | classification];
-            u16 final_pixel = 0x100;
-
-            if (source == HuC6202::HuC6202_SOURCE_VDC_1)
-                final_pixel = pixel_1;
-            else if (source == HuC6202::HuC6202_SOURCE_VDC_2)
-                final_pixel = pixel_2;
-
-            if (final_pixel & HUC6270_PIXEL_BLACK)
-            {
-                if (bytes_per_pixel == 2)
-                {
-                    u16* dst = reinterpret_cast<u16*>(m_frame_buffer + frame_buffer_index);
-                    *dst = 0;
-                }
-                else
-                {
-                    u8* dst = m_frame_buffer + frame_buffer_index;
-                    dst[0] = 0;
-                    dst[1] = 0;
-                    dst[2] = 0;
-                    dst[3] = 255;
-                }
-            }
-            else if (bytes_per_pixel == 2)
+            if (bytes_per_pixel == 2)
             {
                 u16* dst = reinterpret_cast<u16*>(m_frame_buffer + frame_buffer_index);
-                *dst = palette565[final_pixel & 0x3FF];
+                *dst = 0;
             }
             else
             {
-                memcpy(m_frame_buffer + frame_buffer_index, palette888 + ((final_pixel & 0x3FF) * 4), 4);
+                u8* dst = m_frame_buffer + frame_buffer_index;
+                dst[0] = 0;
+                dst[1] = 0;
+                dst[2] = 0;
+                dst[3] = 255;
             }
-            frame_buffer_index += bytes_per_pixel;
         }
-    }
-    else
-    {
-        for (int i = 0; i < m_pixel_index; i++)
+        else if (bytes_per_pixel == 2)
         {
-            u16 final_pixel = m_vce_buffer_1[i];
-            if (final_pixel & HUC6270_PIXEL_BLACK)
-            {
-                if (bytes_per_pixel == 2)
-                {
-                    u16* dst = reinterpret_cast<u16*>(m_frame_buffer + frame_buffer_index);
-                    *dst = 0;
-                }
-                else
-                {
-                    u8* dst = m_frame_buffer + frame_buffer_index;
-                    dst[0] = 0;
-                    dst[1] = 0;
-                    dst[2] = 0;
-                    dst[3] = 255;
-                }
-            }
-            else if (bytes_per_pixel == 2)
-            {
-                u16* dst = reinterpret_cast<u16*>(m_frame_buffer + frame_buffer_index);
-                *dst = palette565[final_pixel];
-            }
-            else
-            {
-                memcpy(m_frame_buffer + frame_buffer_index, palette888 + (final_pixel * 4), 4);
-            }
-            frame_buffer_index += bytes_per_pixel;
+            u16* dst = reinterpret_cast<u16*>(m_frame_buffer + frame_buffer_index);
+            *dst = palette565[final_pixel];
         }
+        else
+        {
+            memcpy(m_frame_buffer + frame_buffer_index, palette888 + (final_pixel * 4), 4);
+        }
+        frame_buffer_index += bytes_per_pixel;
     }
 }
 

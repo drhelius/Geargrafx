@@ -130,9 +130,8 @@ private:
     void AdjustForMultipleDividers();
     template <bool is_sgx, bool is_laseractive, int divider>
     bool ClockTemplate(u32 cycles);
-    template <bool is_sgx>
     void RenderFrame();
-    template <bool SGX, int BPP>
+    template <int BPP>
     void RenderFrameTemplate();
     void CalculateScreenBounds();
     void ResetCrop();
@@ -162,8 +161,7 @@ private:
     u16 m_color_table[512] = {};
     u8* m_frame_buffer;
     alignas(u16) u8 m_scale_buffer[2048 * 512 * 4] = {};
-    u16 m_vce_buffer_1[1024 * 512] = {};
-    u16 m_vce_buffer_2[1024 * 512] = {};
+    u16 m_vce_buffer[1024 * 512] = {};
     s32 m_line_speed[HUC6260_LINES] = {};
     u8 m_laseractive_classification[683 * HUC6260_LINES] = {};
     u8 m_laseractive_output_classification[HUC6260_LASERACTIVE_WIDTH] = {};
