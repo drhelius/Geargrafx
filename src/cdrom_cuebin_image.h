@@ -33,7 +33,7 @@
 #define GG_CDROM_CUEBIN_KEEPALIVE_SECONDS 5
 #define GG_CDROM_CUEBIN_KEEPALIVE_SIZE 2352
 #define GG_CDROM_CUEBIN_PRELOAD_FULL_TRACK 0
-#define GG_CDROM_CUEBIN_OGG_CHUNK_SIZE (2352 * 4)
+#define GG_CDROM_CUEBIN_DECODED_CHUNK_SIZE (2352 * 4)
 #define GG_CDROM_CUEBIN_READAHEAD_QUEUE_SIZE 32
 
 struct GG_CdRomCueBinLoadOptions
@@ -48,7 +48,7 @@ struct GG_CdRomCueBinLoadOptions
 };
 
 class MediaFile;
-class OggVorbisDecoder;
+class AudioDecoder;
 
 typedef MediaFile* (*GG_CdRomCueFileResolver)(const char* reference, char* resolved_path,
     size_t resolved_path_size, void* user_data);
@@ -68,9 +68,9 @@ private:
         u8** chunks;
         u64* cached_chunk_indices;
         MediaFile* file;
-        OggVorbisDecoder* ogg_decoder;
+        AudioDecoder* audio_decoder;
         u64 decoded_pcm_size;
-        bool is_ogg;
+        bool is_decoded;
         bool is_wav;
         u64 wav_data_offset;
     };
@@ -134,6 +134,7 @@ private:
     bool OpenImgFile(ImgFile* img_file);
     bool ProcessFileFormat(ImgFile* img_file);
     bool ProcessOggFormat(ImgFile* img_file);
+    bool ProcessDecodedFormat(ImgFile* img_file, AudioDecoder* decoder);
     bool ProcessWavFormat(ImgFile* img_file);
     bool FindWavDataChunk(ImgFile* img_file, MediaFile& file);
     bool FindWavChunk(MediaFile& file, const char* id, u64* offset, u32* size);

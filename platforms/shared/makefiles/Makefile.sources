@@ -93,6 +93,7 @@ SOURCES_CXX := \
     $(SRC_DIR)/media_file_slice.cpp \
     $(SRC_DIR)/mmi_archive.cpp \
     $(SRC_DIR)/ogg_vorbis_decoder.cpp \
+    $(SRC_DIR)/flac_decoder.cpp \
     $(SRC_DIR)/cdrom_image.cpp \
     $(SRC_DIR)/cdrom_media.cpp \
     $(SRC_DIR)/cdrom.cpp \

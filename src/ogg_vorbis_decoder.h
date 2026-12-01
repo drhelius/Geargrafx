@@ -21,20 +21,17 @@
 #define OGG_VORBIS_DECODER_H
 
 #include <stddef.h>
-#include "types.h"
+#include "audio_decoder.h"
 
-class MediaFile;
-
-class OggVorbisDecoder
+class OggVorbisDecoder : public AudioDecoder
 {
 public:
     OggVorbisDecoder();
-    ~OggVorbisDecoder();
-
-    bool Open(MediaFile* file, const char* path);
-    void Close();
-    bool ReadPcm(u64 offset, u8* buffer, u32 size);
-    u64 GetFrameCount() const;
+    virtual ~OggVorbisDecoder();
+    virtual bool Open(MediaFile* file, const char* path) override;
+    virtual void Close() override;
+    virtual bool ReadPcm(u64 offset, u8* buffer, u32 size) override;
+    virtual u64 GetFrameCount() const override;
 
 private:
     struct DecoderState;

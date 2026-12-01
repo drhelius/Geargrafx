@@ -280,6 +280,9 @@
     <ClCompile Include="..\..\src\ogg_vorbis_decoder.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\flac_decoder.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\cdrom_image.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -751,6 +754,12 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\ogg_vorbis_decoder.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\audio_decoder.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\flac_decoder.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\cdrom_image.h">

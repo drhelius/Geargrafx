@@ -27,7 +27,15 @@
 #include "cdrom_common.h"
 #include "media_file.h"
 #include "ogg_vorbis_decoder.h"
+#include "flac_decoder.h"
 #include "crc.h"
+
+static const char* const k_cuebin_unsupported_audio_extensions[] =
+{
+    "opus", "mp3", "mp2", "mpc", "m4a", "aac", "wma", "ape", "wv", "tta", "tak", "aif", "aiff", "aifc"
+};
+static const size_t k_cuebin_unsupported_audio_extension_count =
+    sizeof(k_cuebin_unsupported_audio_extensions) / sizeof(k_cuebin_unsupported_audio_extensions[0]);
 
 CdRomCueBinImage::CdRomCueBinImage() : CdRomImage()
 {
@@ -488,9 +496,9 @@ void CdRomCueBinImage::InitImgFile(ImgFile* img_file)
     img_file->chunks = NULL;
     img_file->cached_chunk_indices = NULL;
     InitPointer(img_file->file);
-    InitPointer(img_file->ogg_decoder);
+    InitPointer(img_file->audio_decoder);
     img_file->decoded_pcm_size = 0;
-    img_file->is_ogg = false;
+    img_file->is_decoded = false;
     img_file->is_wav = false;
     img_file->wav_data_offset = 0;
 }
@@ -522,7 +530,7 @@ void CdRomCueBinImage::DestroyImgFile(ImgFile* img_file)
     if (!IsValidPointer(img_file))
         return;
 
-    SafeDelete(img_file->ogg_decoder);
+    SafeDelete(img_file->audio_decoder);
     SafeDelete(img_file->file);
 
     if (IsValidPointer(img_file->chunks))
@@ -582,10 +590,10 @@ bool CdRomCueBinImage::OpenImgFile(ImgFile* img_file)
     if (!IsValidPointer(img_file) || !IsValidPointer(img_file->file_path))
         return false;
 
-    SafeDelete(img_file->ogg_decoder);
+    SafeDelete(img_file->audio_decoder);
     SafeDelete(img_file->file);
     img_file->decoded_pcm_size = 0;
-    img_file->is_ogg = false;
+    img_file->is_decoded = false;
     img_file->is_wav = false;
     img_file->wav_data_offset = 0;
     if (!IsValidPointer(m_file_resolver))
@@ -638,22 +646,52 @@ bool CdRomCueBinImage::ProcessFileFormat(ImgFile* img_file)
 
     if ((extension == "ogg") || (extension == "oga"))
         return ProcessOggFormat(img_file);
+    else if (extension == "flac")
+        return ProcessDecodedFormat(img_file, new FlacDecoder);
     else if (extension == "wav")
         return ProcessWavFormat(img_file);
+
+    for (size_t i = 0; i < k_cuebin_unsupported_audio_extension_count; i++)
+    {
+        if (extension == k_cuebin_unsupported_audio_extensions[i])
+        {
+            Error("Unsupported audio file format %s. CUE audio tracks can use raw BIN, WAV, FLAC or Ogg Vorbis files", img_file->file_path);
+            return false;
+        }
+    }
 
     return true;
 }
 
 bool CdRomCueBinImage::ProcessOggFormat(ImgFile* img_file)
 {
-    Debug("Ogg Vorbis file detected: %s", img_file->file_path);
-
     if (!IsValidPointer(img_file->file))
         return false;
 
-    OggVorbisDecoder* decoder = new OggVorbisDecoder;
+    u8 page[27];
+    u8 packet[8];
+    bool has_packet = img_file->file->Seek(0) && (img_file->file->Read(page, 27) == 27) && (memcmp(page, "OggS", 4) == 0) &&
+        img_file->file->Seek(27 + page[26]) && (img_file->file->Read(packet, 8) == 8);
 
-    if (!decoder->Open(img_file->file, img_file->file_path))
+    if (has_packet && (memcmp(packet, "OpusHead", 8) == 0))
+    {
+        Error("Unsupported audio file format %s (Ogg Opus). CUE audio tracks can use raw BIN, WAV, FLAC or Ogg Vorbis files", img_file->file_path);
+        return false;
+    }
+
+    if (has_packet && (memcmp(packet, "\x7F" "FLAC", 5) == 0))
+    {
+        Debug("Ogg FLAC file detected: %s", img_file->file_path);
+        return ProcessDecodedFormat(img_file, new FlacDecoder);
+    }
+
+    Debug("Ogg Vorbis file detected: %s", img_file->file_path);
+    return ProcessDecodedFormat(img_file, new OggVorbisDecoder);
+}
+
+bool CdRomCueBinImage::ProcessDecodedFormat(ImgFile* img_file, AudioDecoder* decoder)
+{
+    if (!IsValidPointer(img_file->file) || !img_file->file->Seek(0) || !decoder->Open(img_file->file, img_file->file_path))
     {
         SafeDelete(decoder);
         return false;
@@ -668,17 +706,17 @@ bool CdRomCueBinImage::ProcessOggFormat(ImgFile* img_file)
 
     if ((sector_count == 0) || (sector_count > (0xFFFFFFFFULL / 2352)))
     {
-        Error("Decoded Ogg Vorbis file %s is too large", img_file->file_path);
+        Error("Decoded audio file %s is too large", img_file->file_path);
         SafeDelete(decoder);
         return false;
     }
 
-    img_file->ogg_decoder = decoder;
+    img_file->audio_decoder = decoder;
     img_file->decoded_pcm_size = decoded_pcm_size;
     img_file->file_size = (u32)(sector_count * 2352);
-    img_file->is_ogg = true;
+    img_file->is_decoded = true;
 
-    Debug("Ogg Vorbis virtual PCM size: %llu bytes, %llu sector(s)", (unsigned long long)decoded_pcm_size, (unsigned long long)sector_count);
+    Debug("Decoded audio virtual PCM size: %llu bytes, %llu sector(s)", (unsigned long long)decoded_pcm_size, (unsigned long long)sector_count);
 
     return true;
 }
@@ -721,9 +759,16 @@ bool CdRomCueBinImage::ProcessWavFormat(ImgFile* img_file)
         return false;
     }
 
+    u16 format_tag = read_u16_le(format);
     u16 channels = read_u16_le(format + 2);
     u32 sample_rate = read_u32_le(format + 4);
     u16 bits_per_sample = read_u16_le(format + 14);
+
+    if ((format_tag != 0x0001) && (format_tag != 0xFFFE))
+    {
+        Error("Unsupported audio file format %s (WAV format tag %04Xh). WAV audio tracks must be PCM", img_file->file_path, format_tag);
+        return false;
+    }
 
     if (sample_rate != 44100 || bits_per_sample != 16 || channels != 2)
     {
@@ -801,8 +846,8 @@ bool CdRomCueBinImage::SetupFileChunks(ImgFile* img_file)
 
     img_file->chunk_size = m_load_options.chunk_size;
 
-    if (img_file->is_ogg)
-        img_file->chunk_size = MIN(img_file->chunk_size, GG_CDROM_CUEBIN_OGG_CHUNK_SIZE);
+    if (img_file->is_decoded)
+        img_file->chunk_size = MIN(img_file->chunk_size, GG_CDROM_CUEBIN_DECODED_CHUNK_SIZE);
 
     if (img_file->chunk_size == 0)
     {
@@ -810,9 +855,9 @@ bool CdRomCueBinImage::SetupFileChunks(ImgFile* img_file)
         return false;
     }
 
-    if (img_file->is_ogg && ((img_file->chunk_size & 3) != 0))
+    if (img_file->is_decoded && ((img_file->chunk_size & 3) != 0))
     {
-        Error("Ogg Vorbis chunk size must be aligned to 4 bytes: %u", img_file->chunk_size);
+        Error("Decoded audio chunk size must be aligned to 4 bytes: %u", img_file->chunk_size);
         return false;
     }
 
@@ -1099,13 +1144,13 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
             continue;
         }
 
-        if (f.img_file->is_ogg)
+        if (f.img_file->is_decoded)
         {
             for (size_t j = 0; j < f.tracks.size(); j++)
             {
                 if (f.tracks[j].type != GG_CDROM_AUDIO_TRACK)
                 {
-                    Error("Ogg Vorbis file %s cannot be used by data track %u", f.img_file->file_path, f.tracks[j].number);
+                    Error("Compressed audio file %s cannot be used by data track %u", f.img_file->file_path, f.tracks[j].number);
                     return false;
                 }
             }
@@ -1372,11 +1417,11 @@ bool CdRomCueBinImage::LoadChunkUnlocked(ImgFile* img_file, u64 chunk_index)
 
         u64 file_offset = CalculateFileOffset(img_file, chunk_index);
 
-        if (img_file->is_ogg)
+        if (img_file->is_decoded)
         {
-            if (!IsValidPointer(img_file->ogg_decoder))
+            if (!IsValidPointer(img_file->audio_decoder))
             {
-                Error("Cannot load Ogg Vorbis chunk - Decoder is not open for %s", img_file->file_path);
+                Error("Cannot load decoded audio chunk - Decoder is not open for %s", img_file->file_path);
                 SafeDeleteArray(img_file->chunks[slot]);
                 return false;
             }
@@ -1397,9 +1442,9 @@ bool CdRomCueBinImage::LoadChunkUnlocked(ImgFile* img_file, u64 chunk_index)
 
             Debug("Decoding chunk %llu from %s", (unsigned long long)chunk_index, img_file->file_path);
 
-            if ((decode_size != 0) && !img_file->ogg_decoder->ReadPcm(file_offset, img_file->chunks[slot], decode_size))
+            if ((decode_size != 0) && !img_file->audio_decoder->ReadPcm(file_offset, img_file->chunks[slot], decode_size))
             {
-                Error("Failed to decode Ogg Vorbis chunk %llu from %s", (unsigned long long)chunk_index, img_file->file_path);
+                Error("Failed to decode audio chunk %llu from %s", (unsigned long long)chunk_index, img_file->file_path);
                 SafeDeleteArray(img_file->chunks[slot]);
                 return false;
             }
@@ -1632,14 +1677,14 @@ bool CdRomCueBinImage::KeepAliveFile()
 
     ImgFile* img_file = m_keep_alive_file;
 
-    if (IsValidPointer(img_file) && img_file->is_ogg)
+    if (IsValidPointer(img_file) && img_file->is_decoded)
         img_file = NULL;
 
     if (!IsValidPointer(img_file))
     {
         for (size_t i = 0; i < m_img_files.size(); i++)
         {
-            if (IsValidPointer(m_img_files[i]) && !m_img_files[i]->is_ogg)
+            if (IsValidPointer(m_img_files[i]) && !m_img_files[i]->is_decoded)
             {
                 img_file = m_img_files[i];
                 break;

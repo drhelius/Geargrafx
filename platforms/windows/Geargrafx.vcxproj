@@ -31,6 +31,7 @@
     <ClCompile Include="..\..\src\media_file_slice.cpp" />
     <ClCompile Include="..\..\src\mmi_archive.cpp" />
     <ClCompile Include="..\..\src\ogg_vorbis_decoder.cpp" />
+    <ClCompile Include="..\..\src\flac_decoder.cpp" />
     <ClCompile Include="..\..\src\cdrom_image.cpp" />
     <ClCompile Include="..\..\src\media.cpp" />
     <ClCompile Include="..\..\src\cdrom_audio.cpp" />
@@ -190,6 +191,8 @@
     <ClInclude Include="..\..\src\media_file_slice.h" />
     <ClInclude Include="..\..\src\mmi_archive.h" />
     <ClInclude Include="..\..\src\ogg_vorbis_decoder.h" />
+    <ClInclude Include="..\..\src\audio_decoder.h" />
+    <ClInclude Include="..\..\src\flac_decoder.h" />
     <ClInclude Include="..\..\src\cdrom_image.h" />
     <ClInclude Include="..\..\src\crc.h" />
     <ClInclude Include="..\..\src\huc6202_inline.h" />
