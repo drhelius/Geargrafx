@@ -673,16 +673,17 @@ bool CdRomCueBinImage::ProcessOggFormat(ImgFile* img_file)
     bool has_packet = img_file->file->Seek(0) && (img_file->file->Read(page, 27) == 27) && (memcmp(page, "OggS", 4) == 0) &&
         img_file->file->Seek(27 + page[26]) && (img_file->file->Read(packet, 8) == 8);
 
-    if (has_packet && (memcmp(packet, "OpusHead", 8) == 0))
-    {
-        Error("Unsupported audio file format %s (Ogg Opus). CUE audio tracks can use raw BIN, WAV, FLAC or Ogg Vorbis files", img_file->file_path);
-        return false;
-    }
+    const char* unsupported = NULL;
 
-    if (has_packet && (memcmp(packet, "\x7F" "FLAC", 5) == 0))
+    if (has_packet && (memcmp(packet, "OpusHead", 8) == 0))
+        unsupported = "Ogg Opus";
+    else if (has_packet && (memcmp(packet, "\x7F" "FLAC", 5) == 0))
+        unsupported = "Ogg FLAC";
+
+    if (unsupported != NULL)
     {
-        Debug("Ogg FLAC file detected: %s", img_file->file_path);
-        return ProcessDecodedFormat(img_file, new FlacDecoder);
+        Error("Unsupported audio file format %s (%s). CUE audio tracks can use raw BIN, WAV, FLAC or Ogg Vorbis files", img_file->file_path, unsupported);
+        return false;
     }
 
     Debug("Ogg Vorbis file detected: %s", img_file->file_path);
@@ -750,7 +751,7 @@ bool CdRomCueBinImage::ProcessWavFormat(ImgFile* img_file)
 
     u64 format_offset = 0;
     u32 format_size = 0;
-    u8 format[16];
+    u8 format[40];
 
     if (!FindWavChunk(*img_file->file, "fmt ", &format_offset, &format_size) || (format_size < 16) ||
         (img_file->file->Read(format, 16) != 16))
@@ -764,7 +765,18 @@ bool CdRomCueBinImage::ProcessWavFormat(ImgFile* img_file)
     u32 sample_rate = read_u32_le(format + 4);
     u16 bits_per_sample = read_u16_le(format + 14);
 
-    if ((format_tag != 0x0001) && (format_tag != 0xFFFE))
+    if (format_tag == 0xFFFE)
+    {
+        if ((format_size < 40) || (img_file->file->Read(format + 16, 24) != 24))
+        {
+            Error("Failed to read extensible 'fmt ' chunk in WAV file %s", img_file->file_path);
+            return false;
+        }
+
+        format_tag = read_u16_le(format + 24);
+    }
+
+    if (format_tag != 0x0001)
     {
         Error("Unsupported audio file format %s (WAV format tag %04Xh). WAV audio tracks must be PCM", img_file->file_path, format_tag);
         return false;

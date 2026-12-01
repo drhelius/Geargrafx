@@ -23,9 +23,16 @@
 #include "media_file.h"
 #include "common.h"
 
+struct FlacStream
+{
+    MediaFile* file;
+    s64 start;
+};
+
 struct FlacDecoder::DecoderState
 {
     drflac* flac;
+    FlacStream stream;
 };
 
 static size_t flac_read_callback(void* user_data, void* buffer, size_t size)
@@ -33,13 +40,20 @@ static size_t flac_read_callback(void* user_data, void* buffer, size_t size)
     if ((user_data == NULL) || (buffer == NULL) || (size == 0))
         return 0;
 
-    MediaFile* file = static_cast<MediaFile*>(user_data);
-    s64 read = file->Read(buffer, (u64)size);
+    MediaFile* file = static_cast<FlacStream*>(user_data)->file;
+    size_t total = 0;
 
-    if ((read <= 0) || ((u64)read > (u64)size))
-        return 0;
+    while (total < size)
+    {
+        s64 read = file->Read((u8*)buffer + total, (u64)(size - total));
 
-    return (size_t)read;
+        if ((read <= 0) || ((u64)read > (u64)(size - total)))
+            break;
+
+        total += (size_t)read;
+    }
+
+    return total;
 }
 
 static drflac_bool32 flac_seek_callback(void* user_data, int offset, drflac_seek_origin origin)
@@ -47,13 +61,28 @@ static drflac_bool32 flac_seek_callback(void* user_data, int offset, drflac_seek
     if (user_data == NULL)
         return DRFLAC_FALSE;
 
-    MediaFile* file = static_cast<MediaFile*>(user_data);
-    s64 base = (origin == drflac_seek_origin_current) ? file->Tell() : 0;
+    FlacStream* stream = static_cast<FlacStream*>(user_data);
+    s64 base = (origin == drflac_seek_origin_current) ? stream->file->Tell() : stream->start;
 
-    if ((base < 0) || ((base + offset) < 0))
+    if ((base < 0) || ((base + offset) < stream->start))
         return DRFLAC_FALSE;
 
-    return file->Seek(base + offset) ? DRFLAC_TRUE : DRFLAC_FALSE;
+    return stream->file->Seek(base + offset) ? DRFLAC_TRUE : DRFLAC_FALSE;
+}
+
+static s64 flac_skip_id3_tags(MediaFile* file)
+{
+    s64 start = 0;
+    u8 header[10];
+
+    while (file->Seek(start) && (file->Read(header, 10) == 10) && (memcmp(header, "ID3", 3) == 0))
+    {
+        u32 tag_size = ((u32)(header[6] & 0x7F) << 21) | ((u32)(header[7] & 0x7F) << 14) |
+            ((u32)(header[8] & 0x7F) << 7) | (u32)(header[9] & 0x7F);
+        start += 10 + tag_size + (((header[5] & 0x10) != 0) ? 10 : 0);
+    }
+
+    return start;
 }
 
 FlacDecoder::FlacDecoder()
@@ -77,16 +106,35 @@ bool FlacDecoder::Open(MediaFile* file, const char* path)
         return false;
     }
 
-    drflac* flac = drflac_open(flac_read_callback, flac_seek_callback, file, NULL);
+    s64 start = flac_skip_id3_tags(file);
+    u8 magic[4];
+    bool has_magic = file->Seek(start) && (file->Read(magic, 4) == 4);
 
-    if (flac == NULL)
+    if (has_magic && (memcmp(magic, "OggS", 4) == 0))
+    {
+        Error("Ogg FLAC file %s is not supported", path);
+        return false;
+    }
+
+    if (!has_magic || (memcmp(magic, "fLaC", 4) != 0) || !file->Seek(start))
     {
         Error("Invalid FLAC file %s", path);
         return false;
     }
 
     m_state = new DecoderState;
-    m_state->flac = flac;
+    m_state->stream.file = file;
+    m_state->stream.start = start;
+    m_state->flac = drflac_open(flac_read_callback, flac_seek_callback, &m_state->stream, NULL);
+
+    if (m_state->flac == NULL)
+    {
+        Error("Invalid FLAC file %s", path);
+        SafeDelete(m_state);
+        return false;
+    }
+
+    drflac* flac = m_state->flac;
 
     if ((flac->sampleRate != 44100) || (flac->channels != 2) || (flac->bitsPerSample != 16))
     {
