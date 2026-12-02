@@ -152,7 +152,7 @@ void gui_debug_window_cdrom(void)
     ImGui::TextColored(white, "%d", cdrom_media->GetSectorCount());
 
     u32 current_lba = cdrom_media->GetCurrentSector();
-    s32 current_track = cdrom_media->FindTrackFromLBA(current_lba, true);
+    s32 current_track = emu_is_media_loading() ? -1 : cdrom_media->FindTrackFromLBA(current_lba, true);
 
     ImGui::TextColored(violet, "HEAD LBA    "); ImGui::SameLine();
     ImGui::TextColored(white, "%06u", current_lba);
@@ -179,12 +179,14 @@ void gui_debug_window_cdrom_toc(void)
     ImGui::PushFont(gui_default_font);
 
     CdRomMedia* cdrom_media = emu_get_core()->GetCDROMMedia();
+    bool loading = emu_is_media_loading();
     const std::vector<CdRomImage::Track>& tracks = cdrom_media->GetTracks();
-    s32 current_track = cdrom_media->FindTrackFromLBA(cdrom_media->GetCurrentSector(), true);
+    size_t track_count = loading ? 0 : tracks.size();
+    s32 current_track = loading ? -1 : cdrom_media->FindTrackFromLBA(cdrom_media->GetCurrentSector(), true);
     int audio_tracks = 0;
     int data_tracks = 0;
 
-    for (size_t i = 0; i < tracks.size(); i++)
+    for (size_t i = 0; i < track_count; i++)
     {
         if (tracks[i].type == GG_CDROM_AUDIO_TRACK)
             audio_tracks++;
@@ -230,7 +232,7 @@ void gui_debug_window_cdrom_toc(void)
         ImGui::TableSetupColumn("FILE OFFSET", ImGuiTableColumnFlags_WidthFixed, 86.0f);
         ImGui::TableHeadersRow();
 
-        for (size_t i = 0; i < tracks.size(); i++)
+        for (size_t i = 0; i < track_count; i++)
         {
             const CdRomImage::Track& track = tracks[i];
             char start_msf[16];

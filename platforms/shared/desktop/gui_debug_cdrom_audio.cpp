@@ -158,7 +158,7 @@ void gui_debug_window_cdrom_audio(void)
     gui_debug_cdrom_audio_output(cdrom_audio, "Mute CD Audio");
 
     u32 current_lba = *cdrom_audio_state->CURRENT_LBA;
-    s32 current_track = cdrom_media->FindTrackFromLBA(current_lba, true);
+    s32 current_track = emu_is_media_loading() ? -1 : cdrom_media->FindTrackFromLBA(current_lba, true);
     const std::vector<CdRomImage::Track>& tracks = cdrom_media->GetTracks();
     const CdRomImage::Track* track = NULL;
 
