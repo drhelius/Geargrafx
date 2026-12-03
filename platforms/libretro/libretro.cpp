@@ -99,6 +99,8 @@ static bool ffwd_override_active = false;
 static int ffwd_message_frames = FFWD_MESSAGE_FRAMES;
 static int mouse_sensitivity = 5;
 static bool libretro_supports_bitmasks = false;
+static bool save_ram_check_pending = false;
+static bool save_ram_exposed = false;
 static GG_Keys avenue_pad_3_button = GG_KEY_NONE;
 static int joypad_current[MAX_PADS][MAX_BUTTONS];
 static int joypad_old[MAX_PADS][MAX_BUTTONS];
@@ -444,6 +446,12 @@ void retro_run(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &core_options_updated) && core_options_updated)
         check_variables();
 
+    if (save_ram_check_pending)
+    {
+        save_ram_check_pending = false;
+        save_ram_exposed = core->GetMemory()->IsBackupRamUsed();
+    }
+
     poll_input();
     apply_input();
 
@@ -632,6 +640,9 @@ bool retro_load_game(const struct retro_game_info *info)
 
     set_memory_maps();
 
+    save_ram_exposed = true;
+    save_ram_check_pending = true;
+
     bool achievements = true;
     environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
 
@@ -713,7 +724,9 @@ size_t retro_get_memory_size(unsigned id)
     switch (id)
     {
         case RETRO_MEMORY_SAVE_RAM:
-            return core->GetMemory()->GetBackupRAMSize();
+            if (!save_ram_exposed)
+                save_ram_exposed = core->GetMemory()->IsBackupRamUsed();
+            return save_ram_exposed ? core->GetMemory()->GetBackupRAMSize() : 0;
         case RETRO_MEMORY_SYSTEM_RAM:
             return core->GetMemory()->GetWorkingRAMSize();
         case RETRO_MEMORY_VIDEO_RAM:
