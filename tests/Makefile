@@ -66,24 +66,6 @@ all: $(TARGET)
 $(TARGET): $(OBJECTS)
 	$(CXX) -o $@ $(OBJECTS) $(LDFLAGS)
 
-READAHEAD_TEST_OBJECTS = cdrom_readahead_test.o cdrom_cuebin_readahead.o \
-    $(SRC_DIR)/cdrom_image.o $(SRC_DIR)/media_file.o $(SRC_DIR)/media_file_native.o \
-    $(SRC_DIR)/flac_decoder.o $(SRC_DIR)/ogg_vorbis_decoder.o \
-    $(DEPS_DIR)/libchdr/src/libchdr_flac.o $(DEPS_DIR)/minivorbis/minivorbis.o
-
-.PHONY: check-readahead
-check-readahead: cdrom-readahead-test
-	./cdrom-readahead-test
-
-cdrom-readahead-test: $(READAHEAD_TEST_OBJECTS)
-	$(CXX) -o $@ $^ $(LDFLAGS) -pthread
-
-cdrom_readahead_test.o: CPPFLAGS += -DGG_ENABLE_CDROM_CUEBIN_READAHEAD -fno-access-control -pthread
-cdrom_readahead_test.o: $(SRC_DIR)/cdrom_cuebin_image.h
-
-cdrom_cuebin_readahead.o: $(SRC_DIR)/cdrom_cuebin_image.cpp $(SRC_DIR)/cdrom_cuebin_image.h
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -DGG_ENABLE_CDROM_CUEBIN_READAHEAD -pthread -c -o $@ $<
-
 %.o: %.mm
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
 
@@ -94,4 +76,4 @@ cdrom_cuebin_readahead.o: $(SRC_DIR)/cdrom_cuebin_image.cpp $(SRC_DIR)/cdrom_cue
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 clean:
-	rm -f $(OBJECTS) $(TARGET) cdrom_readahead_test.o cdrom_cuebin_readahead.o cdrom-readahead-test
+	rm -f $(OBJECTS) $(TARGET)
