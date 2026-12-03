@@ -1351,7 +1351,7 @@ bool CdRomCueBinImage::ReadFromImgFile(ImgFile* img_file, u64 offset, u8* buffer
 
     {
 #if defined(GG_ENABLE_CDROM_CUEBIN_READAHEAD)
-        std::unique_lock<std::mutex> io_lock;
+        std::unique_lock<std::mutex> io_lock(img_file->io_mutex, std::defer_lock);
         std::unique_lock<std::mutex> cache_lock(m_chunk_mutex);
 #endif
 
@@ -1360,14 +1360,14 @@ bool CdRomCueBinImage::ReadFromImgFile(ImgFile* img_file, u64 offset, u8* buffer
         {
 #if defined(GG_ENABLE_CDROM_CUEBIN_READAHEAD)
             cache_lock.unlock();
-            io_lock = std::unique_lock<std::mutex>(img_file->io_mutex);
+            io_lock.lock();
 #endif
-            if (!LoadChunkWithFileLock(img_file, chunk_index))
+            if (!LoadChunkUnlocked(img_file, chunk_index))
             {
                 Error("Failed to load chunk %llu", (unsigned long long)chunk_index);
                 return false;
             }
-            if (crosses_chunk && !LoadChunkWithFileLock(img_file, chunk_index + 1))
+            if (crosses_chunk && !LoadChunkUnlocked(img_file, chunk_index + 1))
             {
                 Error("Failed to load chunk %llu", (unsigned long long)(chunk_index + 1));
                 return false;
@@ -1423,10 +1423,10 @@ bool CdRomCueBinImage::LoadChunk(ImgFile* img_file, u64 chunk_index)
     std::lock_guard<std::mutex> lock(img_file->io_mutex);
 #endif
 
-    return LoadChunkWithFileLock(img_file, chunk_index);
+    return LoadChunkUnlocked(img_file, chunk_index);
 }
 
-bool CdRomCueBinImage::LoadChunkWithFileLock(ImgFile* img_file, u64 chunk_index)
+bool CdRomCueBinImage::LoadChunkUnlocked(ImgFile* img_file, u64 chunk_index)
 {
     if (!IsValidPointer(img_file) || (chunk_index >= img_file->chunk_count))
         return false;

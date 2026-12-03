@@ -149,7 +149,7 @@ private:
     bool ParseCueFile(const char* cue_content);
     bool ReadFromImgFile(ImgFile* img_file, u64 offset, u8* buffer, u32 size);
     bool LoadChunk(ImgFile* img_file, u64 chunk_index);
-    bool LoadChunkWithFileLock(ImgFile* img_file, u64 chunk_index);
+    bool LoadChunkUnlocked(ImgFile* img_file, u64 chunk_index);
     u64 GetChunkSlot(const ImgFile* img_file, u64 chunk_index) const;
     bool IsChunkLoaded(const ImgFile* img_file, u64 chunk_index) const;
     u8* GetChunkData(const ImgFile* img_file, u64 chunk_index) const;
