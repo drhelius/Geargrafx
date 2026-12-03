@@ -1749,16 +1749,7 @@ bool CdRomCueBinImage::KeepAliveFile()
         return false;
 
     u8 buffer[GG_CDROM_CUEBIN_KEEPALIVE_SIZE];
-    s64 read = img_file->file->Read(buffer, read_size);
-
-    if (read > 0)
-    {
-        std::lock_guard<std::mutex> lock(m_chunk_mutex);
-        m_keep_alive_file = img_file;
-        return true;
-    }
-
-    return false;
+    return img_file->file->Read(buffer, read_size) > 0;
 }
 
 void CdRomCueBinImage::ResetReadAheadQueue()
