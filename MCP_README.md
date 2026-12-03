@@ -142,6 +142,34 @@ Get a desktop build of Geargrafx from the [downloads](README.md#downloads) or [b
 - **Linux:** `/path/to/geargrafx`
 - **Windows:** `C:/path/to/geargrafx.exe`
 
+### Plugin
+
+The Geargrafx plugin sets up the MCP server and installs the [Agent Skills](skills/README.md) in one step. It finds
+Geargrafx by itself, see the [plugin requirements](https://github.com/drhelius/agent-plugins#requirements).
+
+- **Claude Code:**
+
+  ```bash
+  claude plugin marketplace add drhelius/agent-plugins
+  claude plugin install geargrafx@drhelius
+  ```
+
+- **Codex:**
+
+  ```bash
+  codex plugin marketplace add drhelius/agent-plugins
+  codex plugin add geargrafx@drhelius
+  ```
+
+- **GitHub Copilot CLI:**
+
+  ```bash
+  copilot plugin marketplace add drhelius/agent-plugins
+  copilot plugin install geargrafx@drhelius
+  ```
+
+Use the manual setup below for HTTP mode, options such as `--headless` or `--mcp-router`, or other clients.
+
 ### STDIO Mode with Claude Code
 
 1. **Add the Geargrafx MCP server** using the CLI:
