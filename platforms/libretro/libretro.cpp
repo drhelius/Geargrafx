@@ -446,12 +446,6 @@ void retro_run(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &core_options_updated) && core_options_updated)
         check_variables();
 
-    if (save_ram_check_pending)
-    {
-        save_ram_check_pending = false;
-        save_ram_exposed = core->GetMemory()->IsBackupRamUsed();
-    }
-
     poll_input();
     apply_input();
 
@@ -464,6 +458,12 @@ void retro_run(void)
     audio_sample_count = 0;
     core->RunToVBlank(frame_buffer, audio_buf, &audio_sample_count);
     update_load_ffwd(visible);
+
+    if (save_ram_check_pending || !save_ram_exposed)
+    {
+        save_ram_check_pending = false;
+        save_ram_exposed = core->GetMemory()->IsBackupRamUsed();
+    }
 
     core->GetRuntimeInfo(runtime_info);
 
