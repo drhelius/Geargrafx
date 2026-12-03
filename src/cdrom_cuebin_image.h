@@ -67,6 +67,10 @@ private:
         u64 chunk_cache_count;
         u8** chunks;
         u64* cached_chunk_indices;
+        u8* chunk_buffer;
+#if defined(GG_ENABLE_CDROM_CUEBIN_READAHEAD)
+        std::mutex io_mutex;
+#endif
         MediaFile* file;
         AudioDecoder* audio_decoder;
         u64 decoded_pcm_size;
