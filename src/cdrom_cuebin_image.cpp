@@ -887,7 +887,7 @@ bool CdRomCueBinImage::SetupFileChunks(ImgFile* img_file)
         img_file->chunk_cache_count = MAX(2U, m_load_options.max_cached_chunks);
     }
 
-    const u64 max_chunk_count = (u64)SIZE_MAX / MAX(sizeof(u8*), sizeof(u64));
+    const u64 max_chunk_count = (u64)PTRDIFF_MAX / MAX(sizeof(u8*), sizeof(u64));
     if ((img_file->chunk_cache_count == 0) || (img_file->chunk_cache_count > max_chunk_count))
     {
         Error("Invalid chunk cache size for %s: %llu", img_file->file_path, (unsigned long long)img_file->chunk_cache_count);
