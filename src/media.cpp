@@ -812,7 +812,7 @@ bool Media::LoadMediaFromZipFile(const char* path, bool softpatching)
 
         Debug("ZIP Content - Filename: \"%s\", Comment: \"%s\", Uncompressed size: %u, Compressed size: %u", file_stat.m_filename, file_stat.m_comment, (unsigned int) file_stat.m_uncomp_size, (unsigned int) file_stat.m_comp_size);
 
-        string fn((const char*) file_stat.m_filename);
+        string fn = legacy_to_utf8(file_stat.m_filename);
         string extension = fn.substr(fn.find_last_of(".") + 1);
         transform(extension.begin(), extension.end(), extension.begin(), (int(*)(int)) tolower);
 

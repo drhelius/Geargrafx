@@ -228,7 +228,12 @@ MediaFile* CdRomCueBinImage::ResolveNormalFile(const char* reference, char* reso
     }
 
     strncpy_fit(resolved_path, path.c_str(), resolved_path_size);
-    return MediaFile::OpenFile(resolved_path);
+    MediaFile* file = MediaFile::OpenFile(resolved_path);
+
+    if (!IsValidPointer(file) && !is_valid_utf8(reference))
+        return ResolveNormalFile(legacy_to_utf8(reference).c_str(), resolved_path, resolved_path_size, user_data);
+
+    return file;
 }
 
 void CdRomCueBinImage::SetLoadOptions(const GG_CdRomCueBinLoadOptions& options)
