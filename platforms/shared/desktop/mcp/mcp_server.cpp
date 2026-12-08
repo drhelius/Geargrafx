@@ -534,7 +534,7 @@ json McpServer::BuildToolList()
             {"properties", {
                 {"stop_at_start", {
                     {"type", "boolean"},
-                    {"description", "Stop in the debugger before the first instruction; the answer's paused tells. Default: the Start Paused setting."}
+                    {"description", "Stop before the first instruction, in the debugger when it is on; the answer's paused tells. Default: the Start Paused setting."}
                 }}
             }},
             {"additionalProperties", false}
@@ -1092,7 +1092,7 @@ json McpServer::BuildToolList()
                 }},
                 {"stop_at_start", {
                     {"type", "boolean"},
-                    {"description", "Stop in the debugger before the first instruction; the answer's paused tells. Default: the Start Paused setting."}
+                    {"description", "Stop before the first instruction, in the debugger when it is on; the answer's paused tells. Default: the Start Paused setting."}
                 }}
             }},
             {"required", json::array({"file_path"})}

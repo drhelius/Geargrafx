@@ -43,7 +43,7 @@
 #endif
 
 static bool running = true;
-static bool paused_when_focus_lost = false;
+static bool paused_by_focus_loss = false;
 static bool window_settings_pending = false;
 static bool window_resizable = true;
 static bool load_ffwd_active = false;
@@ -162,9 +162,6 @@ int application_init(const ApplicationParams& params)
             Log("Auto-starting MCP server (mode: stdio)...");
         else
             Log("Auto-starting MCP server (mode: http, address: %s, port: %d)...", mcp_http_address, params.mcp_tcp_port);
-        config_debug.debug = true;
-        emu_set_overscan(config_debug.overscan);
-        emu_set_scanline_start_end(config_debug.scanline_start, config_debug.scanline_end);
         emu_mcp_set_transport(params.mcp_mode, params.mcp_tcp_port, mcp_http_address);
         emu_mcp_start();
     }
@@ -184,7 +181,7 @@ void application_apply_settings(void)
     else
         SDL_DisableScreenSaver();
 
-    paused_when_focus_lost = false;
+    paused_by_focus_loss = false;
     window_settings_pending = !config_emulator.fullscreen;
     bool was_fullscreen = (SDL_GetWindowFlags(application_sdl_window) & SDL_WINDOW_FULLSCREEN) != 0;
     application_trigger_fullscreen(config_emulator.fullscreen);
@@ -617,8 +614,9 @@ static void sdl_events_app(const SDL_Event* event)
         {
             display_use_vsync_if_enabled();
             if (config_emulator.pause_when_inactive && !emu_turbolink_is_active() && !emu_mcp_is_running() &&
-                !paused_when_focus_lost)
+                paused_by_focus_loss)
                 emu_resume();
+            paused_by_focus_loss = false;
             break;
         }
         case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -626,7 +624,7 @@ static void sdl_events_app(const SDL_Event* event)
             display_disable_vsync();
             if (config_emulator.pause_when_inactive && !emu_turbolink_is_active() && !emu_mcp_is_running())
             {
-                paused_when_focus_lost = emu_is_paused();
+                paused_by_focus_loss = !emu_is_paused();
                 emu_pause();
             }
             break;
