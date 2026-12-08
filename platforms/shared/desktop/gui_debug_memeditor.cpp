@@ -744,10 +744,10 @@ void MemEditor::DrawCursors()
     char region_text[32];
     char selection_text[32];
     char all_text[128];
-    char region_start[32];
-    char region_end[32];
-    char selection_start[32];
-    char selection_end[32];
+    char region_start[16];
+    char region_end[16];
+    char selection_start[16];
+    char selection_end[16];
     FormatAddress(m_mem_base_addr, region_start, sizeof(region_start));
     FormatAddress(m_mem_base_addr + m_mem_size - 1, region_end, sizeof(region_end));
     snprintf(region_text, sizeof(region_text), "%s-%s", region_start, region_end);

@@ -133,7 +133,7 @@ static void format_cdrom_signed_msf(s32 lba, char* buffer, size_t size)
 {
     if (lba < 0)
     {
-        char msf[16];
+        char msf[12];
         format_cdrom_msf((u32)-lba, msf, sizeof(msf));
         snprintf(buffer, size, "-%s", msf);
     }
