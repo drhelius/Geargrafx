@@ -67,10 +67,10 @@ void gui_debug_window_huc6270_background(int vdc)
 
     static bool show_grid[2] = { true, true };
     static bool show_screen[2] = { true, true };
-    static int zoom[2] = { 1, 1 };
+    int& zoom = config_debug.huc6270_background_zoom[vdc - 1];
     ImVec4 grid_color = dark_gray;
     grid_color.w = 0.3f;
-    float scale = k_scale_levels[zoom[vdc - 1]];
+    float scale = k_scale_levels[zoom];
     float size_h = 8.0f * screen_size_x * scale;
     float size_v = 8.0f * screen_size_y * scale;
     float spacing_h = 8.0f * scale;
@@ -86,7 +86,7 @@ void gui_debug_window_huc6270_background(int vdc)
         ImGui::TableNextColumn();
 
         ImGui::PushItemWidth(60.0f);
-        ImGui::Combo("Zoom##zoom_bg", &zoom[vdc - 1], "1x\0""1.5x\0""2x\0\0");
+        ImGui::Combo("Zoom##zoom_bg", &zoom, "1x\0""1.5x\0""2x\0\0");
         ImGui::Checkbox("Grid##grid_bg", &show_grid[vdc - 1]);
         ImGui::SameLine(0.0f, 20.0f);
         ImGui::TextColored(gray, "|");

@@ -191,6 +191,12 @@ static inline void process(config_Operation operation)
     CONFIG_INT_RANGE("Debug", "FontType", config_debug.font_type, 0, 0, 1);
     CONFIG_INT_RANGE("Debug", "FontSize", config_debug.font_size, 0, 0, 3);
     CONFIG_INT("Debug", "Scale", config_debug.scale, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270BackgroundZoom1", config_debug.huc6270_background_zoom[0], 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270SpritesZoom1", config_debug.huc6270_sprites_zoom[0], 0, 0, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270TilesZoom1", config_debug.huc6270_tiles_zoom[0], 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270BackgroundZoom2", config_debug.huc6270_background_zoom[1], 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270SpritesZoom2", config_debug.huc6270_sprites_zoom[1], 0, 0, 2);
+    CONFIG_INT_RANGE("Debug", "HuC6270TilesZoom2", config_debug.huc6270_tiles_zoom[1], 1, 0, 2);
     CONFIG_INT("Debug", "Overscan", config_debug.overscan, 0);
     CONFIG_INT("Debug", "ScanlineMode", config_debug.scanline_mode, 2);
     CONFIG_INT("Debug", "ScanlineStart", config_debug.scanline_start, 0);

@@ -58,11 +58,11 @@ void gui_debug_window_huc6270_tiles(int vdc)
     ImGui::Begin(title, show);
 
     static bool show_grid[2] = { true, true };
-    static int zoom[2] = { 1, 1 };
+    int& zoom = config_debug.huc6270_tiles_zoom[vdc - 1];
     static int palette[2] = { 0, 0 };
     ImVec4 grid_color = dark_gray;
     grid_color.w = 0.3f;
-    float scale = k_scale_levels[zoom[vdc - 1]];
+    float scale = k_scale_levels[zoom];
     float size_h = (float)TILE_TEXTURE_WIDTH * scale;
     float size_v = (float)TILE_TEXTURE_HEIGHT * scale;
     float spacing = 8.0f * scale;
@@ -75,7 +75,7 @@ void gui_debug_window_huc6270_tiles(int vdc)
         ImGui::TableNextColumn();
 
         ImGui::PushItemWidth(60.0f);
-        ImGui::Combo("Zoom##zoom_tiles", &zoom[vdc - 1], "1x\0""1.5x\0""2x\0\0");
+        ImGui::Combo("Zoom##zoom_tiles", &zoom, "1x\0""1.5x\0""2x\0\0");
         ImGui::PopItemWidth();
         ImGui::Checkbox("Show Grid##grid_tiles", &show_grid[vdc - 1]);
 

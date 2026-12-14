@@ -389,6 +389,9 @@ struct config_Debug
     int font_type;
     int font_size;
     int scale;
+    int huc6270_background_zoom[2];
+    int huc6270_sprites_zoom[2];
+    int huc6270_tiles_zoom[2];
     int overscan;
     int scanline_mode;
     int scanline_start;

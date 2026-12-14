@@ -63,7 +63,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
 
     static int selected_sprite[2] = {-1, -1};
     static bool sprites_only[2] = { false, false };
-    static int zoom[2] = { 0, 0 };
+    int& zoom = config_debug.huc6270_sprites_zoom[vdc - 1];
 
     if (ImGui::IsWindowAppearing())
         selected_sprite[vdc - 1] = -1;
@@ -128,7 +128,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
 
     ImGui::PopFont();
     ImGui::PushItemWidth(60.0f);
-    ImGui::Combo("Zoom##zoom_sprites", &zoom[vdc - 1], "1x\0""1.5x\0""2x\0\0");
+    ImGui::Combo("Zoom##zoom_sprites", &zoom, "1x\0""1.5x\0""2x\0\0");
     ImGui::PopItemWidth();
     ImGui::SameLine(0.0f, 20.0f);
     ImGui::TextColored(gray, "|");
@@ -138,7 +138,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
 
     emu_debug_sprite_layer_enabled[vdc - 1] = sprites_only[vdc - 1];
 
-    float screen_scale = k_scale_levels[zoom[vdc - 1]];
+    float screen_scale = k_scale_levels[zoom];
     float tex_h = (float)runtime.screen_width / (float)(SYSTEM_TEXTURE_WIDTH);
     float tex_v = (float)runtime.screen_height / (float)(SYSTEM_TEXTURE_HEIGHT);
 
