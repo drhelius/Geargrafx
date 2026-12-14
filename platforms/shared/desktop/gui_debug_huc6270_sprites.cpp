@@ -62,7 +62,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
     ImGui::Begin(title, show);
 
     static int selected_sprite[2] = {-1, -1};
-    static bool sprites_only[2] = { false, false };
+    bool& sprites_only = config_debug.huc6270_sprites_only[vdc - 1];
     int& zoom = config_debug.huc6270_sprites_zoom[vdc - 1];
 
     if (ImGui::IsWindowAppearing())
@@ -133,10 +133,8 @@ void gui_debug_window_huc6270_sprites(int vdc)
     ImGui::SameLine(0.0f, 20.0f);
     ImGui::TextColored(gray, "|");
     ImGui::SameLine(0.0f, 20.0f);
-    ImGui::Checkbox("Sprites Only##sprites_only", &sprites_only[vdc - 1]);
+    ImGui::Checkbox("Sprites Only##sprites_only", &sprites_only);
     ImGui::PushFont(gui_default_font);
-
-    emu_debug_sprite_layer_enabled[vdc - 1] = sprites_only[vdc - 1];
 
     float screen_scale = k_scale_levels[zoom];
     float tex_h = (float)runtime.screen_width / (float)(SYSTEM_TEXTURE_WIDTH);
@@ -172,7 +170,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
         ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav);
     ImVec2 p_screen = ImGui::GetCursorScreenPos();
 
-    if (sprites_only[vdc - 1])
+    if (sprites_only)
     {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
         ImVec2 screen_max = ImVec2(p_screen.x + screen_size.x, p_screen.y + screen_size.y);

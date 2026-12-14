@@ -1449,7 +1449,6 @@ static void init_debug(void)
         emu_debug_sprite_layer_buffer[i] = new u8[EMU_DEBUG_SPRITE_LAYER_WIDTH * EMU_DEBUG_SPRITE_LAYER_HEIGHT * 4];
         for (int j = 0; j < EMU_DEBUG_SPRITE_LAYER_WIDTH * EMU_DEBUG_SPRITE_LAYER_HEIGHT * 4; j++)
             emu_debug_sprite_layer_buffer[i][j] = 0;
-        emu_debug_sprite_layer_enabled[i] = false;
     }
 
     int tile_buf_size = 32 * 8 * 64 * 8 * 4;
@@ -1567,7 +1566,8 @@ static void update_debug_sprites(void)
         u16* vram = huc6270->GetVRAM();
         u16* sat = huc6270->GetSAT();
         u16* color_table = huc6260->GetColorTable();
-        bool layer = emu_debug_sprite_layer_enabled[vdc];
+        bool show = (vdc == 0) ? config_debug.show_huc6270_1_sprites : config_debug.show_huc6270_2_sprites;
+        bool layer = show && config_debug.huc6270_sprites_only[vdc];
         u8* layer_buffer = emu_debug_sprite_layer_buffer[vdc];
 
         if (layer)

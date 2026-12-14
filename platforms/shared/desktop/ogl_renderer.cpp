@@ -671,7 +671,7 @@ static void update_debug_textures(void)
                     GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) emu_debug_sprite_buffers[0][s]);
         }
 
-        if (emu_debug_sprite_layer_enabled[0])
+        if (config_debug.huc6270_sprites_only[0])
         {
             glBindTexture(GL_TEXTURE_2D, ogl_renderer_emu_debug_huc6270_sprite_layer[0]);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, EMU_DEBUG_SPRITE_LAYER_WIDTH, EMU_DEBUG_SPRITE_LAYER_HEIGHT,
@@ -688,7 +688,7 @@ static void update_debug_textures(void)
                     GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) emu_debug_sprite_buffers[1][s]);
         }
 
-        if (emu_debug_sprite_layer_enabled[1])
+        if (config_debug.huc6270_sprites_only[1])
         {
             glBindTexture(GL_TEXTURE_2D, ogl_renderer_emu_debug_huc6270_sprite_layer[1]);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, EMU_DEBUG_SPRITE_LAYER_WIDTH, EMU_DEBUG_SPRITE_LAYER_HEIGHT,
