@@ -726,7 +726,8 @@ bool emu_save_state_slot(int index)
 
     const char* dir = get_configurated_dir(config_emulator.savestates_dir_option, config_emulator.savestates_path.c_str());
     bool saved = geargrafx->SaveState(dir, index, true);
-    update_savestates_data();
+    if (index > 0)
+        update_savestates_data();
     return saved;
 }
 
@@ -736,9 +737,26 @@ bool emu_load_state_slot(int index)
         return false;
 
     const char* dir = get_configurated_dir(config_emulator.savestates_dir_option, config_emulator.savestates_path.c_str());
+    GG_SaveState_Header header = {};
+    if (index == 0 && !geargrafx->GetSaveStateHeader(index, dir, &header))
+        return false;
 
     if (!geargrafx->LoadState(dir, index))
         return false;
+
+    if (index == 0 && emu_is_paused() && header.screenshot_size > 0)
+    {
+        GG_Runtime_Info runtime;
+        geargrafx->GetRuntimeInfo(runtime);
+        if (header.screenshot_width == runtime.screen_width && header.screenshot_height == runtime.screen_height &&
+            header.screenshot_size == (u32)(runtime.screen_width * runtime.screen_height * 4))
+        {
+            GG_SaveState_Screenshot screenshot = {};
+            screenshot.data = emu_frame_buffer;
+            screenshot.size = header.screenshot_size;
+            geargrafx->GetSaveStateScreenshot(index, dir, &screenshot);
+        }
+    }
 
     emu_debug_state_restored();
     events_sync_input();
