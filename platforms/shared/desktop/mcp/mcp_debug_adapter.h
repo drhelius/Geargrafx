@@ -84,6 +84,7 @@ public:
     void StepOut();
     void StepFrame(int frames = 1);
     json Reset(const json& stop_at_start);
+    json SetResetValues(const json& arguments);
     void OverrideStart(const json& stop_at_start);
     void FinishStart(const json& stop_at_start, json& result);
     json GetDebugStatus();

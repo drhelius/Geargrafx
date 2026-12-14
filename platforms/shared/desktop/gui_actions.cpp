@@ -66,6 +66,7 @@ void gui_action_load_defaults(void)
     core->UnloadPacBios(GG_LASERACTIVE_REGION_US);
 
     config_load_defaults();
+    emu_set_reset_values(config_debug.reset);
     gui_apply_settings();
 
     emu_resume();

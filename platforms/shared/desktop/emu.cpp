@@ -26,6 +26,7 @@
 #include "geargrafx.h"
 #include "sound_queue.h"
 #include "config.h"
+#include "utils.h"
 #include "rewind.h"
 #include "runahead.h"
 #include "video_recorder.h"
@@ -73,6 +74,7 @@ enum Loading_Request_Type
 
 static bool debug_start_override = false;
 static bool debug_start_override_paused = false;
+static config_ResetValues reset_values;
 
 static std::atomic<int> loading_state(Loading_State_None);
 static std::thread loading_thread;
@@ -120,6 +122,7 @@ bool emu_init(GG_Input_Pump_Fn input_pump_fn)
 
     geargrafx = new GeargrafxCore();
     geargrafx->Init(input_pump_fn);
+    emu_set_reset_values(config_debug.reset);
     geargrafx->GetMedia()->SetTempPath(config_temp_path);
 
     turbolink_manager = new TurboLinkManager();
@@ -1075,19 +1078,19 @@ void emu_set_lowpass_filter(bool enabled, float intensity, float cutoff_mhz, boo
     geargrafx->GetHuC6260()->SetLowPassFilter(enabled, intensity, cutoff_mhz, speed_5_36, speed_7_16, speed_10_8);
 }
 
-void emu_set_memory_reset_values(int mpr, int wram, int card_ram, int arcade_card)
+const config_ResetValues& emu_get_reset_values(void)
 {
-    geargrafx->GetMemory()->SetResetValues(mpr, wram, card_ram, arcade_card);
+    return reset_values;
 }
 
-void emu_set_huc6260_color_table_reset_value(int value)
+void emu_set_reset_values(const config_ResetValues& values)
 {
-    geargrafx->GetHuC6260()->SetResetValue(value);
-}
-
-void emu_set_huc6280_registers_reset_value(int value)
-{
-    geargrafx->GetHuC6280()->SetResetValue(value);
+    reset_values = values;
+    geargrafx->GetMemory()->SetResetValues(get_reset_value(values.mpr), get_reset_value(values.ram),
+        get_reset_value(values.card_ram), get_reset_value(values.arcade_card));
+    geargrafx->GetHuC6260()->SetResetValue(get_reset_value(values.color_table));
+    geargrafx->GetHuC6280()->SetResetValue(get_reset_value(values.registers));
+    geargrafx->GetScsiController()->SetResetValue(values.scsi_read_delay == 1 ? 0 : -1);
 }
 
 void emu_set_console_type(GG_Console_Type console_type)

@@ -206,12 +206,13 @@ static inline void process(config_Operation operation)
     CONFIG_BOOL("Debug", "AutoDebugSettings", config_debug.auto_debug_settings, false);
 
     // Reset values
-    CONFIG_INT("Debug", "InitRam", config_debug.reset_ram, 1);
-    CONFIG_INT("Debug", "InitCardRam", config_debug.reset_card_ram, 1);
-    CONFIG_INT("Debug", "InitRegisters", config_debug.reset_registers, 0);
-    CONFIG_INT("Debug", "InitColorTable", config_debug.reset_color_table, 0);
-    CONFIG_INT("Debug", "InitMPR", config_debug.reset_mpr, 0);
-    CONFIG_INT("Debug", "InitArcadeCard", config_debug.reset_arcade_card, 1);
+    CONFIG_INT_RANGE("Debug", "InitRam", config_debug.reset.ram, 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitCardRam", config_debug.reset.card_ram, 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitRegisters", config_debug.reset.registers, 0, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitColorTable", config_debug.reset.color_table, 0, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitMPR", config_debug.reset.mpr, 0, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitArcadeCard", config_debug.reset.arcade_card, 1, 0, 2);
+    CONFIG_INT_RANGE("Debug", "InitScsiReadDelay", config_debug.reset.scsi_read_delay, 0, 0, 1);
 
     // Memory editors
     for (int i = 0; i < config_memory_editor_count; i++)

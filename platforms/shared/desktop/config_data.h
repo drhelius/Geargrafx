@@ -301,6 +301,17 @@ struct config_Hotkey
     char str[64];
 };
 
+struct config_ResetValues
+{
+    int registers;
+    int mpr;
+    int ram;
+    int card_ram;
+    int arcade_card;
+    int color_table;
+    int scsi_read_delay;
+};
+
 struct config_Debug
 {
     bool debug;
@@ -404,12 +415,7 @@ struct config_Debug
     int mem_editor_preview_endianess[config_memory_editor_count];
     bool mem_editor_uppercase_hex[config_memory_editor_count];
     bool mem_editor_gray_out_zeros[config_memory_editor_count];
-    int reset_ram;
-    int reset_card_ram;
-    int reset_registers;
-    int reset_color_table;
-    int reset_mpr;
-    int reset_arcade_card;
+    config_ResetValues reset;
 };
 
 EXTERN config_Emulator config_emulator;

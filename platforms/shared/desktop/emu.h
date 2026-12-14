@@ -32,6 +32,8 @@
 #define EMU_DEBUG_SPRITE_LAYER_WIDTH 1024
 #define EMU_DEBUG_SPRITE_LAYER_HEIGHT 512
 
+struct config_ResetValues;
+
 enum Debug_Command
 {
     Debug_Command_Continue,
@@ -137,9 +139,8 @@ EXTERN void emu_set_scanline_start_end(int start, int end);
 EXTERN void emu_set_laseractive_scanlines(int mode, int start, int end);
 EXTERN void emu_set_laseractive_pixels(int mode, int start, int end);
 EXTERN void emu_set_lowpass_filter(bool enabled, float intensity, float cutoff_mhz, bool speed_5_36, bool speed_7_16, bool speed_10_8);
-EXTERN void emu_set_memory_reset_values(int mpr, int wram, int card_ram, int arcade_card);
-EXTERN void emu_set_huc6260_color_table_reset_value(int value);
-EXTERN void emu_set_huc6280_registers_reset_value(int value);
+EXTERN const config_ResetValues& emu_get_reset_values(void);
+EXTERN void emu_set_reset_values(const config_ResetValues& values);
 EXTERN void emu_set_console_type(GG_Console_Type console_type);
 EXTERN void emu_set_cpu_overclock(int percent);
 EXTERN void emu_set_cdrom_type(GG_CDROM_Type cdrom_type);

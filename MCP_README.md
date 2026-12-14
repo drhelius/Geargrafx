@@ -86,6 +86,40 @@ A save state can be loaded at launch too, with `--load-state 1` for slot 1 or `-
 
 Headless mode is debug mode without rendering, so the debug output settings apply: screenshots use the output overscan and scanline count from the **Debug** menu instead of the ones in the **Video** menu. By default, overscan is disabled and all 242 scanlines are shown. Headless instances read these settings from the configuration file, so set them in the GUI with debug enabled. The same settings apply when the MCP server runs alongside the GUI, because MCP always runs in debug mode.
 
+### Reset Values
+
+Standalone and headless instances use the settings under **Debug → Reset Values**. To remove the random delay on the first valid CD-ROM read, set **SCSI Initial Read Delay** to **Zero**. The default is **Random**. Normal seek and transfer times still apply.
+
+For a reproducible start through MCP, launch Geargrafx without a media path and call `set_reset_values` before `load_media`. If media is already loaded, call `debug_reset` after changing the values. Loading a save state restores the delay recorded in that state.
+
+To fix only the SCSI delay, pass `{"scsi_read_delay":"zero"}`. To match the reset values used by libretro's **Deterministic Netplay**, pass the following arguments.
+
+```json
+{
+  "registers": "zero",
+  "mpr": "zero",
+  "ram": "zero",
+  "card_ram": "zero",
+  "arcade_card_ram": "zero",
+  "color_table": "zero",
+  "scsi_read_delay": "zero"
+}
+```
+
+| Argument | Affects | Accepted values |
+|---|---|---|
+| `registers` | HuC6280 registers before the CPU applies its reset flags | `random`, `zero`, `ones` |
+| `mpr` | MPR0 through MPR6. MPR7 always starts at zero | `random`, `zero`, `ones` |
+| `ram` | System RAM and CD-ROM RAM | `random`, `zero`, `ones` |
+| `card_ram` | Card RAM | `random`, `zero`, `ones` |
+| `arcade_card_ram` | Arcade Card RAM | `random`, `zero`, `ones` |
+| `color_table` | Palette entries | `random`, `zero`, `ones` |
+| `scsi_read_delay` | Extra delay on the first valid CD-ROM read after reset | `random`, `zero` |
+
+`random` chooses a new value at reset, `zero` clears all bits, and `ones` sets all bits (`0xFF` for bytes and `0x01FF` for palette entries). For the SCSI delay, `random` adds up to 16.67 ms and `zero` adds no delay.
+
+The tool returns all seven modes. Pass `{}` to inspect them without changing anything. Omitted fields keep their current values. Overrides apply to the running instance across resets and media loads and leave saved preferences unchanged. Pass `{"restore_config":true}` to restore the configured values before applying any other fields in the same call.
+
 ### Pause When Inactive
 
 While the MCP server is running, the emulator keeps running when its window loses focus, even with **Pause When Inactive** enabled in the **Emulator** menu. The setting keeps its value and applies again once the server stops.
@@ -375,6 +409,7 @@ The server exposes tools organized in the following categories:
 - `debug_step_frame` - Step one or more frames. Optional `frames` is 1-1000 (default 1). Optional `mode` is `async` (default, returns after scheduling) or `sync` (returns after all requested frames complete at VBlank). Use `mode: "sync"` when issuing dependent tool calls.
 - `debug_run_to_cursor` - Continue execution until reaching specified address
 - `debug_reset` - Reset emulation. Optional `stop_at_start` stops emulation before the first instruction, in the debugger when it is on (default: the Start Paused setting); the answer has `paused`
+- `set_reset_values` - Inspect or override [reset values](#reset-values) for future resets and media loads without resetting the system
 - `debug_get_status` - Get debug status (paused, at_breakpoint, pc address)
 
 ### CPU & Registers

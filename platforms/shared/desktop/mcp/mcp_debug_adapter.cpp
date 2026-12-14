@@ -268,6 +268,35 @@ json DebugAdapter::Reset(const json& stop_at_start)
     return result;
 }
 
+static void reset_option(const json& arguments, json& result, const char* name, int& value)
+{
+    if (arguments.contains(name))
+    {
+        const json& option = arguments[name];
+        value = option == "zero" ? 1 : (option == "ones" ? 2 : 0);
+    }
+
+    result[name] = value == 1 ? "zero" : (value == 2 ? "ones" : "random");
+}
+
+json DebugAdapter::SetResetValues(const json& arguments)
+{
+    config_ResetValues values = arguments.value("restore_config", false) ? config_debug.reset : emu_get_reset_values();
+    json result;
+    reset_option(arguments, result, "registers", values.registers);
+    reset_option(arguments, result, "mpr", values.mpr);
+    reset_option(arguments, result, "ram", values.ram);
+    reset_option(arguments, result, "card_ram", values.card_ram);
+    reset_option(arguments, result, "arcade_card_ram", values.arcade_card);
+    reset_option(arguments, result, "color_table", values.color_table);
+    reset_option(arguments, result, "scsi_read_delay", values.scsi_read_delay);
+
+    if (!arguments.empty())
+        emu_set_reset_values(values);
+
+    return result;
+}
+
 void DebugAdapter::OverrideStart(const json& stop_at_start)
 {
     if (!stop_at_start.is_boolean())

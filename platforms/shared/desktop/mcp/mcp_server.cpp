@@ -541,6 +541,36 @@ json McpServer::BuildToolList()
         }}
     });
 
+    const json reset_modes = json::array({"random", "zero", "ones"});
+    tools.push_back({
+        {"name", "set_reset_values"},
+        {"title", "Set Reset Values"},
+        {"description", "Set temporary values for future resets and media loads without resetting or saving preferences. "
+            "Use random, zero or ones (all bits set). Omitted fields keep their values. Returns all modes even with no arguments."},
+        {"annotations", {{"readOnlyHint", false}, {"destructiveHint", false}, {"idempotentHint", true}, {"openWorldHint", false}}},
+        {"inputSchema", {
+            {"type", "object"},
+            {"properties", {
+                {"restore_config", {
+                    {"type", "boolean"},
+                    {"description", "Restore the configured reset values before applying any supplied modes."}
+                }},
+                {"registers", {{"type", "string"}, {"enum", reset_modes}, {"description", "HuC6280 registers."}}},
+                {"mpr", {{"type", "string"}, {"enum", reset_modes}, {"description", "MPR0 through MPR6."}}},
+                {"ram", {{"type", "string"}, {"enum", reset_modes}, {"description", "System and CD-ROM RAM."}}},
+                {"card_ram", {{"type", "string"}, {"enum", reset_modes}}},
+                {"arcade_card_ram", {{"type", "string"}, {"enum", reset_modes}}},
+                {"color_table", {{"type", "string"}, {"enum", reset_modes}, {"description", "9-bit palette entries."}}},
+                {"scsi_read_delay", {
+                    {"type", "string"},
+                    {"enum", json::array({"random", "zero"})},
+                    {"description", "Extra delay on the first valid SCSI read. Zero keeps normal seek and transfer times."}
+                }}
+            }},
+            {"additionalProperties", false}
+        }}
+    });
+
     tools.push_back({
         {"name", "debug_get_status"},
         {"title", "Debug Get Status"},
@@ -2613,6 +2643,10 @@ json McpServer::ExecuteCommand(const std::string& toolName, const json& argument
     else if (normalizedTool == "debug_reset")
     {
         return m_debugAdapter.Reset(arguments.value("stop_at_start", json()));
+    }
+    else if (normalizedTool == "set_reset_values")
+    {
+        return m_debugAdapter.SetResetValues(arguments);
     }
     else if (normalizedTool == "debug_get_status")
     {

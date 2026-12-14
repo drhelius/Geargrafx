@@ -2071,6 +2071,23 @@ static void menu_audio(void)
     }
 }
 
+static bool draw_reset_value_menu(const char* label, int& value, int& saved, const char* options,
+    const char* tooltip = NULL)
+{
+    if (!ImGui::BeginMenu(label))
+        return false;
+
+    ImGui::PushItemWidth(100.0f);
+    bool changed = ImGui::Combo("##reset_value", &value, options);
+    if (changed)
+        saved = value;
+    if (tooltip && ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tooltip);
+    ImGui::PopItemWidth();
+    ImGui::EndMenu();
+    return changed;
+}
+
 static void menu_debug(void)
 {
 #if !defined(GG_DISABLE_DISASSEMBLER)
@@ -2166,89 +2183,22 @@ static void menu_debug(void)
 
         ImGui::Separator();
 
-        if (ImGui::BeginMenu("Reset Values", config_debug.debug))
+        if (ImGui::BeginMenu("Reset Values", config_debug.debug && !emu_is_media_loading()))
         {
-            if (ImGui::BeginMenu("CPU Registers"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_registers", &config_debug.reset_registers, "Random\0 0x00\0 0xFF\0\0"))
-                {
-                    emu_set_huc6280_registers_reset_value(get_reset_value(config_debug.reset_registers));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
+            config_ResetValues values = emu_get_reset_values();
+            config_ResetValues& saved = config_debug.reset;
+            const char* bytes = "Random\0 0x00\0 0xFF\0";
+            bool changed = draw_reset_value_menu("CPU Registers", values.registers, saved.registers, bytes);
+            changed |= draw_reset_value_menu("MPRs", values.mpr, saved.mpr, bytes);
+            changed |= draw_reset_value_menu("SYSTEM RAM & CD-ROM RAM", values.ram, saved.ram, bytes);
+            changed |= draw_reset_value_menu("Card RAM", values.card_ram, saved.card_ram, bytes);
+            changed |= draw_reset_value_menu("Arcade Card RAM", values.arcade_card, saved.arcade_card, bytes);
+            changed |= draw_reset_value_menu("Palettes", values.color_table, saved.color_table, "Random\0 0x0000\0 0x01FF\0");
+            changed |= draw_reset_value_menu("SCSI Initial Read Delay", values.scsi_read_delay, saved.scsi_read_delay,
+                "Random\0Zero\0", "Zero removes the random delay on the first CD-ROM read. Takes effect on reset or media load.");
 
-            if (ImGui::BeginMenu("MPRs"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_mpr", &config_debug.reset_mpr, "Random\0 0x00\0 0xFF\0\0"))
-                {
-                    emu_set_memory_reset_values(
-                            get_reset_value(config_debug.reset_mpr),
-                            get_reset_value(config_debug.reset_ram),
-                            get_reset_value(config_debug.reset_card_ram),
-                            get_reset_value(config_debug.reset_arcade_card));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
-
-            if (ImGui::BeginMenu("SYSTEM RAM & CD-ROM RAM"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_ram", &config_debug.reset_ram, "Random\0 0x00\0 0xFF\0\0"))
-                {
-                    emu_set_memory_reset_values(
-                            get_reset_value(config_debug.reset_mpr),
-                            get_reset_value(config_debug.reset_ram),
-                            get_reset_value(config_debug.reset_card_ram),
-                            get_reset_value(config_debug.reset_arcade_card));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
-
-            if (ImGui::BeginMenu("Card RAM"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_card_ram", &config_debug.reset_card_ram, "Random\0 0x00\0 0xFF\0\0"))
-                {
-                    emu_set_memory_reset_values(
-                            get_reset_value(config_debug.reset_mpr),
-                            get_reset_value(config_debug.reset_ram),
-                            get_reset_value(config_debug.reset_card_ram),
-                            get_reset_value(config_debug.reset_arcade_card));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
-
-            if (ImGui::BeginMenu("Arcade Card RAM"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_arcade_card_ram", &config_debug.reset_arcade_card, "Random\0 0x00\0 0xFF\0\0"))
-                {
-                    emu_set_memory_reset_values(
-                            get_reset_value(config_debug.reset_mpr),
-                            get_reset_value(config_debug.reset_ram),
-                            get_reset_value(config_debug.reset_card_ram),
-                            get_reset_value(config_debug.reset_arcade_card));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
-
-            if (ImGui::BeginMenu("Palettes"))
-            {
-                ImGui::PushItemWidth(100.0f);
-                if (ImGui::Combo("##init_color_table", &config_debug.reset_color_table, "Random\0 0x0000\0 0x01FF\0\0"))
-                {
-                    emu_set_huc6260_color_table_reset_value(get_reset_value(config_debug.reset_color_table));
-                }
-                ImGui::PopItemWidth();
-                ImGui::EndMenu();
-            }
+            if (changed)
+                emu_set_reset_values(values);
 
             ImGui::EndMenu();
         }
