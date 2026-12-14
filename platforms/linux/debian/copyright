@@ -7,17 +7,103 @@ Copyright:
  2024-2026 Nacho Sanchez
 License: GPL-3+
 
-Files: platforms/shared/dependencies/imgui/*
-Copyright: 2014-2025 Omar Cornut and contributors
+Files: platforms/shared/dependencies/qon/*
+Copyright: 2025 Roger Sanders
+ 2021 Dominic Szablewski (QOI)
 License: MIT
+
+Files: src/laseractive.cpp
+Copyright: 2024 Ignacio Sanchez
+ 2004-2025 ares team, Near et al
+License: GPL-3+ and ISC
+Comment: The ares PC Engine CD implementation informed the PD6103A, transport and mixing code.
+
+Files: src/cdrom_media.cpp src/cdrom_media.h
+Copyright: 2024 Ignacio Sanchez
+ 2019 David Shadoff
+License: GPL-3+ and MIT
+Comment: The seek timing code is based on PCECD_seek.
+
+Files: src/huc6260.h
+Copyright: 2024 Ignacio Sanchez
+License: GPL-3+
+Comment: The composite palette and luma tables use data from Kitrinx’s TG16_Palette.
+ The palette generator is Copyright 2020 Jamie Blanks (Kitrinx), MIT.
+
+Files: platforms/ios/Geargrafx/AppDelegate.swift
+ platforms/ios/Geargrafx/Rom.swift
+ platforms/ios/Geargrafx/RomListCell.swift
+ platforms/ios/Geargrafx/RomListViewController.swift
+ platforms/ios/Geargrafx/SceneDelegate.swift
+ platforms/ios/Geargrafx/TabBarController.swift
+ platforms/ios/Geargrafx/TabBarItem.swift
+ platforms/ios/Geargrafx/Utils/StoresUtil.swift
+Copyright: Geargrafx contributors
+ 2021 Apple Inc.
+License: GPL-3+ and MIT
+Comment: The iOS app adapts code from Apple’s Recipes sample. See platforms/ios/LICENSE/Apple-Recipes.txt.
+
+Files: tests/RSJparser.tcc
+Copyright: 2018 Subhrajit Bhattacharya
+License: GPL-3+
+
+Files: platforms/shared/dependencies/minivorbis/*
+Copyright: 2002-2020 Xiph.org Foundation
+ 2020 Eduardo Bart
+License: BSD-3-clause
+
+Files: platforms/shared/dependencies/imgui/*
+Copyright: 2014-2026 Omar Cornut
+License: MIT
+
+Files: platforms/shared/dependencies/imgui/imgui.cpp
+Copyright: 2014-2026 Omar Cornut
+ Christopher Wellons (UTF-8 decoder)
+License: MIT and public-domain
+
+Files: platforms/shared/dependencies/imgui/imgui_draw.cpp
+Copyright: 2014-2026 Omar Cornut
+ 2004-2005, 2019, 2023 Tristan Grimmer and 2026 Disco Hello (Proggy fonts)
+ Agency for Cultural Affairs and Ministry of Justice, Japan (kanji lists)
+License: MIT and CC-BY-4.0
+
+Files: platforms/shared/dependencies/imgui/implot*
+Copyright: 2020-2024 Evan Pezent
+ 2025-2026 Breno Cunha Queiroz
+License: MIT
+
+Files: platforms/shared/dependencies/imgui/imgui_impl_opengl3_loader.h
+Copyright: gl3w contributors and 2013-2020 The Khronos Group Inc.
+License: public-domain and MIT
+
+Files: platforms/shared/dependencies/imgui/imstb*
+Copyright: Sean Barrett and contributors
+License: public-domain or MIT
+
+Files: platforms/shared/dependencies/imgui/fonts/RobotoMedium.h
+ platforms/shared/dependencies/imgui/fonts/MaterialIcons.h
+Copyright: 2011, 2018 Google Inc.
+License: Apache-2.0
+Comment: Applies to the embedded fonts.
+
+Files: platforms/shared/dependencies/imgui/fonts/IconsMaterialDesign.h
+Copyright: 2017 Juliette Foucaut and Doug Binks
+License: Zlib
 
 Files: platforms/shared/dependencies/json/*
 Copyright: 2013-2025 Niels Lohmann
-License: MIT
+ 2008-2009 Björn Hoehrmann, 2009 Florian Loitsch, 2016-2021 Evan Nemerson (Hedley)
+ 2018 The Abseil Authors
+License: MIT and CC0-1.0 and Apache-2.0
+Comment: Hedley is under CC0-1.0 and the Abseil code is under Apache-2.0.
 
 Files: platforms/shared/dependencies/libchdr/*
-Copyright: Romain Tisserand and contributors
+Copyright: Romain Tisserand, Aaron Giles and contributors
 License: BSD-3-clause
+
+Files: platforms/shared/dependencies/libchdr/include/dr_libs/dr_flac.h
+Copyright: 2023 David Reid
+License: public-domain or MIT-0
 
 Files: platforms/shared/dependencies/lzma/*
 Copyright: Igor Pavlov
@@ -28,39 +114,60 @@ Copyright: 2018 Danijel Durakovic
 License: MIT
 
 Files: platforms/shared/dependencies/miniz/*
-Copyright: Rich Geldreich and contributors
-License: Unlicense
+Copyright: 2010-2014 Rich Geldreich and Tenacious Software LLC
+ 2013-2014 RAD Game Tools and Valve Software
+ 2016 Martin Raiber
+License: MIT and Unlicense
 
 Files: platforms/shared/dependencies/stb/*
 Copyright: Sean Barrett and contributors
 License: public-domain or MIT
 
 Files: platforms/shared/dependencies/zstd/*
-Copyright: Meta Platforms, Inc. and affiliates
+Copyright: Yann Collet, Meta Platforms, Inc. and affiliates
 License: BSD-3-clause or GPL-2
 
 Files: platforms/shared/dependencies/glad/*
-Copyright: glad contributors
+Copyright: David Herberth, glad contributors and 2008-2018 The Khronos Group Inc.
 License: (WTFPL or CC0-1.0) and Apache-2.0
+
+Files: platforms/shared/gamecontrollerdb.txt
+ platforms/macos/gamecontrollerdb.txt
+Copyright: 1997-2025 Sam Lantinga and contributors
+License: Zlib
 
 Files: platforms/libretro/libretro.h
 Copyright: 2010-2024 The RetroArch team
 License: MIT
 
 Files: platforms/shared/desktop/shaders/*
-Copyright: The respective shader authors
-License: GPL-2+ and MIT and public-domain
+Copyright: guest(r), Dogway (Jose Linares), Jed Smith, Themaister, Sonkun, DariusG, Greg Hogan and libretro contributors
+ 2020 Morgan McGuire and Mara Gagiu, hunterk and CrashGG
+ 2011-2024 Hyllian
+ Timothy Lottes, rsn8887 and ChuckNorris
+License: GPL-3+ and GPL-2+ and MIT and public-domain
 
 License: GPL-3+
  On Debian systems, the full text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
 
 License: MIT
- Permission is hereby granted, free of charge, to any person obtaining a copy
- of this software and associated documentation files (the "Software"), to deal
- in the Software without restriction, including without limitation the rights
- to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- copies of the Software.
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 License: BSD-3-clause
  Redistribution and use in source and binary forms, with or without
@@ -75,12 +182,43 @@ License: Unlicense
  vendored source.
 
 License: GPL-2
- On Debian systems, the full text of the GNU General Public License
- version 2 can be found in /usr/share/common-licenses/GPL-2.
+ On Debian systems, the full text of the GNU General Public License version 2
+ can be found in /usr/share/common-licenses/GPL-2.
 
 License: GPL-2+
- On Debian systems, the full text of the GNU General Public License
- version 2 can be found in /usr/share/common-licenses/GPL-2.
+ On Debian systems, the full text of the GNU General Public License version 2
+ can be found in /usr/share/common-licenses/GPL-2.
 
-License: (WTFPL or CC0-1.0) and Apache-2.0
- See the SPDX notice and bundled license text in glad.h.
+License: WTFPL
+ See https://www.wtfpl.net/txt/copying/.
+
+License: CC0-1.0
+ See https://creativecommons.org/publicdomain/zero/1.0/.
+
+License: MIT-0
+ See the MIT No Attribution text in dr_flac.h.
+
+License: Apache-2.0
+ See /usr/share/common-licenses/Apache-2.0 on Debian systems.
+
+License: CC-BY-4.0
+ See https://creativecommons.org/licenses/by/4.0/ and the sources in imgui_draw.cpp.
+
+License: Zlib
+ See https://github.com/mdqinc/SDL_GameControllerDB/blob/master/LICENSE
+ and https://github.com/juliettef/IconFontCppHeaders/blob/main/licence.txt.
+
+License: ISC
+ Copyright (c) 2004-2025 ares team, Near et al
+ .
+ Permission to use, copy, modify, and/or distribute this software for any
+ purpose with or without fee is hereby granted, provided that the above
+ copyright notice and this permission notice appear in all copies.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

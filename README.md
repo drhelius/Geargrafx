@@ -305,4 +305,6 @@ Thank you to all the people who have already contributed to Geargrafx!
 
 ## License
 
-Geargrafx is licensed under the GNU General Public License v3.0 License, see [LICENSE](LICENSE) for more information.
+Geargrafx is licensed under the [GNU General Public License, version 3 or later](LICENSE).
+
+See [Third-party software and assets](THIRD_PARTY.md) for copyright and license information.
