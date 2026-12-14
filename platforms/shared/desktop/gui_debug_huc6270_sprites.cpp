@@ -34,6 +34,8 @@
 
 static void draw_context_menu_sprites(int vdc, int index);
 
+static const float k_scale_levels[3] = { 1.0f, 1.5f, 2.0f };
+
 void gui_debug_window_huc6270_sprites(int vdc)
 {
     if (vdc < 1 || vdc > 2)
@@ -61,6 +63,7 @@ void gui_debug_window_huc6270_sprites(int vdc)
 
     static int selected_sprite[2] = {-1, -1};
     static bool sprites_only[2] = { false, false };
+    static int zoom[2] = { 0, 0 };
 
     if (ImGui::IsWindowAppearing())
         selected_sprite[vdc - 1] = -1;
@@ -124,14 +127,18 @@ void gui_debug_window_huc6270_sprites(int vdc)
     ImGui::NextColumn();
 
     ImGui::PopFont();
+    ImGui::PushItemWidth(60.0f);
+    ImGui::Combo("Zoom##zoom_sprites", &zoom[vdc - 1], "1x\0""1.5x\0""2x\0\0");
+    ImGui::PopItemWidth();
+    ImGui::SameLine(0.0f, 20.0f);
+    ImGui::TextColored(gray, "|");
+    ImGui::SameLine(0.0f, 20.0f);
     ImGui::Checkbox("Sprites Only##sprites_only", &sprites_only[vdc - 1]);
     ImGui::PushFont(gui_default_font);
 
     emu_debug_sprite_layer_enabled[vdc - 1] = sprites_only[vdc - 1];
 
-    ImVec2 p_screen = ImGui::GetCursorScreenPos();
-
-    float screen_scale = 1.0f;
+    float screen_scale = k_scale_levels[zoom[vdc - 1]];
     float tex_h = (float)runtime.screen_width / (float)(SYSTEM_TEXTURE_WIDTH);
     float tex_v = (float)runtime.screen_height / (float)(SYSTEM_TEXTURE_HEIGHT);
 
@@ -153,6 +160,17 @@ void gui_debug_window_huc6270_sprites(int vdc)
     int screen_offset_y = -64 - config_debug.scanline_start;
 
     ImVec2 screen_size = ImVec2(runtime.screen_width * screen_scale, runtime.screen_height * screen_scale);
+    ImVec2 available = ImGui::GetContentRegionAvail();
+    float details_height = 11.0f * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y
+        + ImGui::GetStyle().SeparatorSize;
+    float preview_height = ceilf(screen_size.y);
+    if (screen_size.x > available.x)
+        preview_height += ImGui::GetStyle().ScrollbarSize;
+    preview_height = fminf(preview_height, fmaxf(96.0f, available.y - details_height));
+
+    ImGui::BeginChild("##sprite_screen", ImVec2(0.0f, preview_height), ImGuiChildFlags_None,
+        ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav);
+    ImVec2 p_screen = ImGui::GetCursorScreenPos();
 
     if (sprites_only[vdc - 1])
     {
@@ -172,24 +190,20 @@ void gui_debug_window_huc6270_sprites(int vdc)
     else
         ImGui::Image((ImTextureID)(intptr_t)ogl_renderer_emu_texture, screen_size, ImVec2(0, 0), ImVec2(tex_h, tex_v));
 
-    int display_sprite = (hovered_sprite >= 0) ? hovered_sprite : selected_sprite[vdc - 1];
+    int s = (hovered_sprite >= 0) ? hovered_sprite : selected_sprite[vdc - 1];
+    u16 sprite_flags = 0;
+    int width = 0;
+    int height = 0;
+    int sprite_x = 0;
+    int sprite_y = 0;
 
-    if (display_sprite >= 0)
+    if (s >= 0)
     {
-        int s = display_sprite;
-        u16 sprite_flags = sat[(s * 4) + 3] & 0xB98F;
-        int width = k_huc6270_sprite_width[(sprite_flags >> 8) & 0x01];
-        int height = k_huc6270_sprite_height[(sprite_flags >> 12) & 0x03];
-
-        int sprite_y = (sat[s * 4] & 0x03FF) + 3;
-        int sprite_x = sat[(s * 4) + 1] & 0x03FF;
-        u16 pattern = (sat[(s * 4) + 2] >> 1) & 0x03FF;
-
-        bool h_flip = (sprite_flags & 0x0800) != 0;
-        bool v_flip = (sprite_flags & 0x8000) != 0;
-
-        int palette = sprite_flags & 0x0F;
-        bool priority = (sprite_flags & 0x0080) != 0;
+        sprite_flags = sat[(s * 4) + 3] & 0xB98F;
+        width = k_huc6270_sprite_width[(sprite_flags >> 8) & 0x01];
+        height = k_huc6270_sprite_height[(sprite_flags >> 12) & 0x03];
+        sprite_y = (sat[s * 4] & 0x03FF) + 3;
+        sprite_x = sat[(s * 4) + 1] & 0x03FF;
 
         float real_x = (float)(sprite_x + screen_offset_x);
         float real_y = (float)(sprite_y + screen_offset_y);
@@ -210,8 +224,17 @@ void gui_debug_window_huc6270_sprites(int vdc)
         ImVec4 pulse_color = gui_lerp_color(red, white, t);
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
         draw_list->AddRect(ImVec2(rectx_min, recty_min), ImVec2(rectx_max, recty_max), ImColor(pulse_color), 2.0f, 2.0f, ImDrawFlags_StrokeCenterBiased);
+    }
 
-        ImGui::NewLine();
+    ImGui::EndChild();
+
+    if (s >= 0)
+    {
+        u16 pattern = (sat[(s * 4) + 2] >> 1) & 0x03FF;
+        bool h_flip = (sprite_flags & 0x0800) != 0;
+        bool v_flip = (sprite_flags & 0x8000) != 0;
+        int palette = sprite_flags & 0x0F;
+        bool priority = (sprite_flags & 0x0080) != 0;
 
         ImGui::TextColored(cyan, "DETAILS:");
         ImGui::Separator();
