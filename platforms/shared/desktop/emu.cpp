@@ -47,6 +47,7 @@
 
 static GeargrafxCore* geargrafx;
 static s16* audio_buffer;
+static bool host_audio_enabled;
 static McpManager* mcp_manager;
 static TurboLinkManager* turbolink_manager;
 static bool turbolink_hardware_applied;
@@ -112,7 +113,7 @@ static bool unload_physical_cdrom(char* device_id, size_t device_id_size);
 static void stop_physical_cdrom_after_error(void);
 #endif
 
-bool emu_init(GG_Input_Pump_Fn input_pump_fn)
+bool emu_init(GG_Input_Pump_Fn input_pump_fn, bool host_audio)
 {
     emu_frame_buffer = new u8[2048 * 512 * 4];
     audio_buffer = new s16[GG_AUDIO_BUFFER_SIZE];
@@ -134,7 +135,9 @@ bool emu_init(GG_Input_Pump_Fn input_pump_fn)
     geargrafx->SetTurboLinkCallbacks(turbolink_publish_callback,
         turbolink_sample_callback, turbolink_sync_callback, turbolink_manager);
 
-    sound_queue_init();
+    host_audio_enabled = host_audio;
+    if (host_audio_enabled)
+        sound_queue_init();
 
     for (int i = 0; i < 5; i++)
         InitPointer(emu_savestates_screenshots[i].data);
@@ -692,6 +695,9 @@ void emu_audio_reset(void)
 
 void emu_audio_restart(void)
 {
+    if (!host_audio_enabled)
+        return;
+
     sound_queue_stop();
     sound_queue_start(GG_AUDIO_SAMPLE_RATE, 2, GG_AUDIO_QUEUE_SIZE, config_audio.buffer_count);
 }

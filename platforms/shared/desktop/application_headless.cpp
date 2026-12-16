@@ -53,7 +53,7 @@ int application_headless_init(const ApplicationParams& params)
         return 1;
     }
 
-    if (!emu_init(NULL))
+    if (!emu_init(NULL, false))
     {
         Error("Failed to initialize emulator");
         return 2;
@@ -64,7 +64,6 @@ int application_headless_init(const ApplicationParams& params)
         config_debug.debug ? config_debug.scanline_end : config_video.scanline_end);
     emu_set_laseractive_scanlines(config_video.laseractive_scanline_mode, config_video.laseractive_scanline_start, config_video.laseractive_scanline_end);
     emu_set_laseractive_pixels(config_video.laseractive_width_mode, config_video.laseractive_pixel_start, config_video.laseractive_pixel_end);
-    emu_audio_mute(true);
     emu_audio_psg_revision(config_audio.psg_revision);
     emu_audio_adpcm_clock_speed(config_audio.adpcm_clock_mode, config_audio.adpcm_clock_speed);
 
