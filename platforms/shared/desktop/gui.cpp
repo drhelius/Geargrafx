@@ -216,7 +216,8 @@ void gui_destroy(void)
     gui_hes_destroy();
     gui_debug_destroy();
     ImPlot::DestroyContext();
-    ImGui::DestroyContext();
+    if (!ImGui::GetIO().BackendRendererUserData)
+        ImGui::DestroyContext();
 }
 
 void gui_render(void)
