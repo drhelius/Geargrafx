@@ -620,13 +620,16 @@ static void sdl_events(void)
             if (!file_dialog_active && !is_captured_mouse_event(&event))
                 ImGui_ImplSDL3_ProcessEvent(&event);
 
-            if (!file_dialog_active && !ImGui::GetIO().WantCaptureKeyboard)
+            if ((event.type == SDL_EVENT_KEY_UP) || (!file_dialog_active && !ImGui::GetIO().WantCaptureKeyboard))
                 events_shortcuts(&event);
 
             if (!file_dialog_active)
                 events_handle_emu_event(&event);
         }
     }
+
+    for (int i = 0; i < GG_MAX_GAMEPADS; i++)
+        gamepad_check_shortcuts(i);
 }
 
 static void sdl_events_quit(const SDL_Event* event)
@@ -666,6 +669,7 @@ static void sdl_events_app(const SDL_Event* event)
         }
         case SDL_EVENT_WINDOW_FOCUS_LOST:
         {
+            events_release_rewind();
             display_disable_vsync();
             if (config_emulator.pause_when_inactive && !emu_turbolink_is_active() && !emu_mcp_is_running())
             {

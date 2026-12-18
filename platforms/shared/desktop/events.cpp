@@ -29,6 +29,7 @@
 #define EVENTS_IMPORT
 #include "events.h"
 
+static unsigned rewind_held = 0;
 static bool input_updated = false;
 static Uint16 input_last_state[GG_MAX_GAMEPADS] = { };
 static Uint16 input_current_state[GG_MAX_GAMEPADS] = { };
@@ -50,12 +51,49 @@ static Uint16 input_build_state(int controller, bool update_turbo = true);
 static Uint16 input_filter_opposing_directions(int controller, Uint16 state);
 static void input_apply_state(int controller, Uint16 before, Uint16 now);
 
+void events_set_shortcut(int controller, int hotkey, bool pressed)
+{
+    if (hotkey == config_HotkeyIndex_Rewind)
+    {
+        unsigned source = 1u << (controller + 1);
+        unsigned previous = rewind_held;
+        rewind_held = pressed ? previous | source : previous & ~source;
+
+        if (!previous && rewind_held)
+            gui_action_rewind_pressed();
+        else if (previous && !rewind_held)
+            gui_action_rewind_released();
+        return;
+    }
+
+    if (!pressed)
+        return;
+
+    for (int i = 0; i < GUI_HOTKEY_MAP_COUNT; i++)
+    {
+        if (gui_hotkey_map[i].config_index == hotkey)
+        {
+            gui_shortcut(gui_hotkey_map[i].shortcut);
+            return;
+        }
+    }
+}
+
+void events_release_rewind(void)
+{
+    if (rewind_held)
+    {
+        rewind_held = 0;
+        gui_action_rewind_released();
+    }
+}
+
 void events_shortcuts(const SDL_Event* event)
 {
     if (event->type == SDL_EVENT_KEY_UP)
     {
         if (events_match_hotkey_scancode(event, config_hotkeys[config_HotkeyIndex_Rewind]))
-            gui_action_rewind_released();
+            events_set_shortcut(-1, config_HotkeyIndex_Rewind, false);
         return;
     }
 
@@ -64,7 +102,7 @@ void events_shortcuts(const SDL_Event* event)
 
     if (events_check_hotkey(event, config_hotkeys[config_HotkeyIndex_Rewind], false))
     {
-        gui_action_rewind_pressed();
+        events_set_shortcut(-1, config_HotkeyIndex_Rewind, true);
         return;
     }
 
@@ -223,7 +261,6 @@ void events_poll_input(void)
             else
                 input_mouse_button_state[controller] = 0;
             state = input_filter_opposing_directions(controller, state);
-            gamepad_check_shortcuts(controller);
         }
         else
             input_mouse_button_state[controller] = 0;
