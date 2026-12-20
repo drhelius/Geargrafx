@@ -82,6 +82,7 @@ public:
     GG_Disassembler_Record* GetDisassemblerRecord(u16 address);
     GG_Disassembler_Record* GetDisassemblerRecord(u16 address, u8 bank);
     GG_Disassembler_Record* GetOrCreateDisassemblerRecord(u16 address);
+    GG_Disassembler_Record* GetOrCreateDisassemblerRecord(u16 address, u8 bank);
     void ResetDisassemblerRecords();
     u8* GetWorkingRAM();
     u8* GetCardRAM();

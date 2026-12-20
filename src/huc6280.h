@@ -138,6 +138,7 @@ public:
     void WriteTimerRegister(u16 address, u8 value);
     HuC6280_State* GetState();
     void DisassembleNextOPCode();
+    void PopulateDisassemblerRecord(GG_Disassembler_Record* record, u8 opcode, u16 address, bool preview = false);
     void DisassembleAhead(int count);
     void DisassembleAhead(u16 start_address, int count, int depth);
     void SetResetValue(int value);
@@ -310,7 +311,6 @@ private:
     u16 AbsoluteIndirectAddressing();
     u16 AbsoluteIndexedIndirectAddressing();
 
-    void PopulateDisassemblerRecord(GG_Disassembler_Record* record, u8 opcode, u16 address);
     void PopulateUnavailableDisassemblerRecord(GG_Disassembler_Record* record, u16 address);
     void SetDisassemblerOperandText(GG_Disassembler_Record* record, const char* text);
     void SetDisassemblerOperand(GG_Disassembler_Record* record, u16 address, bool is_zp, const char* text);

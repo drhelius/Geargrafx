@@ -42,7 +42,7 @@ struct DisassemblerLine
     GG_Disassembler_Record* record;
     char name_enhanced[128];
     char name_context[64];
-    const char* tooltip_name;
+    char tooltip_name[64];
     const char* tooltip_color;
     u16 tooltip_address;
     int name_real_length;
@@ -96,6 +96,14 @@ enum DisassemblerViewMode
     DisassemblerViewMode_PhysicalBank
 };
 
+enum GotoRequest
+{
+    GotoNone,
+    GotoAddress,
+    GotoSymbol,
+    GotoDecodeSymbol
+};
+
 static bool symbols_dirty = true;
 static bool show_auto_symbols = false;
 static DebugSymbol*** fixed_symbols = NULL;
@@ -117,8 +125,11 @@ static bool new_breakpoint_write = false;
 static bool new_breakpoint_execute = true;
 static char runto_address[5] = "";
 static char goto_address[5] = "";
-static bool goto_address_requested = false;
+static GotoRequest goto_request = GotoNone;
 static u16 goto_address_target = 0;
+static bool reveal_disassembler = false;
+static char symbol_message[128] = "";
+static u8 goto_symbol_bank = 0;
 static bool goto_back_requested = false;
 static int goto_back = 0;
 static int goto_back_view_mode = DisassemblerViewMode_Live;
@@ -135,6 +146,9 @@ static void draw_controls(void);
 static void draw_disassembler_view_controls(void);
 static void draw_breakpoints(void);
 static void draw_breakpoints_content(void);
+static bool symbol_bank_available(u16 address, u8 bank);
+static bool resolve_symbol_address(u16 address, u8 bank, bool decode);
+static void show_missing_symbol(u16 address, u8 bank);
 static void prepare_drawable_lines(void);
 static void draw_disassembly(void);
 static EffectiveAddress resolve_effective_address(const DisassemblerLine* line);
@@ -145,6 +159,7 @@ static void add_symbol(const char* line);
 static void add_symbol_definition(const char* line, bool pceas_format);
 static void add_breakpoint(int type);
 static bool breakpoint_type_supports_execute(int type);
+static void save_disassembler_view_for_back(void);
 static void request_goto_live_address(u16 address);
 static void request_goto_bank_address(u16 address, u8 bank);
 static void request_goto_physical_address(u16 address, u8 bank);
@@ -238,6 +253,11 @@ void gui_debug_disassembler_destroy(void)
 
 void gui_debug_disassembler_reset(void)
 {
+    goto_request = GotoNone;
+    goto_back_requested = false;
+    goto_back = 0;
+    reveal_disassembler = false;
+    symbol_message[0] = 0;
     selected_address = -1;
     selected_bank = -1;
     disassembler_view_mode = DisassemblerViewMode_Live;
@@ -423,6 +443,8 @@ void gui_debug_runto_address(u16 address)
 
 void gui_debug_go_back(void)
 {
+    goto_request = GotoNone;
+    symbol_message[0] = 0;
     int view_mode = disassembler_view_mode;
     u8 bank = disassembler_physical_bank;
     u8 slot = disassembler_physical_slot;
@@ -441,7 +463,21 @@ void gui_debug_window_disassembler(void)
     ImGui::SetNextWindowPos(ImVec2(166, 26), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(458, 553), ImGuiCond_FirstUseEver);
 
-    ImGui::Begin("Disassembler", &config_debug.show_disassembler, ImGuiWindowFlags_MenuBar);
+    ImGuiWindowFlags flags = ImGuiWindowFlags_MenuBar;
+    bool keep_symbols_focus = reveal_disassembler && symbol_message[0];
+    if (reveal_disassembler)
+    {
+        reveal_disassembler = false;
+        ImGui::SetNextWindowCollapsed(false);
+        if (keep_symbols_focus)
+            flags |= ImGuiWindowFlags_NoFocusOnAppearing;
+        else
+            ImGui::SetNextWindowFocus();
+    }
+
+    ImGui::Begin("Disassembler", &config_debug.show_disassembler, flags);
+    if (keep_symbols_focus)
+        ImGui::SetWindowFocus("Symbols");
 
     disassembler_menu();
     draw_controls();
@@ -454,6 +490,8 @@ void gui_debug_window_disassembler(void)
 
     draw_disassembler_view_controls();
 
+    if (symbol_message[0])
+        ImGui::TextWrapped("%s", symbol_message);
     draw_disassembly();
 
     add_bookmark_popup();
@@ -675,7 +713,8 @@ static void draw_disassembler_view_controls(void)
                 disassembler_physical_bank = (u8)bank;
                 selected_address = -1;
                 selected_bank = -1;
-                goto_address_requested = true;
+                symbol_message[0] = 0;
+                goto_request = GotoAddress;
                 goto_address_target = (u16)(disassembler_physical_slot << 13);
             }
 
@@ -711,7 +750,8 @@ static void draw_disassembler_view_controls(void)
                 disassembler_physical_slot = (u8)slot;
                 selected_address = -1;
                 selected_bank = -1;
-                goto_address_requested = true;
+                symbol_message[0] = 0;
+                goto_request = GotoAddress;
                 goto_address_target = (u16)(slot << 13);
             }
             if (selected)
@@ -1239,7 +1279,7 @@ static void initialize_disassembler_line(DisassemblerLine* line,
     line->record = record;
     snprintf(line->name_enhanced, sizeof(line->name_enhanced), "%s", record->name);
     snprintf(line->name_context, sizeof(line->name_context), "%s", record->name);
-    line->tooltip_name = NULL;
+    line->tooltip_name[0] = 0;
     line->tooltip_color = NULL;
     line->tooltip_address = 0;
     line->jump_address = record->jump_address;
@@ -1324,7 +1364,7 @@ static void prepare_drawable_lines(void)
 
     disassembler_lines.clear();
     pc_pos = 0;
-    goto_address_pos = 0;
+    goto_address_pos = goto_request == GotoAddress ? 0 : -1;
 
     bool live_view = disassembler_view_mode == DisassemblerViewMode_Live;
     int first_address = live_view ? 0 : disassembler_physical_slot << 13;
@@ -1432,7 +1472,8 @@ static void prepare_drawable_lines(void)
             if (live_view && (u16)i == focus_address && record->bank == focus_bank)
                 pc_pos = (int)disassembler_lines.size();
 
-            if (goto_address_requested && (i <= goto_address_target))
+            if (goto_request != GotoNone && ((goto_request == GotoAddress && i <= goto_address_target) ||
+                (i == goto_address_target && record->bank == goto_symbol_bank)))
             {
                 goto_address_pos = (int)disassembler_lines.size();
                 if ((goto_address_pos > 0) && disassembler_lines[goto_address_pos - 1].symbol)
@@ -1461,13 +1502,44 @@ static void draw_disassembly(void)
         u16 pc = proc_state->PC->GetValue();
         bool live_view = disassembler_view_mode == DisassemblerViewMode_Live;
 
+        bool symbol_request = goto_request == GotoSymbol || goto_request == GotoDecodeSymbol;
+        if (symbol_request)
+        {
+            bool stopped = emu_is_debug_idle() || emu_is_paused();
+            bool decode = goto_request == GotoDecodeSymbol && stopped;
+            if (!resolve_symbol_address(goto_address_target, goto_symbol_bank, decode))
+            {
+                if (goto_request == GotoSymbol || !symbol_bank_available(goto_address_target, goto_symbol_bank))
+                    show_missing_symbol(goto_address_target, goto_symbol_bank);
+                else if (!stopped)
+                    snprintf(symbol_message, sizeof(symbol_message), "Stop execution to decode %02X:$%04X.",
+                        goto_symbol_bank, goto_address_target);
+                else
+                    snprintf(symbol_message, sizeof(symbol_message),
+                        "Cannot decode %02X:$%04X. Check the memory map and instruction boundaries.",
+                        goto_symbol_bank, goto_address_target);
+                goto_request = GotoNone;
+            }
+            else
+            {
+                save_disassembler_view_for_back();
+                live_view = emu_get_core()->GetMemory()->GetBank(goto_address_target) == goto_symbol_bank;
+                disassembler_view_mode = live_view ? DisassemblerViewMode_Live : DisassemblerViewMode_PhysicalBank;
+                if (!live_view)
+                {
+                    disassembler_physical_bank = goto_symbol_bank;
+                    disassembler_physical_slot = goto_address_target >> 13;
+                }
+            }
+        }
+
         prepare_drawable_lines();
 
         u8 pc_bank = emu_get_core()->GetMemory()->GetBank(pc);
 
-        if (emu_debug_pc_changed)
+        if (emu_debug_pc_changed && !symbol_request)
         {
-            emu_debug_pc_changed = false;
+            symbol_message[0] = 0;
             if (live_view)
             {
                 float window_offset = ImGui::GetWindowHeight() / 2.0f;
@@ -1476,12 +1548,19 @@ static void draw_disassembly(void)
             }
         }
 
-        if (goto_address_requested)
+        emu_debug_pc_changed = false;
+        if (goto_request != GotoNone && goto_address_pos >= 0)
         {
-            goto_address_requested = false;
+            if (symbol_request)
+            {
+                selected_address = goto_address_target;
+                selected_bank = goto_symbol_bank;
+            }
             goto_back = (int)ImGui::GetScrollY();
             ImGui::SetScrollY((goto_address_pos * ImGui::GetTextLineHeightWithSpacing()) + 2);
         }
+
+        goto_request = GotoNone;
 
         if (goto_back_requested)
         {
@@ -1641,7 +1720,7 @@ static void draw_disassembly(void)
                 {
                     if (!show_effective)
                         effective = resolve_effective_address(&line);
-                    if (line.tooltip_name || effective.valid)
+                    if (line.tooltip_name[0] || effective.valid)
                         draw_disassembler_tooltip(&line, effective);
                 }
 
@@ -1653,9 +1732,10 @@ static void draw_disassembly(void)
                         separator_color = ImGui::GetStyle().Colors[ImGuiCol_Separator];
                     else
                         separator_color = dark_green;
-                    ImGui::PushStyleColor(ImGuiCol_Separator, separator_color);
-                    ImGui::Separator();
-                    ImGui::PopStyleColor();
+                    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+                    float y = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y * 0.5f;
+                    draw_list->AddLineH(draw_list->GetClipRectMin().x, draw_list->GetClipRectMax().x,
+                        y, ImGui::GetColorU32(separator_color), ImGui::GetStyle().SeparatorSize);
                 }
 
                 ImGui::PopID();
@@ -1701,7 +1781,10 @@ static void draw_context_menu(DisassemblerLine* line, const EffectiveAddress* ef
         {
             ImGui::BeginDisabled(target.editor < 0 || !target_mapping_matches(target));
             if (ImGui::Selectable("Show in Memory Editor"))
+            {
+                symbol_message[0] = 0;
                 gui_debug_memory_goto(target.editor, target.editor_address);
+            }
             ImGui::EndDisabled();
         }
 
@@ -1972,7 +2055,8 @@ static void save_disassembler_view_for_back(void)
 
 static void request_goto_position(u16 address)
 {
-    goto_address_requested = true;
+    symbol_message[0] = 0;
+    goto_request = GotoAddress;
     goto_address_target = address;
 }
 
@@ -2131,7 +2215,7 @@ static EffectiveAddress resolve_effective_address(const DisassemblerLine* line)
 static void draw_disassembler_tooltip(DisassemblerLine* line, const EffectiveAddress& effective)
 {
     ImGui::BeginTooltip();
-    if (line->tooltip_name)
+    if (line->tooltip_name[0])
         TextColoredEx("%s%s%s = %s$%04X", line->tooltip_color, line->tooltip_name, c_white.c_str(),
             c_cyan.c_str(), line->tooltip_address);
 
@@ -2139,12 +2223,12 @@ static void draw_disassembler_tooltip(DisassemblerLine* line, const EffectiveAdd
     {
         if (effective.indirect)
             ImGui::Text("Pointer $%04X = $%04X", effective.pointer, effective.base);
-        else if (effective.index && !line->tooltip_name)
+        else if (effective.index && !line->tooltip_name[0])
             ImGui::Text("Base = $%04X", effective.base);
         if (effective.index)
             ImGui::Text("%c = $%02X", effective.index, effective.offset);
 
-        if (!line->tooltip_name || effective.indirect || effective.index ||
+        if (!line->tooltip_name[0] || effective.indirect || effective.index ||
             effective.address != line->tooltip_address)
         {
             bool manual = false;
@@ -2184,7 +2268,7 @@ static void draw_disassembler_tooltip(DisassemblerLine* line, const EffectiveAdd
 
 static void set_disassembler_tooltip(DisassemblerLine* line, const char* color, const char* name, u16 address)
 {
-    line->tooltip_name = name;
+    snprintf(line->tooltip_name, sizeof(line->tooltip_name), "%s", name);
     line->tooltip_color = color;
     line->tooltip_address = address;
 }
@@ -2577,7 +2661,7 @@ static bool replace_labels(DisassemblerLine* line, const char* color, const char
     if (resolve_line_label(line, instr, color, original_color, &resolved_name, &resolved_address))
     {
         snprintf(line->name_enhanced, sizeof(line->name_enhanced), "%s", instr.c_str());
-        if (!line->tooltip_name)
+        if (!line->tooltip_name[0])
             set_disassembler_tooltip(line, color, resolved_name, resolved_address);
         return true;
     }
@@ -3198,6 +3282,158 @@ void gui_debug_window_call_stack(void)
     ImGui::PopStyleVar();
 }
 
+static bool symbol_bank_available(u16 address, u8 bank)
+{
+    if (emu_is_empty())
+        return false;
+    u8 value;
+    return emu_get_core()->GetMemory()->TryPeek(address, bank, &value);
+}
+
+static int peek_symbol_byte(u16 address, u16 origin, u8 bank)
+{
+    Memory* memory = emu_get_core()->GetMemory();
+    if ((address >> 13) != (origin >> 13))
+    {
+        if (memory->GetBank(origin) != bank)
+            return -1;
+        bank = memory->GetBank(address);
+    }
+    u8 value;
+    return memory->TryPeek(address, bank, &value) ? value : -1;
+}
+
+static bool resolve_symbol_address(u16 address, u8 bank, bool decode)
+{
+    if (!symbol_bank_available(address, bank))
+        return false;
+
+    Memory* memory = emu_get_core()->GetMemory();
+    GG_Disassembler_Record* record = memory->GetDisassemblerRecord(address, bank);
+    if (!decode && (!record || !record->size))
+        return false;
+
+    GG_Disassembler_Record preview = {};
+    int available = 0;
+    while (available < (int)sizeof(preview.opcodes) && address + available <= 0xFFFF)
+    {
+        int value = peek_symbol_byte((u16)(address + available), address, bank);
+        if (value < 0)
+            break;
+        preview.opcodes[available++] = (u8)value;
+        if (record && available == record->size && record->name[0] && record->name[0] != '?' &&
+            memcmp(record->opcodes, preview.opcodes, available) == 0)
+            return true;
+    }
+    if (!decode || available == 0)
+        return false;
+
+    preview.bank = bank;
+    emu_get_core()->GetHuC6280()->PopulateDisassemblerRecord(&preview, preview.opcodes[0], address, true);
+    if (preview.size <= 0 || preview.size > available || !preview.name[0])
+        return false;
+
+    GG_Disassembler_Record* stale[2 * sizeof(preview.opcodes)];
+    int stale_count = 0;
+    for (int i = 1 - (int)sizeof(preview.opcodes); i < preview.size; i++)
+    {
+        if (i == 0 || address + i < 0)
+            continue;
+        u16 start = (u16)(address + i);
+        if ((start >> 13) != (address >> 13) && memory->GetBank(address) != bank)
+            continue;
+        GG_Disassembler_Record* other = memory->GetDisassemblerRecord(start,
+            (start >> 13) == (address >> 13) ? bank : memory->GetBank(start));
+        if (!other || other->size <= 0 || !other->name[0] || i + other->size <= 0)
+            continue;
+        if (other->size > (int)sizeof(other->opcodes))
+            return false;
+
+        bool current = other->name[0] != '?';
+        for (int j = 0; current && j < other->size; j++)
+        {
+            int value = peek_symbol_byte((u16)(start + j), address, bank);
+            if (value < 0)
+                return false;
+            if (value != other->opcodes[j])
+            {
+                current = false;
+                break;
+            }
+        }
+        if (current)
+            return false;
+        stale[stale_count++] = other;
+    }
+
+    record = memory->GetOrCreateDisassemblerRecord(address, bank);
+    if (!record)
+        return false;
+    for (int i = 0; i < stale_count; i++)
+    {
+        stale[i]->size = 0;
+        stale[i]->name[0] = 0;
+        stale[i]->bytes[0] = 0;
+    }
+    preview.irq = record->irq;
+    memcpy(preview.auto_symbol, record->auto_symbol, sizeof(preview.auto_symbol));
+    *record = preview;
+    return true;
+}
+
+static void show_missing_symbol(u16 address, u8 bank)
+{
+    if (!symbol_bank_available(address, bank))
+        snprintf(symbol_message, sizeof(symbol_message), "Bank %02X is unavailable at $%04X.", bank, address);
+    else
+        snprintf(symbol_message, sizeof(symbol_message),
+            "No instruction at %02X:$%04X. Double-click to decode while stopped or right-click to view memory.",
+            bank, address);
+}
+
+static void request_symbol_address(u16 address, u8 bank, bool decode)
+{
+    config_debug.show_disassembler = true;
+    reveal_disassembler = true;
+    goto_back_requested = false;
+    goto_address_target = address;
+    goto_symbol_bank = bank;
+    symbol_message[0] = 0;
+    goto_request = decode ? GotoDecodeSymbol : GotoSymbol;
+
+    if (!decode && !resolve_symbol_address(address, bank, false))
+    {
+        goto_request = GotoNone;
+        emu_debug_pc_changed = false;
+        show_missing_symbol(address, bank);
+    }
+}
+
+static void draw_symbol_memory_action(u16 address, u8 bank)
+{
+    int editor = -1;
+    int target = address;
+    if (symbol_bank_available(address, bank))
+    {
+        if (emu_get_core()->GetMemory()->GetBank(address) == bank)
+            editor = MEMORY_EDITOR_LOGICAL;
+        else
+        {
+            editor = MEMORY_EDITOR_PHYSICAL;
+            target = (bank << 13) | (address & 0x1FFF);
+        }
+    }
+    ImGui::BeginDisabled(editor < 0);
+    if (ImGui::Selectable("Show in Memory Editor"))
+    {
+        symbol_message[0] = 0;
+        gui_debug_memory_goto(editor, target);
+    }
+    ImGui::EndDisabled();
+    if (editor < 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("No matching memory editor for %02X:$%04X.", bank, address);
+}
+
 void gui_debug_window_symbols(void)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
@@ -3323,6 +3559,8 @@ void gui_debug_window_symbols(void)
 
         ImGui::PushFont(gui_default_font);
 
+        int remove_bank = -1;
+        u16 remove_address = 0;
         ImGuiListClipper clipper;
         clipper.Begin((int)sorted_symbols.size());
         while (clipper.Step())
@@ -3337,15 +3575,28 @@ void gui_debug_window_symbols(void)
 
                 ImGui::TableNextColumn();
                 char selectable_id[32];
-                snprintf(selectable_id, sizeof(selectable_id), "##sym%d", (int)idx);
-                if (ImGui::Selectable(selectable_id, false, ImGuiSelectableFlags_SpanAllColumns))
+                u16 address = symbol->address;
+                snprintf(selectable_id, sizeof(selectable_id), "##sym%02X%04X", b, address);
+                if (ImGui::Selectable(selectable_id, false,
+                    ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
                 {
-                    request_goto_bank_address(symbol->address, (u8)b);
+                    bool double_click = ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+                    bool already_revealed = selected_address == address && goto_address_target == address &&
+                        goto_symbol_bank == b && !symbol_message[0];
+                    if (!double_click || !already_revealed)
+                        request_symbol_address(address, (u8)b, double_click);
                 }
+                if (symbol_message[0] && goto_address_target == address && goto_symbol_bank == b && ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", symbol_message);
 
                 ImGui::PopFont();
                 if (ImGui::BeginPopupContextItem())
                 {
+                    if (ImGui::Selectable("Show in Disassembler"))
+                        request_symbol_address(address, (u8)b, true);
+                    draw_symbol_memory_action(address, (u8)b);
+                    ImGui::Separator();
+
                     if (ImGui::Selectable("Add Breakpoint"))
                     {
                         if (!emu_get_core()->GetHuC6280()->IsBreakpoint(HuC6280::HuC6280_BREAKPOINT_TYPE_CPU_ADDRESS, symbol->address))
@@ -3356,7 +3607,8 @@ void gui_debug_window_symbols(void)
                     {
                         if (ImGui::Selectable("Remove Symbol"))
                         {
-                            gui_debug_remove_symbol(b, symbol->address);
+                            remove_bank = b;
+                            remove_address = address;
                         }
                     }
 
@@ -3380,6 +3632,9 @@ void gui_debug_window_symbols(void)
                     ImGui::TextColored(brown, "Auto");
             }
         }
+
+        if (remove_bank >= 0)
+            gui_debug_remove_symbol((u8)remove_bank, remove_address);
 
         ImGui::PopFont();
 

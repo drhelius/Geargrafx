@@ -935,12 +935,13 @@ INLINE void HuC6280::PopulateUnavailableDisassemblerRecord(GG_Disassembler_Recor
 #endif
 }
 
-INLINE void HuC6280::PopulateDisassemblerRecord(GG_Disassembler_Record* record, u8 opcode, u16 address)
+INLINE void HuC6280::PopulateDisassemblerRecord(GG_Disassembler_Record* record, u8 opcode, u16 address, bool preview)
 {
 #if !defined(GG_DISABLE_DISASSEMBLER)
     u8 opcode_size = k_huc6280_opcode_sizes[opcode];
 
-    record->bank = m_memory->GetBank(address);
+    if (!preview)
+        record->bank = m_memory->GetBank(address);
     record->name[0] = 0;
     record->bytes[0] = 0;
     record->segment[0] = 0;
@@ -957,7 +958,7 @@ INLINE void HuC6280::PopulateDisassemblerRecord(GG_Disassembler_Record* record, 
     record->operand_offset = 0;
     record->operand_length = 0;
 
-    if (m_debug_next_irq > 0)
+    if (!preview && m_debug_next_irq > 0)
     {
         record->irq = m_debug_next_irq;
         m_debug_next_irq = 0;
@@ -1159,7 +1160,7 @@ INLINE void HuC6280::PopulateDisassemblerRecord(GG_Disassembler_Record* record, 
         snprintf(record->auto_symbol, 64, k_irq_auto_symbol_format[record->irq], record->bank, address);
     }
 
-    if (record->jump)
+    if (!preview && record->jump)
     {
         GG_Disassembler_Record* target = m_memory->GetOrCreateDisassemblerRecord(record->jump_address);
         if (IsValidPointer(target))
@@ -1180,6 +1181,7 @@ INLINE void HuC6280::PopulateDisassemblerRecord(GG_Disassembler_Record* record, 
     UNUSED(record);
     UNUSED(opcode);
     UNUSED(address);
+    UNUSED(preview);
 #endif
 }
 

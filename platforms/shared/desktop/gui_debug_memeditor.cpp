@@ -116,6 +116,8 @@ void MemEditor::ResetInternal(const char* title, uint8_t* mem_data, int mem_size
     m_callback_user_data = user_data;
     m_mem_size = 0;
     m_mem_base_addr = base_display_addr;
+    m_jump_to_address = -1;
+    m_scroll_to_address = -1;
     m_mem_word = CLAMP(word, 1, 2);
     m_hex_addr_digits = 2;
     m_hex_addr_format[0] = 0;
@@ -1996,7 +1998,10 @@ void MemEditor::Paste()
 void MemEditor::JumpToAddress(int address)
 {
     if (address >= m_mem_base_addr && address < (m_mem_base_addr + m_mem_size))
+    {
+        m_scroll_to_address = -1;
         m_jump_to_address = address - m_mem_base_addr;
+    }
 }
 
 void MemEditor::FindNextValue(int value)

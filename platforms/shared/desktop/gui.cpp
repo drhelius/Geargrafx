@@ -516,6 +516,7 @@ bool gui_load_rom(const char* path, const char* symbol_path, gui_RomLoadMode mod
     }
     else
         loading_symbol_path[0] = '\0';
+    gui_debug_disassembler_reset();
     loading_rom_active = true;
 
     emu_load_media_async(path);
@@ -581,6 +582,7 @@ void gui_load_physical_cdrom(const char* device_id)
     strncpy(loading_rom_path, device_id, sizeof(loading_rom_path) - 1);
     loading_rom_path[sizeof(loading_rom_path) - 1] = '\0';
     loading_symbol_path[0] = '\0';
+    gui_debug_disassembler_reset();
     loading_rom_active = true;
 
     emu_load_physical_cdrom_async(device_id);

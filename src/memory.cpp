@@ -399,14 +399,19 @@ u8 Memory::GetMprTMA(u8 bits)
 
 GG_Disassembler_Record* Memory::GetOrCreateDisassemblerRecord(u16 address)
 {
-    u32 physical_address = GetPhysicalAddress(address);
+    return GetOrCreateDisassemblerRecord(address, GetBank(address));
+}
+
+GG_Disassembler_Record* Memory::GetOrCreateDisassemblerRecord(u16 address, u8 bank)
+{
+    u32 physical_address = ((u32)bank << 13) | (address & 0x1FFF);
 
     GG_Disassembler_Record* record = m_disassembler[physical_address];
 
     if (!IsValidPointer(record))
     {
         record = new GG_Disassembler_Record();
-        record->bank = GetBank(address);
+        record->bank = bank;
         record->segment[0] = 0;
         record->name[0] = 0;
         record->bytes[0] = 0;
