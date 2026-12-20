@@ -395,6 +395,7 @@ struct config_Debug
     bool dis_replace_symbols;
     bool dis_replace_labels;
     int dis_syntax;
+    int dis_effective_addresses;
     int dis_look_ahead_count;
     bool pause_on_brk;
     int pause_on_brk_value;
