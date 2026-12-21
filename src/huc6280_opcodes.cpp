@@ -541,7 +541,7 @@ void HuC6280::OPCode0x53()
 void HuC6280::OPCode0x54()
 {
     // CSL
-    m_speed = 0;
+    OPCodes_ChangeSpeed(0);
 }
 
 void HuC6280::OPCode0x55()
@@ -1311,7 +1311,7 @@ void HuC6280::OPCode0xD3()
 void HuC6280::OPCode0xD4()
 {
     // CSH
-    m_speed = 1;
+    OPCodes_ChangeSpeed(1);
 }
 
 void HuC6280::OPCode0xD5()

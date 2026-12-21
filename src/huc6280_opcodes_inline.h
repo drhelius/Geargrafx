@@ -441,6 +441,13 @@ INLINE void HuC6280::OPCodes_Swap(EightBitRegister* reg1, EightBitRegister* reg2
     reg2->SetValue(temp);
 }
 
+INLINE void HuC6280::OPCodes_ChangeSpeed(s32 speed)
+{
+    m_extra_master_cycles += (m_cycles - 1) * k_huc6280_speed_divisor[m_speed];
+    m_cycles = 1;
+    m_speed = speed;
+}
+
 INLINE void HuC6280::OPCodes_TAM()
 {
     u8 bits = Fetch8();

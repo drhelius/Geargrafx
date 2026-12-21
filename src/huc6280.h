@@ -354,6 +354,7 @@ private:
     void OPCodes_Store(EightBitRegister* reg, u16 address);
     void OPCodes_STZ(u16 address);
     void OPCodes_Swap(EightBitRegister* reg1, EightBitRegister* reg2);
+    void OPCodes_ChangeSpeed(s32 speed);
     void OPCodes_TAM();
     void OPCodes_TMA();
     void OPCodes_Transfer(EightBitRegister* source, EightBitRegister* dest);
