@@ -112,6 +112,8 @@ public:
     void LoadState(std::istream& stream, int version, size_t end);
 
 private:
+    NO_INLINE u8 ReadHardware(u16 address, bool block_transfer);
+    NO_INLINE void WriteHardware(u16 address, u8 value, bool block_transfer);
     void ReloadMemoryMap();
     void TraceMprEvent(u8 bits, u8 index, u8 new_value);
     void LogMprEvent(u8 bits, u8 index, u8 new_value);

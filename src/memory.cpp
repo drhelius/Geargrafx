@@ -315,6 +315,159 @@ void Memory::ResetDisassemblerRecords()
 #endif
 }
 
+u8 Memory::ReadHardware(u16 address, bool block_transfer)
+{
+    u16 offset = address & 0x1FFF;
+
+    switch (offset & 0x1C00)
+    {
+        case 0x0000:
+            // HuC6270
+            m_huc6280->InjectCycles(block_transfer ? 2 : 1);
+            return m_huc6202->ReadRegister(offset);
+        case 0x0400:
+            // HuC6260
+            m_huc6280->InjectCycles(1);
+            return m_huc6260->ReadRegister(offset);
+        case 0x0800:
+            // PSG
+            return block_transfer ? 0x00 : m_io_buffer;
+        case 0x0C00:
+            // Timer Counter
+            if (block_transfer)
+                return 0x00;
+            else
+            {
+                m_io_buffer = (m_huc6280->ReadTimerRegister() & 0x7F) | (m_io_buffer & 0x80);
+                return m_io_buffer;
+            }
+        case 0x1000:
+            // I/O
+            if (block_transfer)
+                return 0x00;
+            else
+            {
+                m_io_buffer = m_input->ReadK();
+                return m_io_buffer;
+            }
+        case 0x1400:
+        {
+            // Interrupt registers
+            if (block_transfer)
+                return 0x00;
+            else
+            {
+                switch (address & 0x03)
+                {
+                    case 0:
+                    case 1:
+                    {
+                        Debug("Invalid interrupt register read at %04X", address);
+                        break;
+                    }
+                    case 2:
+                    case 3:
+                    {
+                        m_io_buffer = (m_huc6280->ReadInterruptRegister(offset) & 0x07) | (m_io_buffer & 0xF8);
+                        break;
+                    }
+                }
+                return m_io_buffer;
+            }
+        }
+        case 0x1800:
+            // CDROM
+            if (m_media->IsCDROMHardwareEnabled())
+            {
+                if (IsValidPointer(m_current_mapper) && (offset >= 0x1A00))
+                    return m_current_mapper->ReadHardware(offset);
+                else
+                    return m_cdrom->ReadRegister(offset);
+            }
+            else
+                return 0xFF;
+        case 0x1C00:
+            // Unused
+            Debug("Unused hardware read at %04X", address);
+            return 0xFF;
+        default:
+            Debug("Invalid hardware read at %04X", address);
+            return 0xFF;
+    }
+}
+
+void Memory::WriteHardware(u16 address, u8 value, bool block_transfer)
+{
+    u16 offset = address & 0x1FFF;
+
+    switch (offset & 0x1C00)
+    {
+        case 0x0000:
+            // HuC6270
+            m_huc6202->WriteRegister(offset, value);
+            m_huc6280->InjectCycles(block_transfer ? 2 : 1);
+            break;
+        case 0x0400:
+            // HuC6260
+            m_huc6260->WriteRegister(offset, value);
+            m_huc6280->InjectCycles(1);
+            break;
+        case 0x0800:
+            // PSG
+            m_huc6280->ClockPendingCycles();
+            m_audio->WritePSG(offset, value);
+            m_io_buffer = value;
+            break;
+        case 0x0C00:
+            // Timer
+            m_huc6280->WriteTimerRegister(offset, value);
+            m_io_buffer = value;
+            break;
+        case 0x1000:
+            // I/O
+            m_input->WriteO(value);
+            m_io_buffer = value;
+            break;
+        case 0x1400:
+        {
+            switch (address & 0x03)
+            {
+                case 0:
+                case 1:
+                {
+                    Debug("Invalid interrupt register write at %04X, value=%02X", address, value);
+                    break;
+                }
+                case 2:
+                case 3:
+                {
+                    m_huc6280->WriteInterruptRegister(offset, value);
+                    break;
+                }
+            }
+            m_io_buffer = value;
+            break;
+        }
+        case 0x1800:
+            // CDROM
+            if (m_media->IsCDROMHardwareEnabled())
+            {
+                if (IsValidPointer(m_current_mapper) && (offset >= 0x1A00))
+                    m_current_mapper->WriteHardware(offset, value);
+                else
+                    m_cdrom->WriteRegister(offset, value);
+            }
+            break;
+        case 0x1C00:
+            // Unused
+            Debug("Unused hardware write at %04X, value=%02X", address, value);
+            break;
+        default:
+            Debug("Invalid hardware write at %04X, value=%02X", address, value);
+            break;
+    }
+}
+
 void Memory::SetMprTAM(u8 bits, u8 value)
 {
     //assert((bits != 0) && !(bits & (bits - 1)));
