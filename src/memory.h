@@ -66,6 +66,7 @@ public:
     bool TryPoke(u16 address, u8 value);
     bool TryPoke(u16 address, u8 bank, u8 value);
     void Write(u16 address, u8 value, u32 cycles_left = 0);
+    void EndBlockRead(u16 address);
     bool CanAddRamCheats(int count);
     void AddRamCheat(const GG_Cheat& cheat);
     void ClearRamCheats();

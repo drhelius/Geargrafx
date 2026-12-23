@@ -87,7 +87,7 @@ public:
     HuC6260_State* GetState();
     HuC6260_Speed GetSpeed();
     s32 GetClock();
-    void HoldPixels(s32 clocks, u32 delay);
+    void HoldPixels(s32 end, s32 cycles, s32 cycle_clocks);
     void UpdateNextClock();
     int GetClockDivider();
     s32 GetDotClock();
@@ -249,7 +249,6 @@ static const int k_huc6260_length_clock = 29;
 static const int k_huc6260_never = 0x40000000;
 static const int k_huc6260_write_clocks = 4;
 static const int k_huc6260_hold_clock = 5;
-static const int k_huc6260_release_clocks = 2;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };
 static const int k_huc6260_full_line_width[4] = { 342, 455, 683, 683 };
 static const int k_huc6260_line_width[2][4] = {

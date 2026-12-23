@@ -522,6 +522,12 @@ INLINE void HuC6280::OPCodes_TST(u8 value, u16 address)
     m_P.SetValue(flags);
 }
 
+INLINE void HuC6280::EndTransfer()
+{
+    m_transfer_state = 1;
+    m_memory->EndBlockRead(m_transfer_source);
+}
+
 INLINE void HuC6280::OPCodes_TAI()
 {
     if (m_transfer_state == 0)
@@ -540,7 +546,7 @@ INLINE void HuC6280::OPCodes_TAI()
         m_transfer_length--;
 
         if (m_transfer_length == 0)
-            m_transfer_state = 1;
+            EndTransfer();
 
         return;
     }
@@ -569,7 +575,7 @@ INLINE void HuC6280::OPCodes_TDD()
         m_transfer_length--;
 
         if (m_transfer_length == 0)
-            m_transfer_state = 1;
+            EndTransfer();
 
         return;
     }
@@ -599,7 +605,7 @@ INLINE void HuC6280::OPCodes_TIA()
         m_transfer_length--;
 
         if (m_transfer_length == 0)
-            m_transfer_state = 1;
+            EndTransfer();
 
         return;
     }
@@ -628,7 +634,7 @@ INLINE void HuC6280::OPCodes_TII()
         m_transfer_length--;
 
         if (m_transfer_length == 0)
-            m_transfer_state = 1;
+            EndTransfer();
 
         return;
     }
@@ -656,7 +662,7 @@ INLINE void HuC6280::OPCodes_TIN()
         m_transfer_length--;
 
         if (m_transfer_length == 0)
-            m_transfer_state = 1;
+            EndTransfer();
 
         return;
     }

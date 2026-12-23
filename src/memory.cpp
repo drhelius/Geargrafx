@@ -408,9 +408,12 @@ u8 Memory::ReadVideo(u16 offset, u32 cycles_left)
     else
     {
         // HuC6260
+        s32 cycle = m_huc6280->GetCycleClocks();
         m_huc6280->ClockToAccess(cycles_left, 0);
-        if ((offset & 0x06) == 0x04)
-            m_huc6260->HoldPixels((cycles_left == 5) ? 18 : 15, m_huc6280->GetCycleClocks());
+        if (cycles_left == 2)
+            m_huc6260->HoldPixels(4 * cycle, 5, cycle);
+        else
+            m_huc6260->HoldPixels(cycle, (cycles_left == 5) ? 3 : 2, cycle);
         value = m_huc6260->ReadRegister(offset);
     }
 
@@ -434,17 +437,29 @@ void Memory::WriteVideo(u16 offset, u8 value, u32 cycles_left)
     {
         // HuC6260
         bool color = (offset & 0x06) == 0x04;
-        m_huc6280->ClockToAccess(cycles_left, color ? 0 : m_huc6280->GetWriteClocks());
+        s32 cycle = m_huc6280->GetCycleClocks();
+        s32 before = color ? 0 : m_huc6280->GetWriteClocks();
+        m_huc6280->ClockToAccess(cycles_left, before);
         m_huc6280->AddAccessCycle();
+        if (cycles_left == 3)
+            m_huc6260->HoldPixels(before + (3 * cycle), 5, cycle);
+        else
+            m_huc6260->HoldPixels(before + cycle, 2, cycle);
         if (color)
-        {
-            m_huc6260->HoldPixels((cycles_left == 3) ? 21 : 15, m_huc6280->GetCycleClocks());
             m_huc6280->ClockToAccess(cycles_left, 0);
-        }
         m_huc6260->WriteRegister(offset, value);
     }
 
     m_huc6280->EndAccess(cycles_left);
+}
+
+void Memory::EndBlockRead(u16 address)
+{
+    if ((GetBank(address) == 0xFF) && ((address & 0x1C00) == 0x0400))
+    {
+        m_huc6280->ClockToAccess(1, 0);
+        m_huc6260->HoldPixels(m_huc6280->GetCycleClocks(), 1, m_huc6280->GetCycleClocks());
+    }
 }
 
 void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left)

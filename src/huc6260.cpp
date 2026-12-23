@@ -206,7 +206,7 @@ void HuC6260::Reset()
     m_line_hold = 0;
     m_hold_start = 0;
     m_hold_pixel = 0;
-    m_hold_end = 0;
+    m_hold_end = -HUC6260_LINE_LENGTH;
     m_bw = 0;
     m_bw_line = false;
     m_active_line = false;
@@ -335,11 +335,10 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
     if (m_speed == old_speed)
         return;
 
-    if (m_hold_end > 0)
-    {
+    if (m_active_line)
         RepeatHeldPixels();
-        m_hold_end = 0;
-    }
+
+    m_hold_start = MAX(m_hold_start, m_hpos);
 
     m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
     m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
@@ -372,13 +371,8 @@ void HuC6260::RepeatHeldPixels()
     s32 end = MIN((m_hold_end + m_clock_divider - 1) / m_clock_divider, last);
     s32 row = m_pixel_index - last;
 
-    if (first >= end)
-        return;
-
-    u16 pixel = (first > m_screen_start_x) ? m_vce_buffer[row + first - 1] : m_hold_pixel;
-
     for (s32 i = first; i < end; i++)
-        m_vce_buffer[row + i] = pixel;
+        m_vce_buffer[row + i] = m_hold_pixel;
 }
 
 void HuC6260::SplitLine(s32 old_speed, s32 old_dots)

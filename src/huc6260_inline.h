@@ -186,12 +186,11 @@ INLINE bool HuC6260::EndLine()
     if (is_laseractive && IsValidPointer(m_frame_buffer))
         RenderLaserActiveLine(m_vpos);
 
-    if (m_hold_end > 0)
-    {
+    if (m_active_line)
         RepeatHeldPixels();
-        m_hold_end = 0;
-    }
 
+    m_hold_start = MAX(m_hold_start - HUC6260_LINE_LENGTH, -HUC6260_LINE_LENGTH);
+    m_hold_end = MAX(m_hold_end - HUC6260_LINE_LENGTH, -HUC6260_LINE_LENGTH);
     m_hpos = 0;
     m_pixel_x = 0;
     m_laseractive_captured = false;
@@ -448,7 +447,7 @@ INLINE void HuC6260::SanitizeState()
     m_multiple_speeds = m_multiple_speeds ? true : false;
     m_speed_clock = k_huc6260_never;
     m_laseractive_captured = (m_pixel_x > HUC6260_OUTPUT_DOTS + 1);
-    m_hold_end = 0;
+    m_hold_end = -HUC6260_LINE_LENGTH;
     UpdateLineEnd();
 
     for (int i = 0; i < 512; i++)
@@ -464,25 +463,36 @@ INLINE s32 HuC6260::GetClock()
     return m_hpos;
 }
 
-INLINE void HuC6260::HoldPixels(s32 clocks, u32 delay)
+INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
 {
     if (!m_active_line || m_laseractive->IsActive())
-        return;
-
-    if (m_hold_end > 0)
-        RepeatHeldPixels();
-
-    s32 last_end = m_hold_end;
-    m_hold_end = m_hpos + (s32)delay - k_huc6260_release_clocks;
-    m_hold_start = m_hold_end - clocks;
-
-    s32 dot = ((m_hold_start + m_clock_divider - 1) / m_clock_divider) - 1;
-
-    if ((dot < m_screen_start_x) && ((last_end == 0) || (last_end < m_hold_start)))
     {
-        u16 pixel = m_huc6202->GetPixel(MAX(dot, 0));
-        m_hold_pixel = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+        m_hold_end = -HUC6260_LINE_LENGTH;
+        return;
     }
+
+    RepeatHeldPixels();
+
+    s32 half_dot = (m_clock_divider + 1) >> 1;
+    s32 start = m_hpos + end - (cycles * cycle_clocks) - (2 * (m_clock_divider + half_dot)) + 1;
+
+    s32 dot = MAX(((start + m_clock_divider - 1) / m_clock_divider) - 1, 0);
+
+    if ((dot * m_clock_divider) >= m_hold_end)
+    {
+        s32 last = MIN(m_pixel_x, m_screen_end_x);
+
+        if ((dot >= m_screen_start_x) && (dot < last))
+            m_hold_pixel = m_vce_buffer[m_pixel_index - last + dot];
+        else
+        {
+            u16 pixel = m_huc6202->GetPixel(dot);
+            m_hold_pixel = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+        }
+    }
+
+    m_hold_start = start;
+    m_hold_end = m_hpos + end - half_dot + ((cycle_clocks == 3) ? 0 : 1);
 }
 
 INLINE void HuC6260::UpdateNextClock()
