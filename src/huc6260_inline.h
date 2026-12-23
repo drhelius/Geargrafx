@@ -186,7 +186,7 @@ INLINE bool HuC6260::EndLine()
     if (is_laseractive && IsValidPointer(m_frame_buffer))
         RenderLaserActiveLine(m_vpos);
 
-    if (m_active_line)
+    if (m_active_line && (m_hold_end > 0))
         RepeatHeldPixels();
 
     m_hold_start = MAX(m_hold_start - HUC6260_LINE_LENGTH, -HUC6260_LINE_LENGTH);
@@ -479,14 +479,14 @@ INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
 
     s32 half_dot = (m_clock_divider + 1) >> 1;
     s32 start = m_hpos + end - (cycles * cycle_clocks) - (2 * (m_clock_divider + half_dot)) + 1;
-
-    s32 dot = MAX(((start + m_clock_divider - 1) / m_clock_divider) - 1, 0);
+    s32 dot = ((start - 1 + (HUC6260_LINE_LENGTH * m_clock_divider)) / m_clock_divider) - HUC6260_LINE_LENGTH;
 
     if ((dot * m_clock_divider) >= m_hold_end)
     {
         s32 last = MIN(m_pixel_x, m_screen_end_x);
+        dot = MAX(dot, 0);
 
-        if ((dot >= m_screen_start_x) && (dot < last))
+        if ((dot >= MAX(m_screen_start_x, last - m_pixel_index)) && (dot < last))
             m_hold_pixel = m_vce_buffer[m_pixel_index - last + dot];
         else
         {

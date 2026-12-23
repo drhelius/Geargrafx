@@ -329,15 +329,15 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
     s32 old_clock = m_dot_clock;
 
     m_speed_clock = k_huc6260_never;
-    m_speed = m_control_register & 0x03;
-    m_clock_divider = k_huc6260_divider[m_speed];
 
-    if (m_speed == old_speed)
+    if ((m_control_register & 0x03) == old_speed)
         return;
 
     if (m_active_line)
         RepeatHeldPixels();
 
+    m_speed = m_control_register & 0x03;
+    m_clock_divider = k_huc6260_divider[m_speed];
     m_hold_start = MAX(m_hold_start, m_hpos);
 
     m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
@@ -384,7 +384,7 @@ void HuC6260::ChangeDots(s32 clock, s32 old_divider)
 void HuC6260::RepeatHeldPixels()
 {
     s32 last = MIN(m_pixel_x, m_screen_end_x);
-    s32 first = MAX((m_hold_start + m_clock_divider - 1) / m_clock_divider, m_screen_start_x);
+    s32 first = MAX((m_hold_start + m_clock_divider - 1) / m_clock_divider, MAX(m_screen_start_x, last - m_pixel_index));
     s32 end = MIN((m_hold_end + m_clock_divider - 1) / m_clock_divider, last);
     s32 row = m_pixel_index - last;
 
@@ -708,6 +708,9 @@ void HuC6260::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_dot_clock), sizeof(m_dot_clock));
     stream.write(reinterpret_cast<const char*> (&m_speed_clock), sizeof(m_speed_clock));
     stream.write(reinterpret_cast<const char*> (&m_line_hold), sizeof(m_line_hold));
+    stream.write(reinterpret_cast<const char*> (&m_hold_start), sizeof(m_hold_start));
+    stream.write(reinterpret_cast<const char*> (&m_hold_end), sizeof(m_hold_end));
+    stream.write(reinterpret_cast<const char*> (&m_hold_pixel), sizeof(m_hold_pixel));
 }
 
 void HuC6260::LoadState(std::istream& stream, int version)
@@ -757,6 +760,12 @@ void HuC6260::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_dot_clock), sizeof(m_dot_clock));
         stream.read(reinterpret_cast<char*> (&m_speed_clock), sizeof(m_speed_clock));
         stream.read(reinterpret_cast<char*> (&m_line_hold), sizeof(m_line_hold));
+        stream.read(reinterpret_cast<char*> (&m_hold_start), sizeof(m_hold_start));
+        stream.read(reinterpret_cast<char*> (&m_hold_end), sizeof(m_hold_end));
+        stream.read(reinterpret_cast<char*> (&m_hold_pixel), sizeof(m_hold_pixel));
+        m_hold_start = CLAMP(m_hold_start, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
+        m_hold_end = CLAMP(m_hold_end, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
+        m_hold_pixel &= (HUC6260_PIXEL_BW | HUC6270_PIXEL_BLACK | 0x01FF);
         m_speed_clock = (m_speed_clock == k_huc6260_never) ? m_speed_clock : CLAMP(m_speed_clock, m_hpos, m_hpos + k_huc6260_write_clocks);
         m_line_hold = CLAMP(m_line_hold, 0, 1);
         m_dot_clock = CLAMP(m_dot_clock, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH - 1);
