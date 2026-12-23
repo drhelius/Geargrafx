@@ -129,6 +129,7 @@ public:
     void SetTraceLogger(TraceLogger* trace_logger);
     void SaveState(std::ostream& stream);
     void LoadState(std::istream& stream, int version = GG_SAVESTATE_VERSION);
+    void EndLoadState();
 
 private:
     struct HuC6270_Line_Tile

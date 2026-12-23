@@ -1828,6 +1828,9 @@ void HuC6270::LoadState(std::istream& stream, int version)
     else
         m_transfer_clock = CLAMP(m_transfer_clock, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
 
+    m_access_request = CLAMP(m_access_request, 0, HUC6260_LINE_LENGTH * 2);
+    m_fetch_start = CLAMP(m_fetch_start, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
+    m_fetch_end = CLAMP(m_fetch_end, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
     m_line_dot = CLAMP(m_line_dot, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH);
     m_cut_dot = CLAMP(m_cut_dot, k_huc6270_no_cut, HUC6260_LINE_LENGTH);
 
@@ -1848,6 +1851,11 @@ void HuC6270::LoadState(std::istream& stream, int version)
 
     UpdateNextClock();
     m_huc6260->UpdateNextClock();
+}
+
+void HuC6270::EndLoadState()
+{
+    m_access_finish = MIN(m_access_finish, m_huc6280->GetClock() + (HUC6260_LINE_LENGTH * 2));
 }
 
 void HuC6270::LoadOldState(std::istream& stream, int version)

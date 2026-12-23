@@ -1286,6 +1286,8 @@ bool GeargrafxCore::LoadState(std::istream& stream)
     m_huc6270_1->LoadState(stream, header.version);
     m_huc6270_2->LoadState(stream, header.version);
     m_huc6280->LoadState(stream, header.version);
+    m_huc6270_1->EndLoadState();
+    m_huc6270_2->EndLoadState();
     m_audio->LoadState(stream, header.version);
 
     if (!LoadStateTail(stream, header.version, body_size))
