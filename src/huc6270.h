@@ -57,9 +57,9 @@ public:
         HuC6270_EVENT_CLEAR,
         HuC6270_EVENT_TAKE,
         HuC6270_EVENT_BLANK,
+        HuC6270_EVENT_DISPLAY,
         HuC6270_EVENT_VBLANK,
         HuC6270_EVENT_OVERFLOW,
-        HuC6270_EVENT_DISPLAY,
         HuC6270_EVENT_COMPARE,
         HuC6270_EVENT_ENABLE,
         HuC6270_EVENT_RASTER,
@@ -300,7 +300,9 @@ private:
     void DrawSprites(int start, int end);
     void UpdateBackground(s32 clock, u16 address);
     void RenderSprites(int width);
+    u16 GetPlanesMask(int word);
     void FetchSprites();
+    void UpdateSprites();
 };
 
 static const u16 k_register_mask[20] = {
@@ -333,6 +335,7 @@ static const int k_huc6270_no_cut = -8;
 // Dots from the one that takes the horizontal sync
 static const int k_huc6270_sync_dots = 23;
 static const int k_huc6270_stop_dots = 2;
+static const int k_huc6270_prefetch_dots = 16;
 
 // Dots of the output of the line, from the start of HDS or of HDW
 static const int k_huc6270_raster_dots = 4;
