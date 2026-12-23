@@ -89,7 +89,7 @@ public:
     HuC6260_Speed GetSpeed();
     int GetSpeedIndex();
     s32 GetClock();
-    void HoldPixels(s32 clocks);
+    void HoldPixels(s32 clocks, s32 delay);
     void UpdateNextClock();
     int GetClockDivider();
     int GetTotalLines();
@@ -237,7 +237,6 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_5_36_MHZ, HuC6260::HuC6260_SPEED_7_16_MHZ,
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
-static const int k_huc6260_hold_delay = 5;
 static const int k_huc6260_length_line = 254;
 static const int k_huc6260_length_clock = 1322;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };

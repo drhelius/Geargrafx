@@ -453,7 +453,7 @@ INLINE int HuC6260::GetSpeedIndex()
     return m_speed;
 }
 
-INLINE void HuC6260::HoldPixels(s32 clocks)
+INLINE void HuC6260::HoldPixels(s32 clocks, s32 delay)
 {
     if (!m_active_line || m_laseractive->IsActive())
         return;
@@ -462,7 +462,7 @@ INLINE void HuC6260::HoldPixels(s32 clocks)
         RepeatHeldPixels();
 
     s32 last_end = m_hold_end;
-    m_hold_end = m_hpos + k_huc6260_hold_delay;
+    m_hold_end = m_hpos + delay;
     m_hold_start = m_hold_end - clocks;
 
     s32 dot = ((m_hold_start + m_clock_divider - 1) / m_clock_divider) - 1;

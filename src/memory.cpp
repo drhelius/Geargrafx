@@ -410,7 +410,7 @@ u8 Memory::ReadVideo(u16 offset, u32 cycles_left)
         // HuC6260
         m_huc6280->ClockToAccess(cycles_left, 0);
         if ((offset & 0x06) == 0x04)
-            m_huc6260->HoldPixels((cycles_left == 5) ? 18 : 15);
+            m_huc6260->HoldPixels((cycles_left == 5) ? 18 : 15, 3);
         value = m_huc6260->ReadRegister(offset);
     }
 
@@ -435,7 +435,7 @@ void Memory::WriteVideo(u16 offset, u8 value, u32 cycles_left)
         // HuC6260
         m_huc6280->ClockToAccess(cycles_left, m_huc6280->GetWriteClocks());
         if ((offset & 0x06) == 0x04)
-            m_huc6260->HoldPixels((cycles_left == 3) ? 21 : 15);
+            m_huc6260->HoldPixels((cycles_left == 3) ? 21 : 15, 5);
         m_huc6260->WriteRegister(offset, value);
         m_huc6280->AddAccessCycle();
     }
