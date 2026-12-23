@@ -207,11 +207,15 @@ private:
     u32 m_display_width;
     u16 m_border;
     s32 m_collision_clock;
+    s32 m_collision_origin;
+    s32 m_collision_end;
+    u32 m_collision_pixels[HUC6270_MAX_BACKGROUND_WIDTH / 32] = {};
     HuC6270_Line_Scroll m_line_scroll[HUC6270_LINES_ACTIVE] = {};
     u32 m_line_scroll_frame;
     bool m_no_sprite_limit;
     bool m_safe_defaults;
     s32 m_sprite_count;
+    s32 m_sprite_limit;
     bool m_sprite_overflow;
     HuC6270_Sprite_Data m_sprites[HUC6270_SPRITES * 2] = {};
     GG_Input_Pump_Fn m_input_pump_fn;
@@ -266,6 +270,7 @@ private:
     void RCRIRQ();
     void OverflowIRQ();
     void SpriteCollisionIRQ();
+    void NextCollision(s32 clock);
     void RenderLine();
     void RenderBackground(int width);
     void RenderSprites(int width);
@@ -312,6 +317,7 @@ static const int k_huc6270_word_phase = 941;
 static const int k_huc6270_word_copy = 13;
 static const int k_huc6270_word_update = 3;
 static const int k_huc6270_sat_address_clocks = 29;
+static const int k_huc6270_collision_clear = 5;
 
 // Dots by VRAM access width
 static const int k_huc6270_slot_dots[4] = { 2, 8, 8, 4 };

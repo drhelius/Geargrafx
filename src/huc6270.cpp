@@ -121,7 +121,7 @@ void HuC6270::LogSpriteBudget()
             requested += ((flags >> 8) & 0x01) + 1;
     }
 
-    bool limit = requested > 16;
+    bool limit = requested > m_sprite_limit;
 
     if (!trace_budget && !limit)
         return;
@@ -242,7 +242,10 @@ void HuC6270::Reset()
     m_display_width = 0;
     m_border = 0x100;
     m_collision_clock = k_huc6270_never;
+    m_collision_origin = 0;
+    m_collision_end = 0;
     m_sprite_count = 0;
+    m_sprite_limit = 16;
     m_sprite_overflow = false;
     m_line_scroll_frame = 0;
 
@@ -286,7 +289,12 @@ u8 HuC6270::ReadRegister(u16 address)
         // Status register
         case 0:
         {
+            if (m_collision_clock <= GetClock() + 1)
+                SpriteCollisionIRQ();
+
             u8 ret = m_status_register & 0x3F;
+            if ((ret & HUC6270_STATUS_COLLISION) && (m_collision_end > 0))
+                NextCollision(GetClock() + k_huc6270_collision_clear);
             if (IsAccessBusy())
                 ret |= HUC6270_STATUS_BUSY;
             m_huc6202->AssertIRQ1(this, false);
@@ -381,6 +389,12 @@ void HuC6270::WriteRegister(u16 address, u8 value)
                     if (msb)
                         RequestAccess(HuC6270_ACCESS_WRITE, GetClock() + 1);
                     break;
+                // 0x05
+                case HUC6270_REG_CR:
+                    if (!msb && (m_collision_end > 0) && (m_collision_clock == k_huc6270_never) &&
+                        (value & HUC6270_CONTROL_COLLISION))
+                        NextCollision(GetClock());
+                    break;
                 // 0x08
                 case HUC6270_REG_BYR:
                     m_bg_scroll_y_update_pending = true;
@@ -447,6 +461,7 @@ void HuC6270::StartLine(s32 clock, s32 sync_dots)
     m_latched_hde = HUC6270_VAR_HDE;
     m_latched_hsw = HUC6270_VAR_HSW;
     m_display_width = 0;
+    m_collision_end = 0;
 
     ComputeLineEvents(clock, sync_dots);
     m_event = HuC6270_EVENT_LOOK;
@@ -619,13 +634,17 @@ void HuC6270::LineEvent()
             if ((m_v_state == HuC6270_VERTICAL_STATE_VDW) && !m_burst_mode)
             {
                 FetchSprites();
-                TraceSpriteBudget();
 
                 s32 cell_dots = k_huc6270_sprite_fetch_dots[(m_latched_mwr >> 2) & 0x03];
-                s32 dots = MIN(m_sprite_count, 16) * cell_dots;
                 s32 free_dots = MAX(k_huc6270_active_dots[GetSpeedIndex()] - ((m_latched_hdw + 3) << 3), 0);
-                m_sprite_overflow = m_sprite_overflow || (m_sprite_count * cell_dots > free_dots);
-                dots = MIN(dots, free_dots);
+                s32 dots = MIN(MIN(m_sprite_count, 16) * cell_dots, free_dots);
+                m_sprite_limit = MIN(free_dots / cell_dots, 16);
+                m_sprite_overflow = m_sprite_overflow || (m_sprite_count > m_sprite_limit);
+
+                if (!m_no_sprite_limit)
+                    m_sprite_count = MIN(m_sprite_count, m_sprite_limit);
+
+                TraceSpriteBudget();
 
                 if (dots > 0)
                     m_fetch_end = GetLineClock(GetActiveClock(m_fetch_start) + dots * m_huc6260->GetClockDivider());
@@ -682,8 +701,17 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot)
         if (m_event <= HuC6270_EVENT_ENABLE)
             m_event_clocks[HuC6270_EVENT_ENABLE] = MAX(m_event_clocks[HuC6270_EVENT_RASTER] - 2, clock);
 
-        if (m_collision_clock != k_huc6270_never)
-            m_collision_clock = clock + ((m_collision_clock - clock) * dot) / old_dot;
+        if (m_collision_end > 0)
+        {
+            if (m_collision_clock == k_huc6270_never)
+                m_collision_origin = clock + ((m_collision_origin - clock) * dot) / old_dot;
+            else
+            {
+                s32 x = (m_collision_clock - m_collision_origin) / old_dot;
+                m_collision_clock = clock + ((m_collision_clock - clock) * dot) / old_dot;
+                m_collision_origin = m_collision_clock - x * dot;
+            }
+        }
 
         if (m_transfer == HuC6270_TRANSFER_END)
             m_transfer_clock = clock + ((m_transfer_clock - clock) * dot) / old_dot;
@@ -1135,7 +1163,7 @@ void HuC6270::RenderSprites(int width)
     if (max_x < min_x)
         return;
 
-    int collision_x = width;
+    int collision_start = width;
 
     for (int i = min_x; i <= max_x; i++)
     {
@@ -1144,7 +1172,7 @@ void HuC6270::RenderSprites(int width)
 
     for(int i = (m_sprite_count - 1) ; i >= 0; i--)
     {
-        bool in_sprite_limit = (i < 16);
+        bool in_sprite_limit = (i < m_sprite_limit);
         int pos = m_sprites[i].x - 0x20;
 
         if ((pos + 15) < 0 || pos >= width)
@@ -1179,7 +1207,14 @@ void HuC6270::RenderSprites(int width)
 
                 if ((m_sprites[i].index == 0) && (m_line_buffer_sprites[x_in_screen] & 0x0F) &&
                     (!m_no_sprite_limit || (m_line_buffer_sprites[x_in_screen] & sprite_limit_flag)))
-                    collision_x = MIN(collision_x, x_in_screen);
+                {
+                    if (m_collision_end == 0)
+                        memset(m_collision_pixels, 0, sizeof(m_collision_pixels));
+
+                    m_collision_pixels[x_in_screen >> 5] |= (1u << (x_in_screen & 31));
+                    m_collision_end = MAX(m_collision_end, x_in_screen + 1);
+                    collision_start = MIN(collision_start, x_in_screen);
+                }
 
                 if (!priority && (m_line_buffer[x_in_screen] & 0x0F))
                     pixel |= 0x100;
@@ -1200,9 +1235,24 @@ void HuC6270::RenderSprites(int width)
             m_line_buffer[i] = m_line_buffer_sprites[i] & ~(sprite_rendered_flag | sprite_limit_flag);
     }
 
-    if (collision_x < width)
-        m_collision_clock = m_event_clocks[HuC6270_EVENT_DISPLAY] + k_huc6270_display_offset[GetSpeedIndex()] +
-            collision_x * m_huc6260->GetClockDivider();
+    if (collision_start < width)
+    {
+        m_collision_origin = m_event_clocks[HuC6270_EVENT_DISPLAY] + k_huc6270_display_offset[GetSpeedIndex()];
+        m_collision_clock = m_collision_origin + collision_start * m_huc6260->GetClockDivider();
+    }
+}
+
+void HuC6270::NextCollision(s32 clock)
+{
+    s32 dot = m_huc6260->GetClockDivider();
+    s32 x = MAX((clock - m_collision_origin + dot) / dot, 0);
+
+    while ((x < m_collision_end) && !((m_collision_pixels[x >> 5] >> (x & 31)) & 0x01))
+        x++;
+
+    m_collision_clock = (x < m_collision_end) ? m_collision_origin + x * dot : k_huc6270_never;
+    UpdateNextClock();
+    m_huc6260->UpdateNextClock();
 }
 
 void HuC6270::FetchSprites()
@@ -1361,6 +1411,9 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_event), sizeof(m_event));
     stream.write(reinterpret_cast<const char*> (m_event_clocks), sizeof(m_event_clocks));
     stream.write(reinterpret_cast<const char*> (&m_collision_clock), sizeof(m_collision_clock));
+    stream.write(reinterpret_cast<const char*> (&m_collision_origin), sizeof(m_collision_origin));
+    stream.write(reinterpret_cast<const char*> (&m_collision_end), sizeof(m_collision_end));
+    stream.write(reinterpret_cast<const char*> (m_collision_pixels), sizeof(m_collision_pixels));
     stream.write(reinterpret_cast<const char*> (&m_display_dot), sizeof(m_display_dot));
     stream.write(reinterpret_cast<const char*> (&m_display_width), sizeof(m_display_width));
     stream.write(reinterpret_cast<const char*> (&m_vblank_triggered), sizeof(m_vblank_triggered));
@@ -1369,6 +1422,7 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_burst_mode), sizeof(m_burst_mode));
     stream.write(reinterpret_cast<const char*> (&m_no_sprite_limit), sizeof(m_no_sprite_limit));
     stream.write(reinterpret_cast<const char*> (&m_sprite_count), sizeof(m_sprite_count));
+    stream.write(reinterpret_cast<const char*> (&m_sprite_limit), sizeof(m_sprite_limit));
     stream.write(reinterpret_cast<const char*> (&m_sprite_overflow), sizeof(m_sprite_overflow));
 
     for (int i = 0; i < (HUC6270_MAX_SPRITE_HEIGHT * 2); i++)
@@ -1446,6 +1500,9 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_event), sizeof(m_event));
         stream.read(reinterpret_cast<char*> (m_event_clocks), sizeof(m_event_clocks));
         stream.read(reinterpret_cast<char*> (&m_collision_clock), sizeof(m_collision_clock));
+        stream.read(reinterpret_cast<char*> (&m_collision_origin), sizeof(m_collision_origin));
+        stream.read(reinterpret_cast<char*> (&m_collision_end), sizeof(m_collision_end));
+        stream.read(reinterpret_cast<char*> (m_collision_pixels), sizeof(m_collision_pixels));
         stream.read(reinterpret_cast<char*> (&m_display_dot), sizeof(m_display_dot));
         stream.read(reinterpret_cast<char*> (&m_display_width), sizeof(m_display_width));
         stream.read(reinterpret_cast<char*> (&m_vblank_triggered), sizeof(m_vblank_triggered));
@@ -1454,6 +1511,7 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_burst_mode), sizeof(m_burst_mode));
         stream.read(reinterpret_cast<char*> (&m_no_sprite_limit), sizeof(m_no_sprite_limit));
         stream.read(reinterpret_cast<char*> (&m_sprite_count), sizeof(m_sprite_count));
+        stream.read(reinterpret_cast<char*> (&m_sprite_limit), sizeof(m_sprite_limit));
         stream.read(reinterpret_cast<char*> (&m_sprite_overflow), sizeof(m_sprite_overflow));
 
         for (int i = 0; i < (HUC6270_MAX_SPRITE_HEIGHT * 2); i++)
@@ -1480,6 +1538,9 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_vram_transfer_pending = CLAMP(m_vram_transfer_pending, 0, 0x10000);
     m_display_width = MIN(m_display_width, HUC6270_MAX_BACKGROUND_WIDTH);
     m_sprite_count = CLAMP(m_sprite_count, 0, HUC6270_SPRITES * 2);
+    m_sprite_limit = CLAMP(m_sprite_limit, 0, 16);
+    m_collision_origin = CLAMP(m_collision_origin, -HUC6260_LINE_LENGTH * 2, HUC6260_LINE_LENGTH * 2);
+    m_collision_end = CLAMP(m_collision_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
     m_border = m_burst_mode ? HUC6270_PIXEL_BLACK : 0x100;
     if (m_active_line && ((m_vpos < HUC6270_ACTIVE_DISPLAY_START) || (m_vpos >= HUC6270_BOTTOM_BLANKING_START)))
         m_active_line = false;
@@ -1597,6 +1658,8 @@ void HuC6270::LoadOldState(std::istream& stream, int version)
     m_transfer_clock = k_huc6270_never;
     m_transfer_irq_clock = k_huc6270_never;
     m_collision_clock = k_huc6270_never;
+    m_collision_end = 0;
+    m_sprite_limit = 16;
     m_display_width = 0;
     m_bg_scroll_y_reload = false;
     m_raster_match = false;
