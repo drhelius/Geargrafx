@@ -67,7 +67,7 @@ template<bool debugger, bool is_cdrom, bool is_sgx, bool is_laseractive>
 bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, int* sample_count, GG_Debug_Run* debug, bool render)
 {
     m_huc6280->SetHardwareClock(&GeargrafxCore::ClockHardwareCallback<is_cdrom, is_sgx, is_laseractive>, this,
-        &m_master_clock_cycles, is_cdrom ? 3 : 60);
+        is_cdrom ? 3 : 60);
 
     if (debugger)
     {

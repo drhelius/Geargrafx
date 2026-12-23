@@ -119,11 +119,11 @@ public:
 public:
     HuC6280(Random* random);
     ~HuC6280();
-    void Init(Memory* memory, HuC6202* huc6202);
+    void Init(Memory* memory, HuC6202* huc6202, const u64* master_clock);
     void Reset();
     u32 RunInstruction(bool* completed = NULL);
     u32 EndInstruction(u32 cycles);
-    void SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, const u64* master_clock, u32 wait_step);
+    void SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, u32 wait_step);
     u32 OverclockCycles(u32 master_cycles);
     u32 GetClockedMasterCycles() const;
     void BeginAccess(u32 cycles_left);

@@ -76,10 +76,11 @@ HuC6280::~HuC6280()
 {
 }
 
-void HuC6280::Init(Memory* memory, HuC6202* huc6202)
+void HuC6280::Init(Memory* memory, HuC6202* huc6202, const u64* master_clock)
 {
     m_memory = memory;
     m_huc6202 = huc6202;
+    m_master_clock = master_clock;
     CreateZNFlagsTable();
 }
 
@@ -1078,8 +1079,7 @@ void HuC6280::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_transfer_flag), sizeof(m_transfer_flag));
     stream.write(reinterpret_cast<const char*> (&m_debug_next_irq), sizeof(m_debug_next_irq));
     stream.write(reinterpret_cast<const char*> (&m_transfer_opcode), sizeof(m_transfer_opcode));
-
-    m_overclock_fraction = 0;
+    stream.write(reinterpret_cast<const char*> (&m_overclock_fraction), sizeof(m_overclock_fraction));
 }
 
 void HuC6280::LoadState(std::istream& stream, int version)
@@ -1147,6 +1147,13 @@ void HuC6280::LoadState(std::istream& stream, int version)
             m_memory->TryPeek(m_PC.GetValue(), &m_transfer_opcode);
     }
 
-    m_overclock_fraction = 0;
+    if (version >= 46)
+        stream.read(reinterpret_cast<char*> (&m_overclock_fraction), sizeof(m_overclock_fraction));
+    else
+    {
+        m_overclock_fraction = 0;
+        UpdateEnabledIRQs();
+    }
+
     ResetVBlankWatch();
 }

@@ -136,7 +136,7 @@ void GeargrafxCore::Init(GG_Input_Pump_Fn input_pump_fn, GG_Pixel_Format pixel_f
     m_huc6202->Init();
     m_huc6270_1->Init(m_huc6260, m_huc6202, input_pump_fn, 0);
     m_huc6270_2->Init(m_huc6260, m_huc6202, NULL, 1);
-    m_huc6280->Init(m_memory, m_huc6202);
+    m_huc6280->Init(m_memory, m_huc6202, &m_master_clock_cycles);
     m_adpcm->Init(this, m_cdrom, m_scsi_controller);
     m_cdrom_audio->Init(m_cdrom, m_scsi_controller);
     m_laseractive->Init(m_cdrom, m_memory, m_cdrom_audio);

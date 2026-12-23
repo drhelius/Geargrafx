@@ -77,13 +77,14 @@ INLINE u32 HuC6280::RunInstruction(bool* instruction_completed)
     u8 opcode;
 
     if (likely(m_transfer_state == 0))
+    {
         opcode = Fetch8();
+        UpdateEnabledIRQs();
+    }
     else
         opcode = m_transfer_opcode;
 
     m_cycles += k_huc6280_opcode_cycles[opcode];
-
-    UpdateEnabledIRQs();
 
     m_opcodes[opcode](this);
 
@@ -114,11 +115,10 @@ INLINE void HuC6280::UpdateEnabledIRQs()
     m_irq_enabled = IsSetFlag(FLAG_INTERRUPT) ? 0 : (~m_interrupt_disable_register & 0x07);
 }
 
-INLINE void HuC6280::SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, const u64* master_clock, u32 wait_step)
+INLINE void HuC6280::SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, u32 wait_step)
 {
     m_clock_hardware_fn = clock_fn;
     m_clock_hardware_context = context;
-    m_master_clock = master_clock;
     m_wait_step = wait_step;
 }
 
