@@ -174,7 +174,7 @@ private:
     s32 m_sat_transfer_pending;
     s32 m_sat_transfer_index;
     u16 m_sat_transfer_src;
-    u64 m_sat_address_clock;
+    s32 m_sat_start_clock;
     s32 m_vram_transfer_pending;
     s32 m_vram_transfer_admitted;
     u16 m_transfer_word;
@@ -269,7 +269,8 @@ private:
     void BeginVramTransfer();
     void CancelVramTransfer();
     void StopVramTransfer(s32 clock);
-    void FinishTransferWords(s32 clock);
+    bool AdmitWords(s32 clock);
+    s32 GetSatAddressClock();
     void StartTransfer(s32 clock);
     void TransferEvent();
     void TransferIRQ();
@@ -354,7 +355,7 @@ static const int k_huc6270_read_clocks = 1;
 static const int k_huc6270_bus_clocks = 3;
 static const int k_huc6270_latch_clocks = 1;
 
-static const int k_huc6270_word_read_dots = 2;
+static const int k_huc6270_word_end_dots = 2;
 static const int k_huc6270_sat_address_dots = 8;
 static const int k_huc6270_collision_clear = 5;
 
