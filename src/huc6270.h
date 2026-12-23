@@ -176,6 +176,7 @@ private:
     u16 m_sat_transfer_src;
     u64 m_sat_address_clock;
     s32 m_vram_transfer_pending;
+    s32 m_vram_transfer_admitted;
     u16 m_transfer_word;
     bool m_blank;
     s32 m_hpos;
@@ -267,6 +268,7 @@ private:
     void RequestVramTransfer();
     void BeginVramTransfer();
     void CancelVramTransfer();
+    void StopVramTransfer(s32 clock);
     void FinishTransferWords(s32 clock);
     void StartTransfer(s32 clock);
     void TransferEvent();
@@ -282,7 +284,9 @@ private:
     void ProcessVramWrite();
     bool IsAccessBusy();
     bool IsTransferLatch();
-    bool IsWordUpdating();
+    bool TakesTransferAddress();
+    s32 GetLatchOffset();
+    s32 GetTransferLead();
     s32 GetClock();
     s32 GetHorizontalState();
     void NextVerticalState();
@@ -351,7 +355,7 @@ static const int k_huc6270_bus_clocks = 3;
 static const int k_huc6270_latch_clocks = 1;
 
 static const int k_huc6270_word_read_dots = 2;
-static const int k_huc6270_sat_address_clocks = 29;
+static const int k_huc6270_sat_address_dots = 8;
 static const int k_huc6270_collision_clear = 5;
 
 // Dots by VRAM access width

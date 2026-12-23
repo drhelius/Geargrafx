@@ -193,10 +193,9 @@ INLINE bool HuC6270::IsTransferLatch()
     return !m_transfer_sat && ((m_transfer == HuC6270_TRANSFER_READ) || (m_transfer == HuC6270_TRANSFER_WORDS));
 }
 
-INLINE bool HuC6270::IsWordUpdating()
+INLINE s32 HuC6270::GetLatchOffset()
 {
-    return (m_transfer == HuC6270_TRANSFER_WORDS) && !m_transfer_sat &&
-        (m_transfer_clock - GetClock() <= k_huc6270_bus_clocks);
+    return (m_huc6260->GetClockDivider() >> 1) + k_huc6270_latch_clocks;
 }
 
 INLINE s32 HuC6270::GetNextWord(s32 clock)
