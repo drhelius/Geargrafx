@@ -759,7 +759,7 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
 {
     s32 dot = m_huc6260->GetClockDivider();
 
-    if (dot != old_dot)
+    if ((dot != old_dot) || (m_huc6260->GetDotClock() != old_dot_clock))
     {
         s32 old_pixel = (old_dot + 1) >> 1;
         s32 pixel = (dot + 1) >> 1;

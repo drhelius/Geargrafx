@@ -263,10 +263,9 @@ INLINE void HuC6260::SynchronizeDots()
 {
     s32 last = (HUC6260_LINE_LENGTH - 1 - m_dot_clock) % m_clock_divider;
     s32 next = m_clock_divider - 1 - last;
-    bool hold = (m_speed != 3) && ((next == 1) || ((next == 0) && (m_clock_divider == 3)));
 
     m_line_dots = (HUC6260_LINE_LENGTH - 1 - m_dot_clock) / m_clock_divider + 1;
-    m_line_hold = hold ? 1 : 0;
+    m_line_hold = IsDotHeld(next) ? 1 : 0;
     next += m_line_hold;
 
     if (next == 0)
@@ -276,6 +275,11 @@ INLINE void HuC6260::SynchronizeDots()
     }
 
     m_dot_clock = next;
+}
+
+INLINE bool HuC6260::IsDotHeld(s32 phase)
+{
+    return (m_speed != 3) && ((phase == 1) || ((phase == 0) && (m_clock_divider == 3)));
 }
 
 INLINE void HuC6260::UpdateLineEnd()

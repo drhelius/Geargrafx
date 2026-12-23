@@ -350,13 +350,30 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
     if (!is_laseractive && m_active_line)
         SplitLine(old_speed, old_dots);
 
-    ChangeDots(old_divider);
+    bool hold_line = (m_hpos <= k_huc6260_hold_clock);
+    s32 clock = m_hpos - 1;
+
+    if (hold_line)
+    {
+        clock += m_line_hold;
+        m_dot_clock -= m_line_hold;
+        m_line_hold = 0;
+    }
+
+    ChangeDots(clock, old_divider);
+
+    if (hold_line && IsDotHeld((m_dot_clock + m_clock_divider) % m_clock_divider))
+    {
+        m_line_hold = 1;
+        m_dot_clock++;
+    }
+
     m_huc6202->ChangeDotClock(m_hpos, old_clock, old_divider);
 }
 
-void HuC6260::ChangeDots(s32 old_divider)
+void HuC6260::ChangeDots(s32 clock, s32 old_divider)
 {
-    s32 last = m_hpos - 1 - m_dot_clock;
+    s32 last = clock - m_dot_clock;
     s32 dot = (last >= 0) ? (last / old_divider) : -1;
     s32 count = last - (dot * old_divider);
     s32 next = (count < m_clock_divider) ? (m_clock_divider - count) : (4 - count);

@@ -98,7 +98,8 @@ public:
     void LookAtFrameLength();
     void SynchronizeDots();
     void ChangeSpeed(bool is_laseractive);
-    void ChangeDots(s32 old_divider);
+    void ChangeDots(s32 clock, s32 old_divider);
+    bool IsDotHeld(s32 phase);
     u16* GetColorTable();
     void SetBuffer(u8* frame_buffer);
     u8* GetBuffer();
