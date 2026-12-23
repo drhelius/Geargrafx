@@ -1288,18 +1288,7 @@ bool GeargrafxCore::LoadState(std::istream& stream)
     m_huc6280->LoadState(stream, header.version);
     m_audio->LoadState(stream, header.version);
 
-    // Some v23 states lack the MB128 flag, try without it first so MB128 RAM is never loaded from misaligned data
-    streampos tail_position = stream.tellg();
-    bool loaded = LoadStateTail(stream, header.version, header.version > 23, body_size);
-
-    if (!loaded && (header.version == 23) && (tail_position != streampos(-1)))
-    {
-        stream.clear();
-        stream.seekg(tail_position);
-        loaded = LoadStateTail(stream, header.version, true, body_size);
-    }
-
-    if (!loaded)
+    if (!LoadStateTail(stream, header.version, body_size))
     {
         Error("Failed to unserialize save state");
         ResetMedia(true);
@@ -1309,9 +1298,9 @@ bool GeargrafxCore::LoadState(std::istream& stream)
     return true;
 }
 
-bool GeargrafxCore::LoadStateTail(std::istream& stream, u32 version, bool has_mb128_flag, size_t end)
+bool GeargrafxCore::LoadStateTail(std::istream& stream, u32 version, size_t end)
 {
-    m_input->LoadState(stream, version, has_mb128_flag);
+    m_input->LoadState(stream, version);
 
     if (m_media->IsCDROMHardwareEnabled())
     {

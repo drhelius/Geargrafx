@@ -225,7 +225,7 @@ void Input::SaveState(std::ostream& stream)
     }
 }
 
-void Input::LoadState(std::istream& stream, int version, bool has_mb128_flag)
+void Input::LoadState(std::istream& stream, int version)
 {
     using namespace std;
     stream.read(reinterpret_cast<char*> (&m_clr), sizeof(m_clr));
@@ -266,8 +266,7 @@ void Input::LoadState(std::istream& stream, int version, bool has_mb128_flag)
     }
 
     bool mb128_included = false;
-    if (has_mb128_flag)
-        stream.read(reinterpret_cast<char*> (&mb128_included), sizeof(mb128_included));
+    stream.read(reinterpret_cast<char*> (&mb128_included), sizeof(mb128_included));
 
     if (mb128_included)
         m_mb128.LoadState(stream);

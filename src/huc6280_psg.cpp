@@ -627,7 +627,7 @@ void HuC6280PSG::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (m_hpf_prev_input), sizeof(m_hpf_prev_input));
         stream.read(reinterpret_cast<char*> (m_hpf_prev_output), sizeof(m_hpf_prev_output));
     }
-    else if (version >= 24)
+    else
     {
         float hpf_prev_input = 0.0f;
         float hpf_prev_output = 0.0f;
@@ -638,13 +638,6 @@ void HuC6280PSG::LoadState(std::istream& stream, int version)
         m_hpf_prev_input[1] = hpf_prev_input;
         m_hpf_prev_output[0] = hpf_prev_output;
         m_hpf_prev_output[1] = hpf_prev_output;
-    }
-    else
-    {
-        m_hpf_prev_input[0] = 0.0f;
-        m_hpf_prev_input[1] = 0.0f;
-        m_hpf_prev_output[0] = 0.0f;
-        m_hpf_prev_output[1] = 0.0f;
     }
 
     RebuildWaveSums();
