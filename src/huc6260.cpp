@@ -196,7 +196,8 @@ void HuC6260::Reset()
     m_pixel_x = 0;
     m_hsync = true;
     m_vsync = true;
-    m_blur = 0;
+    m_total_lines = HUC6260_LINES - 1;
+    m_line_end = HUC6260_LINE_LENGTH;
     m_bw = 0;
     m_bw_line = false;
     m_active_line = false;
@@ -661,7 +662,7 @@ void HuC6260::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_pixel_x), sizeof(m_pixel_x));
     stream.write(reinterpret_cast<const char*> (&m_hsync), sizeof(m_hsync));
     stream.write(reinterpret_cast<const char*> (&m_vsync), sizeof(m_vsync));
-    stream.write(reinterpret_cast<const char*> (&m_blur), sizeof(m_blur));
+    stream.write(reinterpret_cast<const char*> (&m_total_lines), sizeof(m_total_lines));
     stream.write(reinterpret_cast<const char*> (&m_multiple_speeds), sizeof(m_multiple_speeds));
     stream.write(reinterpret_cast<const char*> (&m_active_line), sizeof(m_active_line));
 }
@@ -680,7 +681,10 @@ void HuC6260::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_pixel_x), sizeof(m_pixel_x));
     stream.read(reinterpret_cast<char*> (&m_hsync), sizeof(m_hsync));
     stream.read(reinterpret_cast<char*> (&m_vsync), sizeof(m_vsync));
-    stream.read(reinterpret_cast<char*> (&m_blur), sizeof(m_blur));
+    stream.read(reinterpret_cast<char*> (&m_total_lines), sizeof(m_total_lines));
+
+    if (version < 46)
+        m_total_lines += HUC6260_LINES - 1;
 
     if (version < 42)
     {
@@ -696,7 +700,7 @@ void HuC6260::LoadState(std::istream& stream, int version)
 
 void HuC6260::SaveLaserActiveState(std::ostream& stream)
 {
-    int line = CLAMP(m_vpos, 0, HUC6260_LINES - 1);
+    int line = CLAMP(m_vpos, 0, HUC6260_LINES);
     stream.write(reinterpret_cast<const char*>(m_vce_buffer + line * 683), 683 * sizeof(u16));
     stream.write(reinterpret_cast<const char*>(m_laseractive_classification + line * 683), 683);
     stream.write(reinterpret_cast<const char*>(m_line_speed + line), sizeof(m_line_speed[0]));
@@ -705,7 +709,7 @@ void HuC6260::SaveLaserActiveState(std::ostream& stream)
 
 void HuC6260::LoadLaserActiveState(std::istream& stream)
 {
-    int line = CLAMP(m_vpos, 0, HUC6260_LINES - 1);
+    int line = CLAMP(m_vpos, 0, HUC6260_LINES);
     stream.read(reinterpret_cast<char*>(m_vce_buffer + line * 683), 683 * sizeof(u16));
     stream.read(reinterpret_cast<char*>(m_laseractive_classification + line * 683), 683);
     stream.read(reinterpret_cast<char*>(m_line_speed + line), sizeof(m_line_speed[0]));

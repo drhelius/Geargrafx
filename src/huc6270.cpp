@@ -1428,7 +1428,7 @@ void HuC6270::LoadState(std::istream& stream, int version)
     }
 
     m_address_register &= 0x1F;
-    m_vpos = CLAMP(m_vpos, 0, HUC6260_LINES - 1);
+    m_vpos = CLAMP(m_vpos, 0, HUC6260_LINES);
     m_v_state = CLAMP(m_v_state, 0, HuC6270_VERTICAL_STATE_COUNT - 1);
     m_event = CLAMP(m_event, 0, HuC6270_EVENT_NONE);
     m_event_clocks[HuC6270_EVENT_NONE] = k_huc6270_never;

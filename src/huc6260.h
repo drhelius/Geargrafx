@@ -92,6 +92,8 @@ public:
     void UpdateNextClock();
     int GetClockDivider();
     int GetTotalLines();
+    void UpdateLineEnd();
+    void LookAtFrameLength();
     u16* GetColorTable();
     void SetBuffer(u8* frame_buffer);
     u8* GetBuffer();
@@ -170,10 +172,10 @@ private:
     u8* m_frame_buffer;
     alignas(u16) u8 m_scale_buffer[2048 * 512 * 4] = {};
     u16 m_vce_buffer[1024 * 512] = {};
-    s32 m_line_speed[HUC6260_LINES] = {};
-    u8 m_laseractive_classification[683 * HUC6260_LINES] = {};
+    s32 m_line_speed[HUC6260_LINES + 1] = {};
+    u8 m_laseractive_classification[683 * (HUC6260_LINES + 1)] = {};
     u8 m_laseractive_output_classification[HUC6260_LASERACTIVE_WIDTH] = {};
-    u8 m_laseractive_line_state[HUC6260_LINES * 8] = {};
+    u8 m_laseractive_line_state[(HUC6260_LINES + 1) * 8] = {};
     bool m_multiple_speeds;
     bool m_scaled_width;
     bool m_active_line;
@@ -186,7 +188,8 @@ private:
     s32 m_pixel_x;
     bool m_hsync;
     bool m_vsync;
-    s32 m_blur;
+    s32 m_total_lines;
+    s32 m_line_end;
     u16 m_bw;
     bool m_bw_line;
     bool m_bw_enabled;
@@ -228,7 +231,8 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_5_36_MHZ, HuC6260::HuC6260_SPEED_7_16_MHZ,
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
-static const int k_huc6260_total_lines[2] = { HUC6260_LINES - 1, HUC6260_LINES };
+static const int k_huc6260_length_line = 254;
+static const int k_huc6260_length_clock = 1322;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };
 static const int k_huc6260_full_line_width[4] = { 342, 455, 683, 683 };
 static const int k_huc6260_line_width[2][4] = {
