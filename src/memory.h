@@ -58,14 +58,14 @@ public:
     ~Memory();
     void Init();
     void Reset();
-    u8 Read(u16 address, bool block_transfer = false);
+    u8 Read(u16 address, bool block_transfer = false, u32 cycles_left = 0);
     bool TryPeek(u16 address, u8* value);
     bool TryPeek(u16 address, u8 bank, u8* value);
     bool CanPoke(u16 address);
     bool CanPoke(u16 address, u8 bank);
     bool TryPoke(u16 address, u8 value);
     bool TryPoke(u16 address, u8 bank, u8 value);
-    void Write(u16 address, u8 value, bool block_transfer = false);
+    void Write(u16 address, u8 value, u32 cycles_left = 0);
     bool CanAddRamCheats(int count);
     void AddRamCheat(const GG_Cheat& cheat);
     void ClearRamCheats();
@@ -112,8 +112,10 @@ public:
     void LoadState(std::istream& stream, int version, size_t end);
 
 private:
-    NO_INLINE u8 ReadHardware(u16 address, bool block_transfer);
-    NO_INLINE void WriteHardware(u16 address, u8 value, bool block_transfer);
+    NO_INLINE u8 ReadHardware(u16 address, bool block_transfer, u32 cycles_left);
+    NO_INLINE void WriteHardware(u16 address, u8 value, u32 cycles_left);
+    u8 ReadVideo(u16 offset, u32 cycles_left);
+    void WriteVideo(u16 offset, u8 value, u32 cycles_left);
     void ReloadMemoryMap();
     void TraceMprEvent(u8 bits, u8 index, u8 new_value);
     void LogMprEvent(u8 bits, u8 index, u8 new_value);

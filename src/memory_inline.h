@@ -43,7 +43,7 @@ INLINE void Memory::TraceMprEvent(u8 bits, u8 index, u8 new_value)
     }
 }
 
-INLINE u8 Memory::Read(u16 address, bool block_transfer)
+INLINE u8 Memory::Read(u16 address, bool block_transfer, u32 cycles_left)
 {
 #if defined(GG_TESTING)
     return m_test_memory[address];
@@ -66,7 +66,7 @@ INLINE u8 Memory::Read(u16 address, bool block_transfer)
             return m_memory_map[bank][offset];
     }
 
-    return ReadHardware(address, block_transfer);
+    return ReadHardware(address, block_transfer, cycles_left);
 }
 
 INLINE bool Memory::TryPeek(u16 address, u8* value)
@@ -201,7 +201,7 @@ INLINE void Memory::ApplyRamCheats()
     }
 }
 
-INLINE void Memory::Write(u16 address, u8 value, bool block_transfer)
+INLINE void Memory::Write(u16 address, u8 value, u32 cycles_left)
 {
 #if defined(GG_TESTING)
     m_test_memory[address] = value;
@@ -232,7 +232,7 @@ INLINE void Memory::Write(u16 address, u8 value, bool block_transfer)
             m_memory_map[bank][offset] = value;
     }
     else
-        WriteHardware(address, value, block_transfer);
+        WriteHardware(address, value, cycles_left);
 }
 
 INLINE void Memory::SetMpr(u8 index, u8 value)

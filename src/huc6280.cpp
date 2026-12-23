@@ -240,7 +240,13 @@ void HuC6280::Reset()
     SetFlag(FLAG_INTERRUPT);
     ClearFlag(FLAG_BREAK);
     m_cycles = 0;
-    m_irq_pending = 0;
+    m_irq_enabled = 0;
+    m_irq_released = 0;
+    for (int i = 0; i < 3; i++)
+    {
+        m_irq_clock[i] = 0;
+        m_irq_release_clock[i] = 0;
+    }
     m_speed = 0;
     m_transfer_state = 0;
     m_transfer_count = 0;
@@ -250,6 +256,8 @@ void HuC6280::Reset()
     m_transfer_opcode = 0;
     m_timer_cycles = 0;
     m_timer_enabled = false;
+    m_timer_running = false;
+    m_timer_underflow = false;
     m_timer_counter = 0;
     m_timer_reload = 0;
     m_interrupt_disable_register = 0;
@@ -257,6 +265,9 @@ void HuC6280::Reset()
     m_transfer_flag = false;
     m_clocked_master_cycles = 0;
     m_extra_master_cycles = 0;
+    m_access_clocks = 0;
+    m_access_end_clocks = 0;
+    m_event_delay = 0;
     m_overclock_fraction = 0;
     m_cpu_breakpoint_hit = false;
     m_memory_breakpoint_hit = false;
@@ -937,6 +948,92 @@ void HuC6280::CheckMemoryBreakpoints(int type, u32 address, bool read)
 #endif
 }
 
+u32 HuC6280::EnterInterrupt(u32 cycles)
+{
+    static const u16 k_vectors[3] = { 0xFFF6, 0xFFF8, 0xFFFA };
+
+    u32 clocks = GetCycleClocks() / 3;
+
+    if (cycles == m_access_clocks)
+        clocks += m_access_clocks - m_access_end_clocks;
+
+    u64 decision = GetClock() - clocks;
+    int source = 2;
+
+    for (; source >= 0; source--)
+    {
+        if (!IS_SET_BIT(m_irq_enabled, source) || (m_irq_clock[source] > decision))
+            continue;
+
+        if (IS_SET_BIT(m_interrupt_request_register, source))
+            break;
+
+        if (IS_SET_BIT(m_irq_released, source) && (m_irq_release_clock[source] > decision))
+            break;
+    }
+
+    m_irq_released = 0;
+
+    if (source < 0)
+        return 0;
+
+    u16 vector = k_vectors[source];
+    u16 pc = m_PC.GetValue();
+    StackPush16(pc);
+    StackPush8(m_P.GetValue() & ~FLAG_BREAK);
+    SetFlag(FLAG_INTERRUPT);
+    ClearFlag(FLAG_DECIMAL | FLAG_TRANSFER);
+
+    m_PC.SetLow(m_memory->Read(vector));
+    m_PC.SetHigh(m_memory->Read(vector + 1));
+
+    TraceCpuIrqEvent(pc, vector);
+
+#if !defined(GG_DISABLE_DISASSEMBLER)
+    m_debug_next_irq = ((0xFFFA - vector) >> 1) + 3;
+    u16 dest = m_PC.GetValue();
+    PushCallStack(pc, dest, pc, m_memory->GetBank(dest), true);
+#endif
+
+    return 8 * GetCycleClocks();
+}
+
+void HuC6280::TimerEvents()
+{
+    s32 reload_delay = k_huc6280_timer_reload_delay;
+
+#if defined(GG_HARDWARE_TEST)
+    if (IsValidPointer(getenv("PCE_TEST_TIMER")))
+        reload_delay -= atoi(getenv("PCE_TEST_TIMER"));
+#endif
+
+    while (m_timer_running && (m_timer_cycles <= 0))
+    {
+        if (m_timer_underflow)
+        {
+            m_timer_underflow = false;
+            m_timer_counter = m_timer_reload;
+            RequestIRQ(2, GetClock() + m_timer_cycles);
+            TraceTimerEvent(TRACE_TIMER_IRQ_REQUEST, 0);
+            m_timer_cycles += k_huc6280_timer_divisor - reload_delay;
+        }
+        else if (m_timer_counter == 0)
+        {
+            m_timer_underflow = true;
+            m_timer_counter = 0x7F;
+            m_timer_cycles += reload_delay;
+        }
+        else
+        {
+            m_timer_counter--;
+            m_timer_cycles += k_huc6280_timer_divisor;
+        }
+
+        if (!m_timer_enabled && !m_timer_underflow)
+            m_timer_running = false;
+    }
+}
+
 void HuC6280::CreateZNFlagsTable()
 {
     for (int i = 0; i < 256; i++)
@@ -960,7 +1057,10 @@ void HuC6280::SaveState(std::ostream& stream)
     m_P.SaveState(stream);
 
     stream.write(reinterpret_cast<const char*> (&m_cycles), sizeof(m_cycles));
-    stream.write(reinterpret_cast<const char*> (&m_irq_pending), sizeof(m_irq_pending));
+    stream.write(reinterpret_cast<const char*> (&m_irq_enabled), sizeof(m_irq_enabled));
+    stream.write(reinterpret_cast<const char*> (&m_irq_released), sizeof(m_irq_released));
+    stream.write(reinterpret_cast<const char*> (m_irq_clock), sizeof(m_irq_clock));
+    stream.write(reinterpret_cast<const char*> (m_irq_release_clock), sizeof(m_irq_release_clock));
     stream.write(reinterpret_cast<const char*> (&m_speed), sizeof(m_speed));
     stream.write(reinterpret_cast<const char*> (&m_transfer_state), sizeof(m_transfer_state));
     stream.write(reinterpret_cast<const char*> (&m_transfer_count), sizeof(m_transfer_count));
@@ -968,6 +1068,8 @@ void HuC6280::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_transfer_source), sizeof(m_transfer_source));
     stream.write(reinterpret_cast<const char*> (&m_transfer_dest), sizeof(m_transfer_dest));
     stream.write(reinterpret_cast<const char*> (&m_timer_enabled), sizeof(m_timer_enabled));
+    stream.write(reinterpret_cast<const char*> (&m_timer_running), sizeof(m_timer_running));
+    stream.write(reinterpret_cast<const char*> (&m_timer_underflow), sizeof(m_timer_underflow));
     stream.write(reinterpret_cast<const char*> (&m_timer_cycles), sizeof(m_timer_cycles));
     stream.write(reinterpret_cast<const char*> (&m_timer_counter), sizeof(m_timer_counter));
     stream.write(reinterpret_cast<const char*> (&m_timer_reload), sizeof(m_timer_reload));
@@ -990,7 +1092,25 @@ void HuC6280::LoadState(std::istream& stream, int version)
     m_P.LoadState(stream);
 
     stream.read(reinterpret_cast<char*> (&m_cycles), sizeof(m_cycles));
-    stream.read(reinterpret_cast<char*> (&m_irq_pending), sizeof(m_irq_pending));
+    if (version >= 46)
+    {
+        stream.read(reinterpret_cast<char*> (&m_irq_enabled), sizeof(m_irq_enabled));
+        stream.read(reinterpret_cast<char*> (&m_irq_released), sizeof(m_irq_released));
+        stream.read(reinterpret_cast<char*> (m_irq_clock), sizeof(m_irq_clock));
+        stream.read(reinterpret_cast<char*> (m_irq_release_clock), sizeof(m_irq_release_clock));
+    }
+    else
+    {
+        s32 irq_pending = 0;
+        stream.read(reinterpret_cast<char*> (&irq_pending), sizeof(irq_pending));
+        m_irq_released = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            m_irq_clock[i] = 0;
+            m_irq_release_clock[i] = 0;
+        }
+    }
+
     stream.read(reinterpret_cast<char*> (&m_speed), sizeof(m_speed));
     m_speed = CLAMP(m_speed, 0, 1);
     stream.read(reinterpret_cast<char*> (&m_transfer_state), sizeof(m_transfer_state));
@@ -999,7 +1119,18 @@ void HuC6280::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_transfer_source), sizeof(m_transfer_source));
     stream.read(reinterpret_cast<char*> (&m_transfer_dest), sizeof(m_transfer_dest));
     stream.read(reinterpret_cast<char*> (&m_timer_enabled), sizeof(m_timer_enabled));
+    if (version >= 46)
+    {
+        stream.read(reinterpret_cast<char*> (&m_timer_running), sizeof(m_timer_running));
+        stream.read(reinterpret_cast<char*> (&m_timer_underflow), sizeof(m_timer_underflow));
+    }
     stream.read(reinterpret_cast<char*> (&m_timer_cycles), sizeof(m_timer_cycles));
+    if (version < 46)
+    {
+        m_timer_running = m_timer_enabled;
+        m_timer_underflow = false;
+        m_timer_cycles += k_huc6280_timer_count_delay;
+    }
     stream.read(reinterpret_cast<char*> (&m_timer_counter), sizeof(m_timer_counter));
     stream.read(reinterpret_cast<char*> (&m_timer_reload), sizeof(m_timer_reload));
     stream.read(reinterpret_cast<char*> (&m_interrupt_disable_register), sizeof(m_interrupt_disable_register));

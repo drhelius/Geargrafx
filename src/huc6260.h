@@ -87,6 +87,9 @@ public:
     void WriteRegister(u16 address, u8 value);
     HuC6260_State* GetState();
     HuC6260_Speed GetSpeed();
+    int GetSpeedIndex();
+    s32 GetClock();
+    void UpdateNextClock();
     int GetClockDivider();
     int GetTotalLines();
     u16* GetColorTable();
@@ -128,8 +131,12 @@ private:
     void InitPalettes();
     void InitGrayscalePalette(int palette);
     void AdjustForMultipleDividers();
-    template <bool is_sgx, bool is_laseractive, int divider>
-    bool ClockTemplate(u32 cycles);
+    template <bool is_sgx, bool is_laseractive>
+    NO_INLINE bool ClockEvents(u32 cycles);
+    template <bool is_sgx, bool is_laseractive>
+    void ClockDots(s32 clock);
+    template <bool is_laseractive>
+    bool EndLine();
     void RenderFrame();
     template <int BPP>
     void RenderFrameTemplate();
@@ -139,8 +146,6 @@ private:
     void CropFrame(bool multiple_speeds);
     void SanitizeState();
     void LatchBlackAndWhite();
-    template <bool is_sgx, bool is_laseractive>
-    NO_INLINE bool ClockSplitLine(u32 cycles);
     void SplitLine(bool is_laseractive);
     template <int BPP>
     void ApplyLowPassFilter(u8* buffer = NULL, int width = 0, int height = 0, int speed = -1);
@@ -175,6 +180,7 @@ private:
     bool m_split_pending;
     s32 m_split_pending_speed;
     s32 m_hpos;
+    s32 m_next_clock;
     s32 m_vpos;
     s32 m_pixel_index;
     s32 m_pixel_x;

@@ -66,7 +66,8 @@ INLINE bool GeargrafxCore::RunToVBlank(u8* frame_buffer, s16* sample_buffer, int
 template<bool debugger, bool is_cdrom, bool is_sgx, bool is_laseractive>
 bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, int* sample_count, GG_Debug_Run* debug, bool render)
 {
-    m_huc6280->SetHardwareClock(&GeargrafxCore::ClockHardwareCallback<is_cdrom, is_sgx, is_laseractive>, this);
+    m_huc6280->SetHardwareClock(&GeargrafxCore::ClockHardwareCallback<is_cdrom, is_sgx, is_laseractive>, this,
+        &m_master_clock_cycles, is_cdrom ? 3 : 60);
 
     if (debugger)
     {
@@ -95,6 +96,10 @@ bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, in
 
             stop = m_frame_ready;
             if (ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(remaining_cycles)))
+                stop = true;
+
+            u32 entry_cycles = m_huc6280->EndInstruction(cycles);
+            if (entry_cycles && ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)))
                 stop = true;
 
             if (stop)
@@ -144,6 +149,10 @@ bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, in
             stop = m_frame_ready;
             if (ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(remaining_cycles)))
                 stop = true;
+
+            u32 entry_cycles = m_huc6280->EndInstruction(cycles);
+            if (entry_cycles && ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)))
+                stop = true;
         }
         while (!stop);
 
@@ -166,41 +175,18 @@ INLINE bool GeargrafxCore::ClockHardware(u32 cycles)
 
     if (likely(!m_input->IsTurboLinkCableConnected()))
     {
-        while (cycles > 0)
+        m_master_clock_cycles += cycles;
+        m_turbolink_cycles += cycles;
+        m_huc6280->ClockTimer(cycles);
+        if (m_huc6260->Clock<is_sgx, is_laseractive>(cycles))
+            frame_ready = true;
+        if (is_cdrom)
         {
-            if (!m_huc6202->HasPendingCpuVramAccess())
-            {
-                m_master_clock_cycles += cycles;
-                m_turbolink_cycles += cycles;
-                m_huc6280->ClockTimer(cycles);
-                if (m_huc6260->Clock<is_sgx, is_laseractive>(cycles))
-                    frame_ready = true;
-                if (is_cdrom)
-                {
-                    m_cdrom->Clock(cycles);
-                    if (is_laseractive)
-                        m_laseractive->Clock(cycles);
-                }
-                m_audio->Clock(cycles);
-                break;
-            }
-
-            u32 step = (cycles > 3) ? 3 : cycles;
-            m_master_clock_cycles += step;
-            m_turbolink_cycles += step;
-            m_huc6280->ClockTimer(step);
-            m_huc6202->ProcessCpuVramAccesses(step);
-            if (m_huc6260->Clock<is_sgx, is_laseractive>(step))
-                frame_ready = true;
-            if (is_cdrom)
-            {
-                m_cdrom->Clock(step);
-                if (is_laseractive)
-                    m_laseractive->Clock(step);
-            }
-            m_audio->Clock(step);
-            cycles -= step;
+            m_cdrom->Clock(cycles);
+            if (is_laseractive)
+                m_laseractive->Clock(cycles);
         }
+        m_audio->Clock(cycles);
 
         return frame_ready;
     }
@@ -208,9 +194,6 @@ INLINE bool GeargrafxCore::ClockHardware(u32 cycles)
     while (cycles > 0)
     {
         u32 step = cycles;
-
-        if (m_huc6202->HasPendingCpuVramAccess() && step > 3)
-            step = 3;
 
         u64 until_sync = m_turbolink_next_sync_cycle > m_turbolink_cycles ?
             m_turbolink_next_sync_cycle - m_turbolink_cycles : 1;
@@ -221,8 +204,6 @@ INLINE bool GeargrafxCore::ClockHardware(u32 cycles)
         m_master_clock_cycles += step;
         m_turbolink_cycles += step;
         m_huc6280->ClockTimer(step);
-        if (m_huc6202->HasPendingCpuVramAccess())
-            m_huc6202->ProcessCpuVramAccesses(step);
         if (m_huc6260->Clock<is_sgx, is_laseractive>(step))
             frame_ready = true;
         if (is_cdrom)

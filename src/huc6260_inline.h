@@ -35,212 +35,212 @@ INLINE void HuC6260::TraceVceEvent(u8 event)
 template <bool is_sgx, bool is_laseractive>
 INLINE bool HuC6260::Clock(u32 cycles)
 {
-    if (unlikely(m_split_pending))
-        return ClockSplitLine<is_sgx, is_laseractive>(cycles);
+    s32 clock = m_hpos + (s32)cycles;
 
-    if (m_clock_divider == 4)
-        return ClockTemplate<is_sgx, is_laseractive, 4>(cycles);
-    else if (m_clock_divider == 3)
-        return ClockTemplate<is_sgx, is_laseractive, 3>(cycles);
-    else
-        return ClockTemplate<is_sgx, is_laseractive, 2>(cycles);
+    if (unlikely(clock >= m_next_clock))
+        return ClockEvents<is_sgx, is_laseractive>(cycles);
+
+    ClockDots<is_sgx, is_laseractive>(clock);
+    return false;
 }
 
 template <bool is_sgx, bool is_laseractive>
-NO_INLINE bool HuC6260::ClockSplitLine(u32 cycles)
+NO_INLINE bool HuC6260::ClockEvents(u32 cycles)
 {
-    SplitLine(is_laseractive);
-    return Clock<is_sgx, is_laseractive>(cycles);
-}
-
-template <bool is_sgx, bool is_laseractive, int divider>
-INLINE bool HuC6260::ClockTemplate(u32 cycles)
-{
-    const int full_line_width = k_huc6260_full_line_width[(divider == 4) ? 0 : ((divider == 3) ? 1 : 2)];
     bool frame_ready = false;
 
-    while (cycles > 0)
+    if (m_split_pending)
+        SplitLine(is_laseractive);
+
+    while (m_hpos + (s32)cycles >= m_next_clock)
     {
-        u32 cycles_to_next_pixel;
-        if (divider == 2)
-            cycles_to_next_pixel = 2 - (m_hpos & 1);
-        else if (divider == 4)
-            cycles_to_next_pixel = 4 - (m_hpos & 3);
-        else
-            cycles_to_next_pixel = 3 - ((u32)m_hpos % 3);
+        s32 clock = m_next_clock;
 
-        u32 step = cycles_to_next_pixel;
-        if (step > cycles)
-            step = cycles;
-
-        u32 cycles_to_line_end = HUC6260_LINE_LENGTH - m_hpos;
-        if (cycles_to_line_end > cycles)
-            cycles_to_line_end = cycles;
-
-        if (cycles_to_line_end < step)
-            step = cycles_to_line_end;
-
-        bool pixel_clock = (step == cycles_to_next_pixel);
-        m_hpos += step;
-        cycles -= step;
-
-        if (pixel_clock)
+        if (clock > m_hpos)
         {
-            m_pixel_x++;
-            if (m_pixel_x == full_line_width)
-                m_pixel_x = 0;
+            cycles -= clock - m_hpos;
+            ClockDots<is_sgx, is_laseractive>(clock);
+        }
 
-            if (is_sgx)
+        m_huc6280->SetEventDelay(cycles);
+
+        if (m_hpos == HUC6260_LINE_LENGTH)
+            frame_ready = EndLine<is_laseractive>() || frame_ready;
+
+        m_huc6202->RunEvents(m_hpos);
+        UpdateNextClock();
+    }
+
+    m_huc6280->SetEventDelay(0);
+    ClockDots<is_sgx, is_laseractive>(m_hpos + (s32)cycles);
+
+    return frame_ready;
+}
+
+template <bool is_sgx, bool is_laseractive>
+INLINE void HuC6260::ClockDots(s32 clock)
+{
+    s32 dot = m_pixel_x;
+    s32 end;
+
+    m_hpos = clock;
+
+    if (m_clock_divider == 4)
+        end = (clock + 3) >> 2;
+    else if (m_clock_divider == 3)
+        end = (u32)(clock + 2) / 3;
+    else
+        end = (clock + 1) >> 1;
+
+    m_pixel_x = end;
+
+    if (is_laseractive)
+    {
+        for (; dot < end; dot++)
+        {
+            if (dot == 1)
             {
-                u16 pixel_1, pixel_2;
-                m_huc6202->ClockSGX(&pixel_1, &pixel_2);
-                if (m_active_line && (m_pixel_x >= m_screen_start_x) && (m_pixel_x < m_screen_end_x))
-                {
-                    u16 win_1_width = m_huc6202->GetWindow1Width();
-                    u16 win_2_width = m_huc6202->GetWindow2Width();
-                    int in_win_1 = (win_1_width >= 0x40) && (m_pixel_x < win_1_width);
-                    int in_win_2 = ((win_2_width >= 0x40) && (m_pixel_x < win_2_width)) << 1;
-                    int win_mode = (in_win_1 | in_win_2) << 4;
-                    bool pixel_1_black = (pixel_1 & HUC6270_PIXEL_BLACK) != 0;
-                    bool pixel_2_black = (pixel_2 & HUC6270_PIXEL_BLACK) != 0;
-                    int is_pixel_1_transparent = (!pixel_1_black && ((pixel_1 & 0x0F) == 0)) ? 0x02 : 0;
-                    int is_pixel_2_transparent = (!pixel_2_black && ((pixel_2 & 0x0F) == 0)) ? 0x08 : 0;
-                    int is_vdc_1_sprite = (pixel_1 >> 8) & 0x01;
-                    int is_vdc_2_sprite = (pixel_2 >> 6) & 0x04;
-                    int classification = is_vdc_1_sprite | is_pixel_1_transparent | is_vdc_2_sprite | is_pixel_2_transparent;
-                    u8 source = m_huc6202->GetSourceSelection()[win_mode | classification];
-                    u16 pixel = 0;
-
-                    if (source == HuC6202::HuC6202_SOURCE_VDC_1)
-                        pixel = pixel_1;
-                    else if (source == HuC6202::HuC6202_SOURCE_VDC_2)
-                        pixel = pixel_2;
-
-                    if (pixel & HUC6270_PIXEL_BLACK)
-                        m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
-                    else
-                        m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
-
-                    m_pixel_index++;
-                }
+                if (m_vpos == HUC6260_LINES - 3)
+                    m_laseractive->BeginVideoFrame();
+                m_laseractive->CaptureVideoLineState(m_laseractive_line_state + (m_vpos * 8));
+                m_line_speed[m_vpos] = m_speed;
             }
+
+            u16 pixel = m_huc6202->GetPixel(dot);
+            int index = (m_vpos * 683) + dot;
+            bool black = (pixel & HUC6270_PIXEL_BLACK) != 0;
+            m_vce_buffer[index] = black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel & 0x1FF] | m_bw);
+
+            if (black || pixel == 0x100)
+                m_laseractive_classification[index] = 3;
+            else if (pixel & 0x100)
+                m_laseractive_classification[index] = 0;
+            else if ((pixel & 0x0F) == 0)
+                m_laseractive_classification[index] = 2;
             else
-            {
-                u16 pixel = m_huc6202->Clock();
-
-                if (!is_laseractive)
-                {
-                    if (m_active_line && (m_pixel_x >= m_screen_start_x) && (m_pixel_x < m_screen_end_x))
-                    {
-                        if (pixel & HUC6270_PIXEL_BLACK)
-                            m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
-                        else
-                            m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
-                        m_pixel_index++;
-                    }
-                }
-                else
-                {
-                    if (m_pixel_x == 1)
-                    {
-                        if (m_vpos == HUC6260_LINES - 3)
-                            m_laseractive->BeginVideoFrame();
-                        m_laseractive->CaptureVideoLineState(m_laseractive_line_state + (m_vpos * 8));
-                        m_line_speed[m_vpos] = m_speed;
-                    }
-
-                    int index = (m_vpos * 683) + m_pixel_x;
-                    bool black = (pixel & HUC6270_PIXEL_BLACK) != 0;
-                    m_vce_buffer[index] = black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel & 0x1FF] | m_bw);
-
-                    if (black || pixel == 0x100)
-                        m_laseractive_classification[index] = 3;
-                    else if (pixel & 0x100)
-                        m_laseractive_classification[index] = 0;
-                    else if ((pixel & 0x0F) == 0)
-                        m_laseractive_classification[index] = 2;
-                    else
-                        m_laseractive_classification[index] = 1;
-                }
-            }
+                m_laseractive_classification[index] = 1;
         }
 
-        // End of line
-        if (m_hpos >= HUC6260_LINE_LENGTH)
+        return;
+    }
+
+    if (!m_active_line)
+        return;
+
+    dot = MAX(dot, m_screen_start_x);
+    end = MIN(end, m_screen_end_x);
+
+    if (is_sgx)
+    {
+        for (; dot < end; dot++)
         {
-            if (is_laseractive && IsValidPointer(m_frame_buffer))
-                RenderLaserActiveLine(m_vpos);
+            u16 pixel_1, pixel_2;
+            m_huc6202->GetPixelsSGX(dot, &pixel_1, &pixel_2);
+            u16 win_1_width = m_huc6202->GetWindow1Width();
+            u16 win_2_width = m_huc6202->GetWindow2Width();
+            int in_win_1 = (win_1_width >= 0x40) && (dot < win_1_width);
+            int in_win_2 = ((win_2_width >= 0x40) && (dot < win_2_width)) << 1;
+            int win_mode = (in_win_1 | in_win_2) << 4;
+            bool pixel_1_black = (pixel_1 & HUC6270_PIXEL_BLACK) != 0;
+            bool pixel_2_black = (pixel_2 & HUC6270_PIXEL_BLACK) != 0;
+            int is_pixel_1_transparent = (!pixel_1_black && ((pixel_1 & 0x0F) == 0)) ? 0x02 : 0;
+            int is_pixel_2_transparent = (!pixel_2_black && ((pixel_2 & 0x0F) == 0)) ? 0x08 : 0;
+            int is_vdc_1_sprite = (pixel_1 >> 8) & 0x01;
+            int is_vdc_2_sprite = (pixel_2 >> 6) & 0x04;
+            int classification = is_vdc_1_sprite | is_pixel_1_transparent | is_vdc_2_sprite | is_pixel_2_transparent;
+            u8 source = m_huc6202->GetSourceSelection()[win_mode | classification];
+            u16 pixel = 0;
 
-            m_hpos = 0;
-            m_pixel_x = 0;
-            LatchBlackAndWhite();
-        }
+            if (source == HuC6202::HuC6202_SOURCE_VDC_1)
+                pixel = pixel_1;
+            else if (source == HuC6202::HuC6202_SOURCE_VDC_2)
+                pixel = pixel_2;
 
-        if (m_hpos == HUC6260_HSYNC_END_HPOS)
-        {
-            m_hsync = true;
-            m_huc6202->SetHSyncHigh();
+            if (pixel & HUC6270_PIXEL_BLACK)
+                m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
+            else
+                m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
 
-            // Start of vertical sync
-            if (m_vpos == (k_huc6260_total_lines[m_blur] - 4))
-            {
-                m_vsync = false;
-                m_huc6202->SetVSyncLow();
-
-                TraceVceEvent(TRACE_VCE_VSYNC_START);
-            }
-            // End of vertical sync
-            else if (m_vpos == (k_huc6260_total_lines[m_blur] - 1))
-            {
-                if (is_laseractive && !m_blur && IsValidPointer(m_frame_buffer) && m_laseractive_scanline_start <= 2)
-                {
-                    for (int x = 0; x < 683; x++)
-                    {
-                        m_vce_buffer[262 * 683 + x] = HUC6270_PIXEL_BLACK;
-                        m_laseractive_classification[262 * 683 + x] = 3;
-                    }
-
-                    m_line_speed[262] = m_speed;
-                    m_laseractive->CaptureVideoLineState(m_laseractive_line_state + 262 * 8);
-
-                    RenderLaserActiveLine(262);
-                }
-                m_vsync = true;
-                m_pixel_index = 0;
-                if (is_laseractive)
-                    frame_ready = true;
-
-                TraceVceEvent(TRACE_VCE_VSYNC_END);
-            }
-
-            m_vpos++;
-            if (m_vpos >= k_huc6260_total_lines[m_blur])
-            {
-                m_vpos = 0;
-                m_blur = (m_control_register >> 2) & 0x01;
-            }
-
-            if (!is_laseractive && m_vpos >= 14 && m_vpos < 256)
-                m_line_speed[m_vpos - 14] = m_speed;
-
-            // End of active display
-            if (!is_laseractive && (m_vpos == 256))
-            {
-                RenderFrame();
-                m_pixel_index = 0;
-                frame_ready = true;
-            }
-
-            m_active_line = (m_vpos >= m_screen_start_y) && (m_vpos < m_screen_end_y);
-
-            if (!is_laseractive && m_auto_crop && m_active_line)
-                UpdateCropBounds();
-        }
-        else if (m_hpos == HUC6260_HSYNC_START_HPOS)
-        {
-            m_hsync = false;
+            m_pixel_index++;
         }
     }
+    else
+    {
+        for (; dot < end; dot++)
+        {
+            u16 pixel = m_huc6202->GetPixel(dot);
+            m_vce_buffer[m_pixel_index++] = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+        }
+    }
+}
+
+template <bool is_laseractive>
+INLINE bool HuC6260::EndLine()
+{
+    bool frame_ready = false;
+
+    if (is_laseractive && IsValidPointer(m_frame_buffer))
+        RenderLaserActiveLine(m_vpos);
+
+    m_hpos = 0;
+    m_pixel_x = 0;
+    LatchBlackAndWhite();
+    m_huc6202->EndLine();
+
+    // Start of vertical sync
+    if (m_vpos == (k_huc6260_total_lines[m_blur] - 4))
+    {
+        m_vsync = false;
+        m_huc6202->SetVSyncLow();
+
+        TraceVceEvent(TRACE_VCE_VSYNC_START);
+    }
+    // End of vertical sync
+    else if (m_vpos == (k_huc6260_total_lines[m_blur] - 1))
+    {
+        if (is_laseractive && !m_blur && IsValidPointer(m_frame_buffer) && m_laseractive_scanline_start <= 2)
+        {
+            for (int x = 0; x < 683; x++)
+            {
+                m_vce_buffer[262 * 683 + x] = HUC6270_PIXEL_BLACK;
+                m_laseractive_classification[262 * 683 + x] = 3;
+            }
+
+            m_line_speed[262] = m_speed;
+            m_laseractive->CaptureVideoLineState(m_laseractive_line_state + 262 * 8);
+
+            RenderLaserActiveLine(262);
+        }
+        m_vsync = true;
+        m_pixel_index = 0;
+        if (is_laseractive)
+            frame_ready = true;
+
+        TraceVceEvent(TRACE_VCE_VSYNC_END);
+    }
+
+    m_vpos++;
+    if (m_vpos >= k_huc6260_total_lines[m_blur])
+    {
+        m_vpos = 0;
+        m_blur = (m_control_register >> 2) & 0x01;
+    }
+
+    if (!is_laseractive && m_vpos >= 14 && m_vpos < 256)
+        m_line_speed[m_vpos - 14] = m_speed;
+
+    // End of active display
+    if (!is_laseractive && (m_vpos == 256))
+    {
+        RenderFrame();
+        m_pixel_index = 0;
+        frame_ready = true;
+    }
+
+    m_active_line = (m_vpos >= m_screen_start_y) && (m_vpos < m_screen_end_y);
+
+    if (!is_laseractive && m_auto_crop && m_active_line)
+        UpdateCropBounds();
 
     return frame_ready;
 }
@@ -397,7 +397,7 @@ INLINE void HuC6260::SanitizeState()
 
     m_hpos = CLAMP(m_hpos, 0, HUC6260_LINE_LENGTH - 1);
     m_vpos = CLAMP(m_vpos, 0, k_huc6260_total_lines[m_blur] - 1);
-    m_pixel_x = CLAMP(m_pixel_x, 0, k_huc6260_full_line_width[m_speed] - 1);
+    m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
     m_pixel_index = CLAMP(m_pixel_index, 0, k_huc6260_line_width[1][HuC6260_SPEED_10_8_MHZ] * HUC6270_LINES_ACTIVE);
     m_hsync = m_hsync ? true : false;
     m_vsync = m_vsync ? true : false;
@@ -411,8 +411,24 @@ INLINE void HuC6260::SanitizeState()
     m_active_line = (m_vpos >= m_screen_start_y) && (m_vpos < m_screen_end_y);
 }
 
+INLINE s32 HuC6260::GetClock()
+{
+    return m_hpos;
+}
+
+INLINE int HuC6260::GetSpeedIndex()
+{
+    return m_speed;
+}
+
+INLINE void HuC6260::UpdateNextClock()
+{
+    m_next_clock = MIN(HUC6260_LINE_LENGTH, m_huc6202->GetNextClock());
+}
+
 INLINE HuC6260::HuC6260_State* HuC6260::GetState()
 {
+    m_hsync = (m_hpos < HUC6260_HSYNC_START_HPOS);
     return &m_state;
 }
 

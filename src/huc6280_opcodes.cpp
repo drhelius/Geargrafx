@@ -42,9 +42,7 @@ void HuC6280::OPCode0x03()
 {
     // ST0 #nn
     u8 value = ImmediateAddressing();
-    ClockCountedCycles(2);
-    m_huc6202->WriteFromCPU(0, value);
-    ClockCountedCycles(1);
+    StoreVDC(0, value);
 }
 
 void HuC6280::OPCode0x04()
@@ -140,9 +138,7 @@ void HuC6280::OPCode0x13()
 {
     // ST1 #nn
     u8 value = ImmediateAddressing();
-    ClockCountedCycles(2);
-    m_huc6202->WriteFromCPU(2, value);
-    ClockCountedCycles(1);
+    StoreVDC(2, value);
 }
 
 void HuC6280::OPCode0x14()
@@ -245,9 +241,7 @@ void HuC6280::OPCode0x23()
 {
     // ST2 #nn
     u8 value = ImmediateAddressing();
-    ClockCountedCycles(2);
-    m_huc6202->WriteFromCPU(3, value);
-    ClockCountedCycles(1);
+    StoreVDC(3, value);
 }
 
 void HuC6280::OPCode0x24()
@@ -419,6 +413,7 @@ void HuC6280::OPCode0x40()
 {
     // RTI
     SetP(StackPop8());
+    UpdateEnabledIRQs();
     m_PC.SetValue(StackPop16());
 #if !defined(GG_DISABLE_DISASSEMBLER)
     PopCallStack(3);

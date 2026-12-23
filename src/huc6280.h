@@ -122,16 +122,22 @@ public:
     void Init(Memory* memory, HuC6202* huc6202);
     void Reset();
     u32 RunInstruction(bool* completed = NULL);
-    void SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context);
+    u32 EndInstruction(u32 cycles);
+    void SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, const u64* master_clock, u32 wait_step);
     u32 OverclockCycles(u32 master_cycles);
     u32 GetClockedMasterCycles() const;
-    void ClockCountedCycles(unsigned int cycles);
-    void ClockPendingCycles();
-    void StallFastCycle();
+    void BeginAccess(u32 cycles_left);
+    void EndAccess(u32 cycles_left);
+    void ClockToAccess(u32 cycles_left, u32 clocks_before);
+    void AddAccessCycle();
+    void WaitForVdc(u32 clocks);
+    u32 GetCycleClocks() const;
+    u32 GetWriteClocks() const;
+    u64 GetClock() const;
+    void SetEventDelay(u32 clocks);
     void ClockTimer(u32 cycles);
     void AssertIRQ1(bool asserted);
     void AssertIRQ2(bool asserted);
-    void InjectCycles(unsigned int cycles);
     u8 ReadInterruptRegister(u16 address);
     void WriteInterruptRegister(u16 address, u8 value);
     u8 ReadTimerRegister();
@@ -202,7 +208,10 @@ private:
     EightBitRegister m_P;
     u8 m_zn_flags_lut[256];
     u32 m_cycles;
-    s32 m_irq_pending;
+    u8 m_irq_enabled;
+    u8 m_irq_released;
+    u64 m_irq_clock[3];
+    u64 m_irq_release_clock[3];
     s32 m_speed;
     u32 m_transfer_state;
     u32 m_transfer_count;
@@ -217,6 +226,8 @@ private:
     Profiler* m_profiler;
     HuC6280_State m_processor_state;
     bool m_timer_enabled;
+    bool m_timer_running;
+    bool m_timer_underflow;
     s32 m_timer_cycles;
     u8 m_timer_counter;
     u8 m_timer_reload;
@@ -227,6 +238,11 @@ private:
     void* m_clock_hardware_context;
     u32 m_clocked_master_cycles;
     u32 m_extra_master_cycles;
+    u32 m_access_clocks;
+    u32 m_access_end_clocks;
+    u32 m_event_delay;
+    u32 m_wait_step;
+    const u64* m_master_clock;
     u32 m_overclock_ratio;
     u32 m_overclock_fraction;
     s32 m_debug_next_irq;
@@ -259,8 +275,12 @@ private:
 
 private:
 
-    void HandleIRQ();
-    void CheckIRQs();
+    NO_INLINE u32 EnterInterrupt(u32 cycles);
+    void UpdateEnabledIRQs();
+    void StoreVDC(u16 address, u8 value);
+    void RequestIRQ(int source, u64 clock);
+    void ReleaseIRQ(int source, u64 clock);
+    NO_INLINE void TimerEvents();
     void SetBreakpointHitAddress(u16 address);
     void ClockHardwareCycles(u32 master_cycles);
 
@@ -439,6 +459,8 @@ private:
 
 static const int k_huc6280_speed_divisor[2] = { 12, 3 };
 static const int k_huc6280_timer_divisor = (1024 * 3);
+static const int k_huc6280_timer_count_delay = 9;
+static const int k_huc6280_timer_reload_delay = 3;
 
 #if !defined(GG_DISABLE_DISASSEMBLER)
 #define GG_CHECK_MEMORY_BREAKPOINT(cpu, type, address, read) \

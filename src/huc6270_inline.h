@@ -44,41 +44,23 @@ INLINE void HuC6270::TraceMissedVBlank()
         LogMissedVBlank();
 }
 
-INLINE u16 HuC6270::Clock()
+INLINE u16 HuC6270::GetPixel(s32 dot)
 {
-    if (m_sat_transfer_pending > 0)
-        SATTransfer();
-    else if (m_vram_transfer_pending > 0)
-        VRAMTransfer();
+    u32 x = (u32)(dot - m_display_dot);
+    return (x < m_display_width) ? m_line_buffer[x] : m_border;
+}
 
-    m_hpos++;
+INLINE s32 HuC6270::GetNextClock()
+{
+    return m_next_clock;
+}
 
-    m_clocks_to_next_h_state--;
-    while (m_clocks_to_next_h_state == 0)
-        NextHorizontalState();
-
-    if (m_clocks_to_next_event > 1)
-        m_clocks_to_next_event--;
-    else if (m_clocks_to_next_event == 1)
-        LineEvents();
-
-    u16 pixel = m_burst_mode ? HUC6270_PIXEL_BLACK : 0x100;
-
-    if (m_active_line && (m_h_state == HuC6270_HORIZONTAL_STATE_HDW))
-    {
-        assert(m_line_buffer_index < HUC6270_MAX_BACKGROUND_WIDTH);
-        if (m_burst_mode)
-            pixel = HUC6270_PIXEL_BLACK;
-        else
-        {
-            pixel = m_line_buffer[m_line_buffer_index];
-            if ((pixel & 0x0F) == 0)
-                pixel = 0;
-        }
-        m_line_buffer_index++;
-    }
-
-    return pixel;
+INLINE void HuC6270::UpdateNextClock()
+{
+    m_next_clock = MIN(m_event_clocks[m_event], m_collision_clock);
+    m_next_clock = MIN(m_next_clock, m_access_clock);
+    m_next_clock = MIN(m_next_clock, m_transfer_clock);
+    m_next_clock = MIN(m_next_clock, m_transfer_irq_clock);
 }
 
 INLINE bool HuC6270::GetDisplayRange(s32* start, s32* end)
@@ -93,6 +75,12 @@ INLINE bool HuC6270::GetDisplayRange(s32* start, s32* end)
 
 INLINE HuC6270::HuC6270_State* HuC6270::GetState()
 {
+    m_hpos = GetClock() / m_huc6260->GetClockDivider();
+    m_h_state = GetHorizontalState();
+    if (IsAccessBusy())
+        m_status_register |= HUC6270_STATUS_BUSY;
+    else
+        m_status_register &= ~HUC6270_STATUS_BUSY;
     return &m_state;
 }
 
@@ -112,133 +100,98 @@ INLINE HuC6270::HuC6270_Line_Scroll* HuC6270::GetLineScroll(u32* frame)
     return m_line_scroll;
 }
 
-INLINE void HuC6270::ProcessCpuVramAccesses(u32 cycles)
+INLINE s32 HuC6270::GetClock()
 {
-    cycles += m_cpu_vram_cycles;
-
-    while (HasPendingCpuVramAccess() && (cycles >= 3))
-    {
-        if (m_transfer_delay > 0)
-        {
-            m_transfer_delay -= 3;
-            if (m_transfer_delay > 0)
-            {
-                cycles -= 3;
-                continue;
-            }
-        }
-
-        m_transfer_delay = 0;
-
-        if (!IsCpuVramSlotAvailable(3))
-        {
-            cycles -= 3;
-            continue;
-        }
-
-        if (m_pending_memory_read)
-            ProcessVramRead();
-        else if (m_pending_memory_write)
-            ProcessVramWrite();
-
-        cycles -= 3;
-    }
-
-    m_cpu_vram_cycles = HasPendingCpuVramAccess() ? cycles : 0;
+    return m_huc6260->GetClock();
 }
 
-INLINE bool HuC6270::HasPendingCpuVramAccess()
+INLINE int HuC6270::GetSpeedIndex()
 {
-    return m_pending_memory_read || m_pending_memory_write;
+    return m_huc6260->GetSpeedIndex();
 }
 
-INLINE void HuC6270::LatchScrollY()
+INLINE void HuC6270::TakeScrollY()
 {
     if (m_raster_line == 0)
-    {
         m_bg_counter_y = m_register[HUC6270_REG_BYR];
-    }
-    else
-    {
-        if (m_bg_scroll_y_update_pending)
-        {
-            m_bg_counter_y = m_register[HUC6270_REG_BYR];
-            m_bg_scroll_y_update_pending = false;
-            m_bg_counter_y++;
-        }
-        else if (m_increment_bg_counter_y)
-            m_bg_counter_y++;
-    }
+    else if (m_bg_scroll_y_reload)
+        m_bg_counter_y = m_register[HUC6270_REG_BYR] + 1;
+    else if (m_increment_bg_counter_y)
+        m_bg_counter_y++;
 
     m_bg_offset_y = m_bg_counter_y;
     m_increment_bg_counter_y = false;
 }
 
-INLINE void HuC6270::RefreshScrollYCurrentLine()
+INLINE s32 HuC6270::GetActiveClock(s32 clock)
 {
-    if (m_raster_line == 0)
-        m_bg_offset_y = m_register[HUC6270_REG_BYR];
-    else
-        m_bg_offset_y = m_register[HUC6270_REG_BYR] + 1;
+    int speed = GetSpeedIndex();
+    s32 active = clock - k_huc6270_origin[speed];
+
+    if (active < k_huc6270_long_dot[speed])
+        return active;
+
+    active -= k_huc6270_long_dot_length[speed];
+
+    if (active < k_huc6270_stop[speed])
+        return MAX(active, k_huc6270_long_dot[speed]);
+
+    return MAX(active - k_huc6270_stop_length[speed], k_huc6270_stop[speed]);
 }
 
-INLINE bool HuC6270::CheckUpdateLatchTiming(s32 clock)
+INLINE s32 HuC6270::GetLineClock(s32 active)
 {
-    if (clock < 0)
-        return false;
+    int speed = GetSpeedIndex();
+    s32 clock = active + k_huc6270_origin[speed];
 
+    if (active >= k_huc6270_long_dot[speed])
+        clock += k_huc6270_long_dot_length[speed];
+
+    if (active >= k_huc6270_stop[speed])
+        clock += k_huc6270_stop_length[speed];
+
+    return clock;
+}
+
+INLINE s32 HuC6270::GetNextSlot(s32 clock, s32 spacing, s32 phase)
+{
+    s32 active = GetActiveClock(clock) - phase + 1344;
+    active = ((active + spacing - 1) / spacing) * spacing;
+    return GetLineClock(active + phase - 1344);
+}
+
+INLINE s32 HuC6270::GetWordDots() const
+{
+    return ((m_latched_mwr & 0x03) == 3) ? 8 : 4;
+}
+
+INLINE s32 HuC6270::GetWordCopyClocks() const
+{
+    return (k_huc6270_word_copy * m_huc6260->GetClockDivider()) >> 2;
+}
+
+INLINE bool HuC6270::IsWordUpdating()
+{
+    return (m_transfer == HuC6270_TRANSFER_WORDS) && !m_transfer_sat &&
+        (m_transfer_clock - GetClock() <= k_huc6270_word_update);
+}
+
+INLINE s32 HuC6270::GetNextWord(s32 clock)
+{
     s32 divider = m_huc6260->GetClockDivider();
-    s32 start = (clock / divider) * divider;
-    s32 end = start + ((divider + 1) / 2);
-    s32 hclock = CurrentHClock();
-    return (hclock > start) && (hclock < end);
+    s32 dots = GetWordDots();
+    return GetNextSlot(clock, dots * divider, (k_huc6270_word_phase + (4 - (dots >> 1)) * divider) % (dots * divider));
 }
 
-INLINE s32 HuC6270::ClocksSinceHSyncStart(s32 elapsed_cycles)
+INLINE bool HuC6270::IsAccessBusy()
 {
-    s32 hclock = CurrentHClock() + elapsed_cycles;
-    if (hclock >= HUC6260_LINE_LENGTH)
-        hclock -= HUC6260_LINE_LENGTH;
-
-    s32 elapsed = hclock - m_hsync_start_clock;
-    if (elapsed < 0)
-        elapsed += HUC6260_LINE_LENGTH;
-
-    return elapsed;
-}
-
-INLINE bool HuC6270::IsInBgFetchWindow(s32 hclock)
-{
-    return !m_burst_mode && (hclock >= m_load_bg_start_clock) && (hclock < m_load_bg_end_clock) &&
-        (m_vpos >= HUC6270_ACTIVE_DISPLAY_START) && (m_vpos < HUC6270_BOTTOM_BLANKING_START);
-}
-
-INLINE bool HuC6270::IsCpuVramBgSlotAllowed(s32 hclock)
-{
-    s32 bg_clock = hclock - m_load_bg_start_clock;
-    if (bg_clock < 0)
+    if (m_access == HuC6270_ACCESS_NONE)
         return false;
 
-    s32 bg_dot = (bg_clock / m_huc6260->GetClockDivider()) - 1;
-    if (bg_dot < 0)
-        return false;
+    if (m_access == HuC6270_ACCESS_DONE)
+        return m_huc6280->GetClock() + 4 < m_access_finish;
 
-    switch (m_latched_mwr & 0x03)
-    {
-        case 0:
-            return (bg_dot & 0x01) == 0;
-        case 1:
-        case 2:
-            return ((bg_dot & 0x07) == 2) || ((bg_dot & 0x07) == 3);
-        default:
-            return false;
-    }
-}
-
-INLINE void HuC6270::WaitForVramAccess()
-{
-    while (HasPendingCpuVramAccess())
-        m_huc6280->StallFastCycle();
+    return true;
 }
 
 INLINE void HuC6270::ProcessVramRead()
@@ -248,8 +201,6 @@ INLINE void HuC6270::ProcessVramRead()
 #endif
     m_read_buffer = ReadVRAM(m_register[HUC6270_REG_MARR]);
     m_register[HUC6270_REG_MARR] += k_huc6270_read_write_increment[(m_register[HUC6270_REG_CR] >> 11) & 0x03];
-    m_pending_memory_read = false;
-    UpdateCpuVramBusyStatus();
 }
 
 INLINE void HuC6270::ProcessVramWrite()
@@ -267,16 +218,6 @@ INLINE void HuC6270::ProcessVramWrite()
     }
 
     m_register[HUC6270_REG_MAWR] += k_huc6270_read_write_increment[(m_register[HUC6270_REG_CR] >> 11) & 0x03];
-    m_pending_memory_write = false;
-    UpdateCpuVramBusyStatus();
-}
-
-INLINE void HuC6270::UpdateCpuVramBusyStatus()
-{
-    if (HasPendingCpuVramAccess())
-        m_status_register |= HUC6270_STATUS_BUSY;
-    else
-        m_status_register &= ~HUC6270_STATUS_BUSY;
 }
 
 INLINE void HuC6270::SetNoSpriteLimit(bool no_sprite_limit)
@@ -287,82 +228,6 @@ INLINE void HuC6270::SetNoSpriteLimit(bool no_sprite_limit)
 INLINE void HuC6270::SetSafeDefaults(bool safe_defaults)
 {
     m_safe_defaults = safe_defaults;
-}
-
-INLINE int HuC6270::GetCpuVramReadDelay()
-{
-    int speed = m_huc6260->GetSpeed();
-    assert((speed >= HuC6260::HuC6260_SPEED_5_36_MHZ) && (speed <= HuC6260::HuC6260_SPEED_10_8_MHZ));
-    return k_huc6270_vram_read_delay[speed];
-}
-
-INLINE int HuC6270::GetCpuVramWriteDelay()
-{
-    int speed = m_huc6260->GetSpeed();
-    assert((speed >= HuC6260::HuC6260_SPEED_5_36_MHZ) && (speed <= HuC6260::HuC6260_SPEED_10_8_MHZ));
-    return k_huc6270_vram_write_delay[speed];
-}
-
-inline bool HuC6270::IsCpuVramSlotAvailable(s32 elapsed_cycles)
-{
-    s32 hclock = CurrentHClock();
-    int divider = m_huc6260->GetClockDivider();
-    bool in_bg_fetch = IsInBgFetchWindow(hclock);
-    bool sprites_enabled = (m_latched_cr & 0x0040) != 0;
-    bool access_blocked;
-
-    if ((m_sat_transfer_pending > 0) || (m_vram_transfer_pending > 0))
-    {
-        m_allow_vram_access = false;
-        return false;
-    }
-
-    if ((m_v_state != HuC6270_VERTICAL_STATE_VDW) || m_burst_mode ||
-        (((!sprites_enabled || (m_sprite_count == 0)) && !in_bg_fetch && (m_v_state == HuC6270_VERTICAL_STATE_VDW))))
-    {
-        m_allow_vram_access = false;
-        access_blocked = ((hclock / divider) & 0x01) != 0;
-    }
-    else
-    {
-        m_allow_vram_access = in_bg_fetch && IsCpuVramBgSlotAllowed(hclock);
-        access_blocked = in_bg_fetch && !m_allow_vram_access;
-
-        if (!access_blocked && !in_bg_fetch && sprites_enabled)
-        {
-            s32 clock_count = (hclock > m_load_bg_end_clock) ? (hclock - m_load_bg_end_clock) : (HUC6260_LINE_LENGTH - m_load_bg_end_clock + hclock);
-            s32 dot_count = clock_count / divider;
-            int dots_per_sprite;
-
-            switch ((m_latched_mwr >> 2) & 0x03)
-            {
-                default:
-                case 0:
-                case 1:
-                    dots_per_sprite = 4;
-                    break;
-                case 2:
-                    dots_per_sprite = 8;
-                    break;
-                case 3:
-                    dots_per_sprite = 16;
-                    break;
-            }
-
-            if (dot_count < (m_sprite_count * dots_per_sprite))
-                access_blocked = true;
-            else
-                access_blocked = ((hclock / divider) & 0x01) != 0;
-        }
-    }
-
-    if (access_blocked)
-        return false;
-
-    if ((m_h_state == HuC6270_HORIZONTAL_STATE_HSW) && (ClocksSinceHSyncStart(elapsed_cycles) < DotsToClocks(8)))
-        return false;
-
-    return true;
 }
 
 INLINE u16 HuC6270::ReadVRAM(u16 address)
@@ -379,27 +244,27 @@ INLINE u16 HuC6270::ReadVRAM(u16 address)
     }
 }
 
+INLINE void HuC6270::RaiseIRQ(u8 status)
+{
+    m_status_register |= status;
+    m_huc6202->AssertIRQ1(this, true);
+
+    if (m_huc6280->GetClock() <= m_status_read_clock)
+        m_huc6202->AssertIRQ1(this, false);
+}
+
 INLINE void HuC6270::RCRIRQ()
 {
-    HUC6270_DEBUG("  [!] RCR IRQ\t");
-    if (m_register[HUC6270_REG_CR] & HUC6270_CONTROL_SCANLINE)
-    {
-        if (((int)m_register[HUC6270_REG_RCR] - 64) == m_raster_line)
-        {
-            m_status_register |= HUC6270_STATUS_SCANLINE;
-            m_huc6202->AssertIRQ1(this, true);
+    RaiseIRQ(HUC6270_STATUS_SCANLINE);
 
-            TraceVdcEvent(TRACE_VDC_SCANLINE_IRQ);
-        }
-    }
+    TraceVdcEvent(TRACE_VDC_SCANLINE_IRQ);
 }
 
 INLINE void HuC6270::OverflowIRQ()
 {
     if (m_register[HUC6270_REG_CR] & HUC6270_CONTROL_OVERFLOW)
     {
-        m_status_register |= HUC6270_STATUS_OVERFLOW;
-        m_huc6202->AssertIRQ1(this, true);
+        RaiseIRQ(HUC6270_STATUS_OVERFLOW);
 
         TraceVdcEvent(TRACE_VDC_OVERFLOW_IRQ);
     }
@@ -407,11 +272,9 @@ INLINE void HuC6270::OverflowIRQ()
 
 INLINE void HuC6270::SpriteCollisionIRQ()
 {
-    HUC6270_DEBUG("  [!] Sprite COL IRQ");
     if (m_register[HUC6270_REG_CR] & HUC6270_CONTROL_COLLISION)
     {
-        m_status_register |= HUC6270_STATUS_COLLISION;
-        m_huc6202->AssertIRQ1(this, true);
+        RaiseIRQ(HUC6270_STATUS_COLLISION);
 
         TraceVdcEvent(TRACE_VDC_SPRITE_COLLISION_IRQ);
     }

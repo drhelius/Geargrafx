@@ -186,6 +186,11 @@ void HuC6260::Reset()
     m_scaled_width = false;
     m_split_pending = false;
     m_hpos = 0;
+    m_next_clock = 0;
+#if defined(GG_HARDWARE_TEST)
+    if (IsValidPointer(getenv("PCE_TEST_DOTS")))
+        m_hpos = -atoi(getenv("PCE_TEST_DOTS"));
+#endif
     m_vpos = 0;
     m_pixel_index = 0;
     m_pixel_x = 0;
@@ -279,10 +284,13 @@ void HuC6260::WriteRegister(u16 address, u8 value)
                     m_split_pending_speed = old_speed;
                 }
 
+                m_next_clock = m_hpos;
                 m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
                 m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
                 m_multiple_speeds = true;
             }
+
+            s32 old_divider = m_clock_divider;
 
             switch (m_speed)
             {
@@ -299,6 +307,9 @@ void HuC6260::WriteRegister(u16 address, u8 value)
                     m_clock_divider = 2;
                     break;
             }
+
+            if (old_speed != m_speed)
+                m_huc6202->ChangeDotClock(m_hpos, old_divider);
 
             TraceVceEvent(TRACE_VCE_CONTROL_WRITE);
             break;
@@ -335,7 +346,10 @@ void HuC6260::WriteRegister(u16 address, u8 value)
 
 void HuC6260::SplitLine(bool is_laseractive)
 {
+    s32 old_dots = m_pixel_x;
+
     m_split_pending = false;
+    m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
 
     if (is_laseractive || !m_active_line || (m_split_pending_speed == m_speed))
         return;
@@ -343,20 +357,19 @@ void HuC6260::SplitLine(bool is_laseractive)
     s32 old_divider = k_huc6260_divider[m_split_pending_speed];
     s32 old_start = k_huc6260_line_start[m_overscan][m_split_pending_speed];
     s32 old_width = k_huc6260_line_width[m_overscan][m_split_pending_speed];
-    s32 old_count = MIN(CLAMP(m_pixel_x + 1 - old_start, 0, old_width), m_pixel_index);
+    s32 old_count = MIN(CLAMP(old_dots - old_start, 0, old_width), m_pixel_index);
     s32 row_start = m_pixel_index - old_count;
 
     if (old_count == old_width)
     {
-        m_pixel_x = k_huc6260_full_line_width[m_speed];
+        m_pixel_x = MAX(m_pixel_x, m_screen_end_x);
         return;
     }
 
     u16 line[683];
     memcpy(line, m_vce_buffer + row_start, old_count * sizeof(u16));
 
-    m_pixel_x = m_hpos / m_clock_divider;
-    s32 count = CLAMP(m_pixel_x + 1 - m_screen_start_x, 0, m_screen_end_x - m_screen_start_x);
+    s32 count = CLAMP(m_pixel_x - m_screen_start_x, 0, m_screen_end_x - m_screen_start_x);
 
     for (s32 i = 0; i < count; i++)
     {

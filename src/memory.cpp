@@ -315,20 +315,17 @@ void Memory::ResetDisassemblerRecords()
 #endif
 }
 
-u8 Memory::ReadHardware(u16 address, bool block_transfer)
+u8 Memory::ReadHardware(u16 address, bool block_transfer, u32 cycles_left)
 {
     u16 offset = address & 0x1FFF;
 
+    if (offset < 0x0800)
+        return ReadVideo(offset, cycles_left);
+
+    m_huc6280->ClockToAccess(cycles_left, 0);
+
     switch (offset & 0x1C00)
     {
-        case 0x0000:
-            // HuC6270
-            m_huc6280->InjectCycles(block_transfer ? 2 : 1);
-            return m_huc6202->ReadRegister(offset);
-        case 0x0400:
-            // HuC6260
-            m_huc6280->InjectCycles(1);
-            return m_huc6260->ReadRegister(offset);
         case 0x0800:
             // PSG
             return block_transfer ? 0x00 : m_io_buffer;
@@ -396,25 +393,68 @@ u8 Memory::ReadHardware(u16 address, bool block_transfer)
     }
 }
 
-void Memory::WriteHardware(u16 address, u8 value, bool block_transfer)
+u8 Memory::ReadVideo(u16 offset, u32 cycles_left)
+{
+    u8 value;
+    m_huc6280->BeginAccess(cycles_left);
+
+    if (offset < 0x0400)
+    {
+        // HuC6270
+        bool status = (offset & 0x03) == 0;
+        m_huc6280->ClockToAccess(cycles_left, status ? (2 * m_huc6280->GetCycleClocks()) / 3 : 0);
+        value = m_huc6202->ReadRegister(offset);
+    }
+    else
+    {
+        // HuC6260
+        m_huc6280->ClockToAccess(cycles_left, 0);
+        value = m_huc6260->ReadRegister(offset);
+    }
+
+    m_huc6280->AddAccessCycle();
+    m_huc6280->EndAccess(cycles_left);
+    return value;
+}
+
+void Memory::WriteVideo(u16 offset, u8 value, u32 cycles_left)
+{
+    m_huc6280->BeginAccess(cycles_left);
+
+    if (offset < 0x0400)
+    {
+        // HuC6270
+        m_huc6280->AddAccessCycle();
+        m_huc6280->ClockToAccess(cycles_left, m_huc6280->GetCycleClocks() / 3);
+        m_huc6202->WriteRegister(offset, value);
+    }
+    else
+    {
+        // HuC6260
+        m_huc6280->ClockToAccess(cycles_left, m_huc6280->GetWriteClocks());
+        m_huc6260->WriteRegister(offset, value);
+        m_huc6280->AddAccessCycle();
+    }
+
+    m_huc6280->EndAccess(cycles_left);
+}
+
+void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left)
 {
     u16 offset = address & 0x1FFF;
 
+    if (offset < 0x0800)
+    {
+        WriteVideo(offset, value, cycles_left);
+        return;
+    }
+
+    m_huc6280->ClockToAccess(cycles_left, m_huc6280->GetWriteClocks());
+
     switch (offset & 0x1C00)
     {
-        case 0x0000:
-            // HuC6270
-            m_huc6202->WriteRegister(offset, value);
-            m_huc6280->InjectCycles(block_transfer ? 2 : 1);
-            break;
-        case 0x0400:
-            // HuC6260
-            m_huc6260->WriteRegister(offset, value);
-            m_huc6280->InjectCycles(1);
-            break;
         case 0x0800:
             // PSG
-            m_huc6280->ClockPendingCycles();
             m_audio->WritePSG(offset, value);
             m_io_buffer = value;
             break;

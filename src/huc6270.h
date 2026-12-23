@@ -53,11 +53,35 @@ public:
 
     enum HuC6270_Line_Event
     {
+        HuC6270_EVENT_LOOK,
+        HuC6270_EVENT_CLEAR,
+        HuC6270_EVENT_TAKE,
+        HuC6270_EVENT_BLANK,
+        HuC6270_EVENT_VBLANK,
+        HuC6270_EVENT_OVERFLOW,
+        HuC6270_EVENT_DISPLAY,
+        HuC6270_EVENT_COMPARE,
+        HuC6270_EVENT_ENABLE,
+        HuC6270_EVENT_RASTER,
+        HuC6270_EVENT_RESTART,
         HuC6270_EVENT_NONE,
-        HuC6270_EVENT_BYR,
-        HuC6270_EVENT_BXR,
-        HuC6270_EVENT_HDS,
-        HuC6270_EVENT_RCR
+        HuC6270_EVENT_COUNT
+    };
+
+    enum HuC6270_Access
+    {
+        HuC6270_ACCESS_NONE,
+        HuC6270_ACCESS_READ,
+        HuC6270_ACCESS_WRITE,
+        HuC6270_ACCESS_DONE
+    };
+
+    enum HuC6270_Transfer
+    {
+        HuC6270_TRANSFER_NONE,
+        HuC6270_TRANSFER_START,
+        HuC6270_TRANSFER_WORDS,
+        HuC6270_TRANSFER_END
     };
 
     struct HuC6270_State
@@ -86,9 +110,12 @@ public:
     ~HuC6270();
     void Init(HuC6260* huC6260, HuC6202* huC6202, GG_Input_Pump_Fn input_pump_fn, int chip_id);
     void Reset();
-    u16 Clock();
-    void SetHSyncHigh();
+    u16 GetPixel(s32 dot);
+    s32 GetNextClock();
+    void RunEvents(s32 clock);
+    void EndLine();
     void SetVSyncLow();
+    void ChangeDotClock(s32 clock, s32 old_divider);
     bool GetDisplayRange(s32* start, s32* end);
     u8 ReadRegister(u16 address);
     void WriteRegister(u16 address, u8 value);
@@ -99,8 +126,6 @@ public:
     void SetNoSpriteLimit(bool no_sprite_limit);
     void SetSafeDefaults(bool safe_defaults);
     void SetTraceLogger(TraceLogger* trace_logger);
-    void ProcessCpuVramAccesses(u32 cycles);
-    bool HasPendingCpuVramAccess();
     void SaveState(std::ostream& stream);
     void LoadState(std::istream& stream, int version = GG_SAVESTATE_VERSION);
 
@@ -122,34 +147,37 @@ private:
     u16 m_vram[HUC6270_VRAM_SIZE] = {};
     u16 m_address_register;
     u16 m_status_register;
+    u64 m_status_read_clock;
     u16 m_register[20];
     u16 m_sat[HUC6270_SAT_SIZE] = {};
     u16 m_read_buffer;
     u16 m_vram_openbus;
-    bool m_pending_memory_read;
-    bool m_pending_memory_write;
-    s32 m_transfer_delay;
-    u32 m_cpu_vram_cycles;
-    s32 m_load_bg_start_clock;
-    s32 m_load_bg_end_clock;
-    s32 m_hsync_start_clock;
-    bool m_allow_vram_access;
+    s32 m_access;
+    s32 m_access_request;
+    s32 m_access_clock;
+    u64 m_access_finish;
+    s32 m_fetch_start;
+    s32 m_fetch_end;
     bool m_trigger_sat_transfer;
-    u16 m_sat_transfer_pending;
-    u32 m_vram_transfer_pending;
-    u16 m_vram_transfer_src;
-    u16 m_vram_transfer_dest;
+    bool m_vram_transfer_requested;
+    s32 m_transfer;
+    bool m_transfer_sat;
+    s32 m_transfer_clock;
+    s32 m_transfer_irq_clock;
+    u8 m_transfer_irq;
+    s32 m_sat_transfer_pending;
+    s32 m_sat_transfer_index;
+    u16 m_sat_transfer_src;
+    s32 m_vram_transfer_pending;
+    bool m_blank;
     s32 m_hpos;
     s32 m_vpos;
     s32 m_bg_offset_y;
     s32 m_bg_counter_y;
     bool m_bg_scroll_y_update_pending;
-    bool m_bxr_written_before_latch;
-    s32 m_byr_lsb_write_clock;
+    bool m_bg_scroll_y_reload;
     bool m_increment_bg_counter_y;
-    bool m_need_to_increment_raster_line;
-    s32 m_latch_clock_y;
-    s32 m_latch_clock_x;
+    bool m_raster_match;
     s32 m_raster_line;
     u16 m_latched_bxr;
     u16 m_latched_hds;
@@ -164,16 +192,19 @@ private:
     u16 m_latched_cr;
     s32 m_v_state;
     s32 m_h_state;
-    s32 m_next_event;
     s32 m_lines_to_next_v_state;
-    s32 m_clocks_to_next_h_state;
-    s32 m_clocks_to_next_event;
+    s32 m_event;
+    s32 m_event_clocks[HuC6270_EVENT_COUNT];
+    s32 m_next_clock;
     bool m_vblank_triggered;
     bool m_active_line;
     bool m_burst_mode;
     u16 m_line_buffer[HUC6270_MAX_BACKGROUND_WIDTH] = {};
     u16 m_line_buffer_sprites[HUC6270_MAX_BACKGROUND_WIDTH] = {};
-    s32 m_line_buffer_index;
+    s32 m_display_dot;
+    u32 m_display_width;
+    u16 m_border;
+    s32 m_collision_clock;
     HuC6270_Line_Scroll m_line_scroll[HUC6270_LINES_ACTIVE] = {};
     u32 m_line_scroll_frame;
     bool m_no_sprite_limit;
@@ -191,33 +222,44 @@ private:
     void LogSpriteBudget();
     void TraceMissedVBlank();
     void LogMissedVBlank();
-    void EndOfLine();
-    void LineEvents();
-    void HSyncStart();
-    void LatchScrollY();
-    void RefreshScrollYCurrentLine();
-    bool CheckUpdateLatchTiming(s32 clock);
+    void LoadOldState(std::istream& stream, int version);
+    void StartLine(s32 clock, s32 sync_dots);
+    void ComputeLineEvents(s32 clock, s32 sync_dots);
+    void SkipLineEvents();
+    void LineEvent();
+    void FinishLineEvents();
+    void UpdateNextClock();
+    void TakeScrollY();
     void IncrementRasterLine();
-    void SATTransfer();
-    void VRAMTransfer();
-    void QueueMemoryRead();
-    void QueueMemoryWrite();
-    void WaitForVramAccess();
+    s32 GetWordDots() const;
+    s32 GetWordCopyClocks() const;
+    s32 GetActiveClock(s32 clock);
+    s32 GetLineClock(s32 active);
+    s32 GetNextSlot(s32 clock, s32 spacing, s32 phase);
+    s32 GetNextWord(s32 clock);
+    void RequestVramTransfer();
+    void BeginVramTransfer();
+    void CancelVramTransfer();
+    void FinishTransferWord(s32 clock);
+    void StartTransfer(s32 clock);
+    void TransferEvent();
+    void TransferIRQ();
+    void CopyTransferWord();
+    void RequestAccess(s32 access, s32 clock);
+    void ScheduleAccess(s32 clock);
+    void AccessEvent();
+    void WaitForVramAccess(u32 clocks_to_end);
     void ProcessVramRead();
     void ProcessVramWrite();
-    void UpdateCpuVramBusyStatus();
-    int GetCpuVramReadDelay();
-    int GetCpuVramWriteDelay();
-    s32 CurrentHClock();
-    s32 DotsToClocks(s32 dots);
-    s32 ClocksSinceHSyncStart(s32 elapsed_cycles);
-    bool IsInBgFetchWindow(s32 hclock);
-    bool IsCpuVramBgSlotAllowed(s32 hclock);
-    bool IsCpuVramSlotAvailable(s32 elapsed_cycles);
+    bool IsAccessBusy();
+    bool IsWordUpdating();
+    s32 GetClock();
+    int GetSpeedIndex();
+    s32 GetHorizontalState();
     void NextVerticalState();
-    void NextHorizontalState();
     u16 ReadVRAM(u16 address);
     void VBlankIRQ();
+    void RaiseIRQ(u8 status);
     void RCRIRQ();
     void OverflowIRQ();
     void SpriteCollisionIRQ();
@@ -251,10 +293,29 @@ static const int k_huc6270_screen_size_y_pixels_mask[8] = {
 
 static const int k_huc6270_read_write_increment[4] = { 0x01, 0x20, 0x40, 0x80 };
 
-static const int k_huc6270_vram_read_delay[3] = { 24, 24, 15 };
-static const int k_huc6270_vram_write_delay[3] = { 21, 18, 12 };
+static const int k_huc6270_never = 0x40000000;
 
-static const int k_huc6270_byr_latch_clocks = 36;
+// Master clocks by VCE speed, from the horizontal sync of the VCE
+static const int k_huc6270_origin[4] = { 213, 261, 291, 291 };
+static const int k_huc6270_display_offset[4] = { 0, 1, 1, 1 };
+static const int k_huc6270_long_dot[4] = { 1080, 1056, 1040, 1040 };
+static const int k_huc6270_long_dot_length[4] = { 1, 0, 1, 1 };
+static const int k_huc6270_stop[4] = { 1088, 1056, 1040, 1040 };
+static const int k_huc6270_stop_length[4] = { 20, 21, 4, 4 };
+static const int k_huc6270_slot_phase[4] = { 4, 22, 9, 8 };
+static const int k_huc6270_fetch_offset[4] = { 3, 1, 0, 0 };
+static const int k_huc6270_active_dots[4] = { 336, 448, 680, 680 };
+static const int k_huc6270_word_phase = 941;
+static const int k_huc6270_word_copy = 13;
+static const int k_huc6270_word_update = 3;
+static const int k_huc6270_sat_address_clocks = 29;
+
+// Dots by VRAM access width
+static const int k_huc6270_slot_dots[4] = { 2, 8, 8, 4 };
+static const int k_huc6270_write_dots[4] = { 3, 3, 3, 7 };
+static const int k_huc6270_read_dots[4] = { 4, 5, 5, 9 };
+static const int k_huc6270_slot_delay_dots[4] = { 0, 0, 0, 4 };
+static const int k_huc6270_sprite_fetch_dots[4] = { 4, 4, 8, 16 };
 
 static const int k_huc6270_sprite_width[2] = { 16, 32 };
 static const int k_huc6270_sprite_height[4] = { 16, 32, 64, 64 };

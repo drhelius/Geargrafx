@@ -31,25 +31,45 @@ INLINE void HuC6202::TraceVpcEvent(u8 event, u16 address, u8 raw)
         LogVpcEvent(event, address, raw);
 }
 
-INLINE u16 HuC6202::Clock(void)
+INLINE u16 HuC6202::GetPixel(s32 dot)
 {
-    return m_huc6270_1->Clock();
+    return m_huc6270_1->GetPixel(dot);
 }
 
-INLINE void HuC6202::ClockSGX(u16* pixel_1, u16* pixel_2)
+INLINE void HuC6202::GetPixelsSGX(s32 dot, u16* pixel_1, u16* pixel_2)
 {
     // Although the HuC6202 combines the two VDCs output
     // the combination is performed in the HuC6260
     // for performance reasons
-    *pixel_1 = m_huc6270_1->Clock();
-    *pixel_2 = m_huc6270_2->Clock();
+    *pixel_1 = m_huc6270_1->GetPixel(dot);
+    *pixel_2 = m_huc6270_2->GetPixel(dot);
 }
 
-INLINE void HuC6202::SetHSyncHigh()
+INLINE s32 HuC6202::GetNextClock()
 {
-    m_huc6270_1->SetHSyncHigh();
+    s32 clock = m_huc6270_1->GetNextClock();
+    return m_is_sgx ? MIN(clock, m_huc6270_2->GetNextClock()) : clock;
+}
+
+INLINE void HuC6202::RunEvents(s32 clock)
+{
+    m_huc6270_1->RunEvents(clock);
     if (m_is_sgx)
-        m_huc6270_2->SetHSyncHigh();
+        m_huc6270_2->RunEvents(clock);
+}
+
+INLINE void HuC6202::EndLine()
+{
+    m_huc6270_1->EndLine();
+    if (m_is_sgx)
+        m_huc6270_2->EndLine();
+}
+
+INLINE void HuC6202::ChangeDotClock(s32 clock, s32 old_divider)
+{
+    m_huc6270_1->ChangeDotClock(clock, old_divider);
+    if (m_is_sgx)
+        m_huc6270_2->ChangeDotClock(clock, old_divider);
 }
 
 INLINE void HuC6202::SetVSyncLow()
@@ -171,21 +191,6 @@ INLINE void HuC6202::WriteFromCPU(u16 address, u8 value)
         m_huc6270_2->WriteRegister(address, value);
     else
         m_huc6270_1->WriteRegister(address, value);
-}
-
-INLINE void HuC6202::ProcessCpuVramAccesses(u32 cycles)
-{
-    m_huc6270_1->ProcessCpuVramAccesses(cycles);
-    if (m_is_sgx)
-        m_huc6270_2->ProcessCpuVramAccesses(cycles);
-}
-
-INLINE bool HuC6202::HasPendingCpuVramAccess()
-{
-    if (m_huc6270_1->HasPendingCpuVramAccess())
-        return true;
-
-    return m_is_sgx && m_huc6270_2->HasPendingCpuVramAccess();
 }
 
 INLINE void HuC6202::AssertIRQ1(HuC6270* vdc, bool assert)

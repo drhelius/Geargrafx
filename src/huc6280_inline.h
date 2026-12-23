@@ -70,6 +70,7 @@ INLINE u32 HuC6280::RunInstruction(bool* instruction_completed)
     m_cycles = 0;
     m_clocked_master_cycles = 0;
     m_extra_master_cycles = 0;
+    m_access_clocks = 0;
 
     TraceCpuEvent();
 
@@ -82,7 +83,7 @@ INLINE u32 HuC6280::RunInstruction(bool* instruction_completed)
 
     m_cycles += k_huc6280_opcode_cycles[opcode];
 
-    CheckIRQs();
+    UpdateEnabledIRQs();
 
     m_opcodes[opcode](this);
 
@@ -93,83 +94,32 @@ INLINE u32 HuC6280::RunInstruction(bool* instruction_completed)
     UNUSED(instruction_completed);
 #endif
 
-    if((m_irq_pending || IS_SET_BIT(m_interrupt_request_register, 2)) && (m_transfer_state == 0))
-        HandleIRQ();
-
-    DisassembleNextOPCode();
-
     return (m_cycles * k_huc6280_speed_divisor[m_speed]) + m_extra_master_cycles;
 }
 
-inline void HuC6280::HandleIRQ()
+INLINE u32 HuC6280::EndInstruction(u32 cycles)
 {
-    u16 vector = 0;
+    u32 entry_cycles = 0;
 
-    // TIQ
-    if (IS_SET_BIT(m_irq_pending, 2) && IS_SET_BIT(m_interrupt_request_register, 2))
-        vector = 0xFFFA;
-    // IRQ1
-    else if (IS_SET_BIT(m_irq_pending, 1))
-        vector = 0xFFF8;
-    // IRQ2
-    else if (IS_SET_BIT(m_irq_pending, 0))
-        vector = 0xFFF6;
-    else
-        return;
+    if (unlikely((m_interrupt_request_register | m_irq_released) & m_irq_enabled) && (m_transfer_state == 0))
+        entry_cycles = EnterInterrupt(cycles);
 
-    u16 pc = m_PC.GetValue();
-    StackPush16(pc);
-    StackPush8(m_P.GetValue() & ~FLAG_BREAK);
-    SetFlag(FLAG_INTERRUPT);
-    ClearFlag(FLAG_DECIMAL | FLAG_TRANSFER);
+    DisassembleNextOPCode();
 
-    m_PC.SetLow(m_memory->Read(vector));
-    m_PC.SetHigh(m_memory->Read(vector + 1));
-
-    m_cycles += 8;
-
-    TraceCpuIrqEvent(pc, vector);
-
-#if !defined(GG_DISABLE_DISASSEMBLER)
-    m_debug_next_irq =((0xFFFA - vector) >> 1) + 3;
-    u16 dest = m_PC.GetValue();
-    PushCallStack(pc, dest, pc, m_memory->GetBank(dest), true);
-#endif
+    return entry_cycles;
 }
 
-INLINE void HuC6280::CheckIRQs()
+INLINE void HuC6280::UpdateEnabledIRQs()
 {
-    m_irq_pending = IsSetFlag(FLAG_INTERRUPT) ? 0 : m_interrupt_request_register & ~m_interrupt_disable_register;
+    m_irq_enabled = IsSetFlag(FLAG_INTERRUPT) ? 0 : (~m_interrupt_disable_register & 0x07);
 }
 
-INLINE void HuC6270::QueueMemoryRead()
-{
-    m_pending_memory_read = true;
-    m_transfer_delay = GetCpuVramReadDelay();
-    UpdateCpuVramBusyStatus();
-}
-
-INLINE void HuC6270::QueueMemoryWrite()
-{
-    m_pending_memory_write = true;
-    m_transfer_delay = GetCpuVramWriteDelay();
-    UpdateCpuVramBusyStatus();
-}
-
-INLINE s32 HuC6270::CurrentHClock()
-{
-    return *m_huc6260->GetState()->HPOS;
-}
-
-INLINE s32 HuC6270::DotsToClocks(s32 dots)
-{
-    return dots * m_huc6260->GetClockDivider();
-}
-
-INLINE void HuC6280::SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context)
+INLINE void HuC6280::SetHardwareClock(GG_Clock_Hardware_Fn clock_fn, void* context, const u64* master_clock, u32 wait_step)
 {
     m_clock_hardware_fn = clock_fn;
     m_clock_hardware_context = context;
+    m_master_clock = master_clock;
+    m_wait_step = wait_step;
 }
 
 INLINE u32 HuC6280::OverclockCycles(u32 master_cycles)
@@ -197,51 +147,95 @@ INLINE void HuC6280::ClockHardwareCycles(u32 master_cycles)
 
     m_clock_hardware_fn(m_clock_hardware_context, OverclockCycles(master_cycles));
     m_clocked_master_cycles += master_cycles;
-
-    CheckIRQs();
 }
 
-INLINE void HuC6280::ClockCountedCycles(unsigned int cycles)
+INLINE u32 HuC6280::GetCycleClocks() const
 {
-    ClockHardwareCycles(cycles * k_huc6280_speed_divisor[m_speed]);
+    return k_huc6280_speed_divisor[m_speed];
 }
 
-INLINE void HuC6280::ClockPendingCycles()
+INLINE u32 HuC6280::GetWriteClocks() const
 {
-    u32 target = (m_cycles * k_huc6280_speed_divisor[m_speed]) + m_extra_master_cycles;
-
-    if (target > m_clocked_master_cycles)
-        ClockHardwareCycles(target - m_clocked_master_cycles);
+    return m_speed ? 2 : 4;
 }
 
-INLINE void HuC6280::StallFastCycle()
+INLINE u64 HuC6280::GetClock() const
 {
-    m_extra_master_cycles += 3;
-    ClockHardwareCycles(3);
+    return *m_master_clock - m_event_delay;
+}
+
+INLINE void HuC6280::SetEventDelay(u32 clocks)
+{
+    m_event_delay = clocks;
+}
+
+INLINE void HuC6280::ClockToAccess(u32 cycles_left, u32 clocks_before)
+{
+    s32 clocks = (s32)(m_cycles - cycles_left) * (s32)GetCycleClocks();
+    clocks += (s32)(m_extra_master_cycles - clocks_before - m_clocked_master_cycles);
+
+    if (clocks > 0)
+        ClockHardwareCycles((u32)clocks);
+}
+
+INLINE void HuC6280::BeginAccess(u32 cycles_left)
+{
+    if (cycles_left == 0)
+        m_access_end_clocks = (m_cycles * GetCycleClocks()) + m_extra_master_cycles;
+}
+
+INLINE void HuC6280::EndAccess(u32 cycles_left)
+{
+    if (cycles_left == 0)
+        m_access_clocks = (m_cycles * GetCycleClocks()) + m_extra_master_cycles;
+}
+
+INLINE void HuC6280::AddAccessCycle()
+{
+    m_cycles++;
+}
+
+INLINE void HuC6280::WaitForVdc(u32 clocks)
+{
+    clocks = MIN(((clocks + 2) / 3) * 3, m_wait_step);
+    m_extra_master_cycles += clocks;
+    m_clock_hardware_fn(m_clock_hardware_context, clocks);
+    m_clocked_master_cycles += clocks;
+}
+
+INLINE void HuC6280::RequestIRQ(int source, u64 clock)
+{
+    if (IS_SET_BIT(m_interrupt_request_register, source))
+        return;
+
+    m_interrupt_request_register = SET_BIT(m_interrupt_request_register, source);
+    m_irq_clock[source] = clock;
+}
+
+INLINE void HuC6280::ReleaseIRQ(int source, u64 clock)
+{
+    if (!IS_SET_BIT(m_interrupt_request_register, source))
+        return;
+
+    m_interrupt_request_register = UNSET_BIT(m_interrupt_request_register, source);
+    m_irq_released = SET_BIT(m_irq_released, source);
+    m_irq_release_clock[source] = clock;
 }
 
 INLINE void HuC6280::AssertIRQ1(bool asserted)
 {
     if (asserted)
-        m_interrupt_request_register = SET_BIT(m_interrupt_request_register, 1);
+        RequestIRQ(1, GetClock());
     else
-        m_interrupt_request_register = UNSET_BIT(m_interrupt_request_register, 1);
+        ReleaseIRQ(1, GetClock() + 2);
 }
 
 INLINE void HuC6280::AssertIRQ2(bool asserted)
 {
     if (asserted)
-    {
-        m_interrupt_request_register = SET_BIT(m_interrupt_request_register, 0);
-    }
+        RequestIRQ(0, GetClock());
     else
-        m_interrupt_request_register = UNSET_BIT(m_interrupt_request_register, 0);
-}
-
-INLINE void HuC6280::InjectCycles(unsigned int cycles)
-{
-    m_cycles += cycles;
-    ClockHardwareCycles(cycles * k_huc6280_speed_divisor[m_speed]);
+        ReleaseIRQ(0, GetClock());
 }
 
 INLINE u8 HuC6280:: ReadInterruptRegister(u16 address)
@@ -263,37 +257,24 @@ INLINE void HuC6280::WriteInterruptRegister(u16 address, u8 value)
     {
         // Acknowledge TIQ
         TraceSystemInterruptEvent(TRACE_SYSTEM_IRQ_ACK, address, value);
-        m_interrupt_request_register = UNSET_BIT(m_interrupt_request_register, 2);
+        ReleaseIRQ(2, m_irq_clock[2] + 3);
     }
 }
 
 INLINE void HuC6280::ClockTimer(u32 cycles)
 {
-    if (!m_timer_enabled)
+    if (!m_timer_running)
         return;
 
     m_timer_cycles -= cycles;
 
-    if (m_timer_cycles <= 0)
-    {
-        m_timer_cycles = k_huc6280_timer_divisor + m_timer_cycles;
-        if (m_timer_counter == 0)
-        {
-            m_timer_counter = m_timer_reload;
-            m_interrupt_request_register = SET_BIT(m_interrupt_request_register, 2);
-            TraceTimerEvent(TRACE_TIMER_IRQ_REQUEST, 0);
-        }
-        else
-            m_timer_counter--;
-    }
+    if (unlikely(m_timer_cycles <= 0))
+        TimerEvents();
 }
 
 INLINE u8 HuC6280::ReadTimerRegister()
 {
-    if(m_timer_counter == 0 && m_timer_cycles <= 5 * 3)
-        return 0x7F;
-    else
-        return m_timer_counter;
+    return m_timer_counter;
 }
 
 INLINE void HuC6280::WriteTimerRegister(u16 address, u8 value)
@@ -304,9 +285,23 @@ INLINE void HuC6280::WriteTimerRegister(u16 address, u8 value)
         if (m_timer_enabled != enabled)
         {
             m_timer_enabled = enabled;
-            m_timer_cycles = k_huc6280_timer_divisor;
+
             if (enabled)
+            {
+                m_timer_running = true;
+                m_timer_underflow = false;
                 m_timer_counter = m_timer_reload;
+                m_timer_cycles = k_huc6280_timer_divisor + k_huc6280_timer_count_delay;
+            }
+            else if (!m_timer_underflow && (m_timer_cycles > k_huc6280_timer_count_delay))
+            {
+                s32 elapsed = k_huc6280_timer_divisor + k_huc6280_timer_count_delay - m_timer_cycles;
+
+                if (elapsed > (k_huc6280_timer_divisor / 2))
+                    m_timer_cycles = k_huc6280_timer_count_delay;
+                else
+                    m_timer_running = false;
+            }
         }
         TraceTimerEvent(TRACE_TIMER_CONTROL_WRITE, value);
     }
