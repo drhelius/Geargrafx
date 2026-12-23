@@ -355,7 +355,9 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
 
     if (hold_line)
     {
-        clock += m_line_hold;
+        if (m_hpos == k_huc6260_hold_clock)
+            clock += m_line_hold;
+
         m_dot_clock -= m_line_hold;
         m_line_hold = 0;
     }
