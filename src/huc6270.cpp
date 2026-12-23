@@ -189,7 +189,6 @@ void HuC6270::Reset()
 
     m_address_register = 0;
     m_status_register = 0;
-    m_status_read_clock = 0;
     m_read_buffer = 0xFFFF;
     m_vram_openbus = 0;
     m_access = HuC6270_ACCESS_NONE;
@@ -307,7 +306,6 @@ u8 HuC6270::ReadRegister(u16 address)
                 ret |= HUC6270_STATUS_BUSY;
             m_huc6202->AssertIRQ1(this, false);
             m_status_register = 0;
-            m_status_read_clock = m_huc6280->GetClock() + 2;
             return ret;
         }
         // Unused register
@@ -401,7 +399,7 @@ void HuC6270::WriteRegister(u16 address, u8 value)
                 // 0x05
                 case HUC6270_REG_CR:
                     if (!msb && (m_collision_end > 0) && !collision && (value & HUC6270_CONTROL_COLLISION))
-                        NextCollision(GetClock() + k_huc6270_write_clocks);
+                        NextCollision(GetClock() + k_huc6270_write_clocks - ((m_huc6260->GetClockDivider() + 1) >> 1));
                     break;
                 // 0x08
                 case HUC6270_REG_BYR:
@@ -1574,7 +1572,6 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_status_register), sizeof(m_status_register));
     stream.write(reinterpret_cast<const char*> (m_register), sizeof(m_register));
     stream.write(reinterpret_cast<const char*> (m_sat), sizeof(u16) * HUC6270_SAT_SIZE);
-    stream.write(reinterpret_cast<const char*> (&m_status_read_clock), sizeof(m_status_read_clock));
     stream.write(reinterpret_cast<const char*> (&m_read_buffer), sizeof(m_read_buffer));
     stream.write(reinterpret_cast<const char*> (&m_vram_openbus), sizeof(m_vram_openbus));
     stream.write(reinterpret_cast<const char*> (&m_access), sizeof(m_access));
@@ -1664,9 +1661,6 @@ void HuC6270::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_status_register), sizeof(m_status_register));
     stream.read(reinterpret_cast<char*> (m_register), sizeof(m_register));
     stream.read(reinterpret_cast<char*> (m_sat), sizeof(u16) * HUC6270_SAT_SIZE);
-    m_status_read_clock = 0;
-    if (version >= 46)
-        stream.read(reinterpret_cast<char*> (&m_status_read_clock), sizeof(m_status_read_clock));
     stream.read(reinterpret_cast<char*> (&m_read_buffer), sizeof(m_read_buffer));
     stream.read(reinterpret_cast<char*> (&m_vram_openbus), sizeof(m_vram_openbus));
 

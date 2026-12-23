@@ -270,9 +270,6 @@ INLINE void HuC6270::RaiseIRQ(u8 status)
 {
     m_status_register |= status;
     m_huc6202->AssertIRQ1(this, true);
-
-    if (m_huc6280->GetClock() <= m_status_read_clock)
-        m_huc6202->AssertIRQ1(this, false);
 }
 
 INLINE void HuC6270::RCRIRQ()

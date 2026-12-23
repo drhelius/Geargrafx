@@ -154,7 +154,6 @@ private:
     u16 m_vram[HUC6270_VRAM_SIZE] = {};
     u16 m_address_register;
     u16 m_status_register;
-    u64 m_status_read_clock;
     u16 m_register[20];
     u16 m_sat[HUC6270_SAT_SIZE] = {};
     u16 m_read_buffer;
