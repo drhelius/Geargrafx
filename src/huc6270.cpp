@@ -751,7 +751,8 @@ s32 HuC6270::GetHorizontalState()
 
 s32 HuC6270::ChangeClock(s32 clock, s32 offset, s32 old_dot_clock, s32 old_dot)
 {
-    s32 dots = (clock - offset - old_dot_clock) / old_dot;
+    s32 clocks = clock - offset - old_dot_clock;
+    s32 dots = ((clocks < 0) ? (clocks - old_dot + 1) : clocks) / old_dot;
     return m_huc6260->GetDotClock() + (dots * m_huc6260->GetClockDivider());
 }
 
@@ -1080,7 +1081,7 @@ void HuC6270::TransferEvent()
         m_transfer = HuC6270_TRANSFER_NONE;
         m_transfer_irq = m_transfer_sat ? HUC6270_STATUS_SAT_END : HUC6270_STATUS_VRAM_END;
         m_transfer_irq_clock = clock + k_huc6270_bus_clocks;
-        StartTransfer(clock);
+        StartTransfer((m_sat_transfer_pending > 0) ? m_sat_start_clock : clock);
 
         ReschedulePendingAccess(clock + 1);
         return;
@@ -1856,6 +1857,14 @@ void HuC6270::LoadState(std::istream& stream, int version)
 void HuC6270::EndLoadState()
 {
     m_access_finish = MIN(m_access_finish, m_huc6280->GetClock() + (HUC6260_LINE_LENGTH * 2));
+
+    if ((m_access != HuC6270_ACCESS_READ) && (m_access != HuC6270_ACCESS_WRITE))
+        m_access_clock = k_huc6270_never;
+    else if (m_access_clock != k_huc6270_never)
+        m_access_clock = CLAMP(m_access_clock, GetClock(), HUC6260_LINE_LENGTH);
+
+    UpdateNextClock();
+    m_huc6260->UpdateNextClock();
 }
 
 void HuC6270::LoadOldState(std::istream& stream, int version)

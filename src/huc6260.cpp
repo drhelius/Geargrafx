@@ -754,6 +754,7 @@ void HuC6260::LoadState(std::istream& stream, int version)
     m_dot_clock = 2;
     m_line_hold = 0;
     SanitizeState();
+    m_line_dots = HUC6260_LINE_LENGTH / m_clock_divider;
     m_active_line = m_active_line && active_line;
 
     if (version >= 46)
