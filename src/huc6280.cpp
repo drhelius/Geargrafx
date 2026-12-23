@@ -1114,6 +1114,7 @@ void HuC6280::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_speed), sizeof(m_speed));
     m_speed = CLAMP(m_speed, 0, 1);
     stream.read(reinterpret_cast<char*> (&m_transfer_state), sizeof(m_transfer_state));
+    m_transfer_state = MIN(m_transfer_state, 2);
     stream.read(reinterpret_cast<char*> (&m_transfer_count), sizeof(m_transfer_count));
     stream.read(reinterpret_cast<char*> (&m_transfer_length), sizeof(m_transfer_length));
     stream.read(reinterpret_cast<char*> (&m_transfer_source), sizeof(m_transfer_source));
