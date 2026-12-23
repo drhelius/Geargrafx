@@ -27,8 +27,7 @@
 #define HUC6260_LINE_LENGTH 1365
 #define HUC6260_LINES 263
 #define HUC6260_HSYNC_LENGTH 237
-#define HUC6260_HSYNC_START_HPOS (HUC6260_LINE_LENGTH - HUC6260_HSYNC_LENGTH)
-#define HUC6260_HSYNC_END_HPOS 0
+#define HUC6260_OUTPUT_DOTS 18
 #define HUC6260_LASERACTIVE_WIDTH 1176
 #define HUC6260_LASERACTIVE_WIDTH_SCALE 3
 #define HUC6260_LASERACTIVE_PIXEL_WIDTH (HUC6260_LASERACTIVE_WIDTH / HUC6260_LASERACTIVE_WIDTH_SCALE)
@@ -87,14 +86,19 @@ public:
     void WriteRegister(u16 address, u8 value);
     HuC6260_State* GetState();
     HuC6260_Speed GetSpeed();
-    int GetSpeedIndex();
     s32 GetClock();
-    void HoldPixels(s32 clocks, s32 delay);
+    void HoldPixels(s32 clocks, u32 delay);
     void UpdateNextClock();
     int GetClockDivider();
+    s32 GetDotClock();
+    s32 GetLineDots();
+    s32 GetLineHold();
     int GetTotalLines();
     void UpdateLineEnd();
     void LookAtFrameLength();
+    void SynchronizeDots();
+    void ChangeSpeed(bool is_laseractive);
+    void ChangeDots(s32 old_divider);
     u16* GetColorTable();
     void SetBuffer(u8* frame_buffer);
     u8* GetBuffer();
@@ -149,7 +153,7 @@ private:
     void CropFrame(bool multiple_speeds);
     void SanitizeState();
     void LatchBlackAndWhite();
-    void SplitLine(bool is_laseractive);
+    void SplitLine(s32 old_speed, s32 old_dots);
     void RepeatHeldPixels();
     template <int BPP>
     void ApplyLowPassFilter(u8* buffer = NULL, int width = 0, int height = 0, int speed = -1);
@@ -182,8 +186,8 @@ private:
     bool m_scaled_width;
     s32 m_frame_speed;
     bool m_active_line;
-    bool m_split_pending;
-    s32 m_split_pending_speed;
+    s32 m_speed_clock;
+    bool m_laseractive_captured;
     s32 m_hpos;
     s32 m_next_clock;
     s32 m_vpos;
@@ -193,6 +197,9 @@ private:
     bool m_vsync;
     s32 m_total_lines;
     s32 m_line_end;
+    s32 m_dot_clock;
+    s32 m_line_dots;
+    s32 m_line_hold;
     s32 m_hold_start;
     s32 m_hold_end;
     u16 m_hold_pixel;
@@ -237,19 +244,23 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_5_36_MHZ, HuC6260::HuC6260_SPEED_7_16_MHZ,
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
-static const int k_huc6260_length_line = 254;
-static const int k_huc6260_length_clock = 1322;
+static const int k_huc6260_length_line = 255;
+static const int k_huc6260_length_clock = 29;
+static const int k_huc6260_never = 0x40000000;
+static const int k_huc6260_write_clocks = 4;
+static const int k_huc6260_hold_clock = 5;
+static const int k_huc6260_release_clocks = 2;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };
 static const int k_huc6260_full_line_width[4] = { 342, 455, 683, 683 };
 static const int k_huc6260_line_width[2][4] = {
     { 256, 341, 512, 512 },
     { 256 + 24, 341 + 32, 512 + 48, 512 + 48 } };
 static const int k_huc6260_line_start[2][4] = {
-    { 24 + 24, 24 + 48, 24 + 96, 24 + 96 },
-    { 24 + 24 - 12, 24 + 48 - 16, 24 + 96 - 24, 24 + 96 - 24 } };
+    { 42 + 24, 42 + 48, 42 + 96, 42 + 96 },
+    { 42 + 24 - 12, 42 + 48 - 16, 42 + 96 - 24, 42 + 96 - 24 } };
 static const int k_huc6260_line_end[2][4] = {
-    { 256 + 24 + 24, 341 + 24 + 48, 512 + 24 + 96, 512 + 24 + 96 },
-    { 256 + 24 + 24 + 24 - 12, 341 + 32 + 24 + 48 - 16, 512 + 48 + 24 + 96 - 24, 512 + 48 + 24 + 96 - 24 } };
+    { 256 + 42 + 24, 341 + 42 + 48, 512 + 42 + 96, 512 + 42 + 96 },
+    { 256 + 24 + 42 + 24 - 12, 341 + 32 + 42 + 48 - 16, 512 + 48 + 42 + 96 - 24, 512 + 48 + 42 + 96 - 24 } };
 static const int k_huc6260_scaling_width[2] = { 1024, 1120 };
 static const int k_huc6260_crop_min_clocks[4] = { 256 * 4, 320 * 3, 512 * 2, 512 * 2 };
 

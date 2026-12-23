@@ -210,6 +210,7 @@ void HuC6270::Reset()
     m_sat_transfer_src = 0;
     m_sat_address_clock = 0;
     m_vram_transfer_pending = 0;
+    m_transfer_word = 0;
     m_blank = true;
     m_hpos = 0;
     m_vpos = 0;
@@ -238,6 +239,9 @@ void HuC6270::Reset()
     m_forced_sync = false;
     m_active_line = false;
     m_burst_mode = false;
+    m_line_dot = k_huc6270_sync_dots;
+    m_cut_dot = k_huc6270_no_cut;
+    m_partial_dots = 0;
     m_display_dot = 0;
     m_display_width = 0;
     m_border = 0x100;
@@ -259,7 +263,7 @@ void HuC6270::Reset()
     memset(m_line_scroll, 0, sizeof(m_line_scroll));
     memset(m_sprites, 0, sizeof(m_sprites));
 
-    StartLine(0, 0);
+    StartLine(0);
     UpdateNextClock();
 }
 
@@ -280,7 +284,9 @@ void HuC6270::SetVSyncLow()
 
     m_increment_bg_counter_y = false;
 
-    m_event = HuC6270_EVENT_LOOK;
+    if (m_cut_dot == k_huc6270_no_cut)
+        m_event = HuC6270_EVENT_LOOK;
+
     SkipLineEvents();
     UpdateNextClock();
 }
@@ -292,8 +298,7 @@ u8 HuC6270::ReadRegister(u16 address)
         // Status register
         case 0:
         {
-            if (m_collision_clock <= GetClock() + 1)
-                SpriteCollisionIRQ();
+            RunEvents(GetClock() + k_huc6270_read_clocks);
 
             u8 ret = m_status_register & 0x3F;
             if ((ret & HUC6270_STATUS_COLLISION) && (m_collision_end > 0))
@@ -429,17 +434,9 @@ void HuC6270::WriteRegister(u16 address, u8 value)
 
 void HuC6270::EndLine()
 {
-    FinishLineEvents();
+    SynchronizeLine();
 
-    m_access_request = 0;
-    m_collision_clock = k_huc6270_never;
-    m_fetch_start = MAX(m_fetch_start - HUC6260_LINE_LENGTH, -HUC6260_LINE_LENGTH);
-    m_fetch_end = MAX(m_fetch_end - HUC6260_LINE_LENGTH, -HUC6260_LINE_LENGTH);
-    if (m_transfer_clock != k_huc6270_never)
-        m_transfer_clock -= HUC6260_LINE_LENGTH;
-    if (m_transfer_irq_clock != k_huc6270_never)
-        m_transfer_irq_clock -= HUC6260_LINE_LENGTH;
-
+    m_display_width = 0;
     m_vpos++;
 
     if (m_vpos >= m_huc6260->GetTotalLines())
@@ -450,49 +447,116 @@ void HuC6270::EndLine()
 
     m_active_line = (m_v_state == HuC6270_VERTICAL_STATE_VDW) && (m_vpos >= 14) && (m_vpos < 256);
 
-    StartLine(0, (m_huc6260->GetClockDivider() == 3) ? 32 : 24);
+    if (m_cut_dot == k_huc6270_no_cut)
+        StartLine(0);
 
     ReschedulePendingAccess(0);
 
     UpdateNextClock();
 }
 
-void HuC6270::StartLine(s32 clock, s32 sync_dots)
+void HuC6270::SynchronizeLine()
+{
+    s32 dot = m_huc6260->GetClockDivider();
+    s32 dots = m_huc6260->GetLineDots();
+
+    m_partial_dots = dots & 7;
+    m_access_request = MAX(m_access_request - HUC6260_LINE_LENGTH, 0);
+    m_fetch_start = MAX(SynchronizeClock(m_fetch_start, k_huc6270_bus_clocks), -HUC6260_LINE_LENGTH);
+    m_fetch_end = MAX(SynchronizeClock(m_fetch_end, k_huc6270_bus_clocks), -HUC6260_LINE_LENGTH);
+
+    if (m_transfer_clock != k_huc6270_never)
+        m_transfer_clock = SynchronizeClock(m_transfer_clock, IsTransferLatch() ? k_huc6270_latch_clocks : k_huc6270_bus_clocks);
+    if (m_transfer_irq_clock != k_huc6270_never)
+        m_transfer_irq_clock = SynchronizeClock(m_transfer_irq_clock, 0);
+
+    if (m_access == HuC6270_ACCESS_DONE)
+    {
+        if (m_access_finish >= m_huc6280->GetClock() + 6)
+        {
+            s32 finish = (s32)(m_access_finish - m_huc6280->GetClock()) - 6;
+            s32 edge = finish + dot - GetSlotOffset();
+            s32 hold = (edge >= k_huc6260_hold_clock) ? m_huc6260->GetLineHold() : 0;
+            s32 end = PipelineToLine(finish, k_huc6270_bus_clocks);
+            m_access_finish += MAX(end, finish + dot + hold - (dot >> 1) - 2) - finish;
+        }
+    }
+
+    bool conflict = (m_partial_dots == 7);
+    s32 last = conflict ? 15 : 7;
+    s32 restart = k_huc6270_sync_dots + (conflict ? 8 : 0);
+
+    if (m_collision_clock != k_huc6270_never)
+    {
+        s32 clock = SynchronizeClock(m_collision_clock, 0);
+        m_collision_origin += clock - m_collision_clock;
+        m_collision_clock = (clock < m_huc6260->GetDotClock() + (restart * dot)) ? clock : k_huc6270_never;
+    }
+
+    if (m_cut_dot != k_huc6270_no_cut)
+        m_cut_dot = k_huc6270_no_cut;
+    else if (m_event <= HuC6270_EVENT_RASTER)
+    {
+        s32 start = m_line_dot - dots;
+        s32 end = start + ((m_latched_hds + m_latched_hdw + 2) << 3);
+        end += (end >= 0) ? m_partial_dots : 0;
+
+        if (end <= last)
+            m_cut_dot = end + k_huc6270_raster_dots;
+        else if (start <= -8)
+            m_cut_dot = restart + k_huc6270_raster_dots;
+    }
+
+    m_line_dot = restart;
+
+    if (m_cut_dot != k_huc6270_no_cut)
+    {
+        m_event = MAX(m_event, HuC6270_EVENT_COMPARE);
+        ComputeLineEvents(0);
+    }
+}
+
+void HuC6270::StartLine(s32 clock)
 {
     m_latched_hds = HUC6270_VAR_HDS;
     m_latched_hdw = HUC6270_VAR_HDW;
     m_latched_hde = HUC6270_VAR_HDE;
     m_latched_hsw = HUC6270_VAR_HSW;
-    m_display_width = 0;
     m_collision_end = 0;
     m_line_sprites_start = 0;
     m_line_sprites_end = 0;
+    m_cut_dot = k_huc6270_no_cut;
 
-    ComputeLineEvents(clock, sync_dots);
+    ComputeLineEvents(clock);
     m_event = HuC6270_EVENT_LOOK;
     SkipLineEvents();
 }
 
-void HuC6270::ComputeLineEvents(s32 clock, s32 sync_dots)
+void HuC6270::ComputeLineEvents(s32 clock)
 {
     s32 dot = m_huc6260->GetClockDivider();
-    s32 width = ((m_latched_hdw + 1) << 3) * dot;
-    s32 display = clock + (sync_dots + ((m_latched_hds + 1) << 3)) * dot;
-    s32 start = display + k_huc6270_display_offset[GetSpeedIndex()];
-    s32 look = start - 2 - ((65 * dot) >> 1);
-    s32 raster = start + width - ((29 * dot) >> 1);
+    s32 origin = m_huc6260->GetDotClock();
+    s32 pixel = origin + ((dot + 1) >> 1);
+    s32 control = pixel - (dot >> 1);
+    s32 display = m_line_dot + ((m_latched_hds + 1) << 3);
+    s32 end = display + ((m_latched_hdw + 1) << 3);
+    s32 start = display + k_huc6270_pixel_dots;
+    s32 look = control + ((start - k_huc6270_look_dots) * dot) - k_huc6270_write_clocks;
+    s32 take = pixel + ((start - k_huc6270_look_dots + 1) * dot) - k_huc6270_write_clocks;
+    s32 raster = control + (((m_cut_dot == k_huc6270_no_cut) ? (end + k_huc6270_raster_dots) : m_cut_dot) * dot);
+    s32 restart = (m_cut_dot == k_huc6270_no_cut) ? (origin + ((end + ((m_latched_hde + 1) << 3)) * dot)) : raster;
 
     m_event_clocks[HuC6270_EVENT_LOOK] = MAX(look, clock);
     m_event_clocks[HuC6270_EVENT_CLEAR] = MAX(look + dot, clock);
-    m_event_clocks[HuC6270_EVENT_TAKE] = MAX(look + ((3 * dot) >> 1), clock);
-    m_event_clocks[HuC6270_EVENT_BLANK] = MAX(start + 3 - (32 * dot), clock);
-    m_event_clocks[HuC6270_EVENT_VBLANK] = MAX(start - 1 - (25 * dot), clock);
-    m_event_clocks[HuC6270_EVENT_OVERFLOW] = MAX(start + 4 - (24 * dot), clock);
-    m_event_clocks[HuC6270_EVENT_DISPLAY] = display;
-    m_event_clocks[HuC6270_EVENT_COMPARE] = MAX(raster - 6, display);
-    m_event_clocks[HuC6270_EVENT_ENABLE] = MAX(raster - 2, display);
-    m_event_clocks[HuC6270_EVENT_RASTER] = MAX(raster, display);
-    m_event_clocks[HuC6270_EVENT_RESTART] = display + width + ((m_latched_hde + 1) << 3) * dot;
+    m_event_clocks[HuC6270_EVENT_TAKE] = MAX(take, clock);
+    m_event_clocks[HuC6270_EVENT_BLANK] = MAX(pixel + ((start - k_huc6270_blank_dots) * dot), clock);
+    m_event_clocks[HuC6270_EVENT_VBLANK] = MAX(pixel + ((start - k_huc6270_vblank_dots) * dot), clock);
+    m_event_clocks[HuC6270_EVENT_OVERFLOW] = MAX(control + ((start - k_huc6270_overflow_dots) * dot), clock);
+    m_event_clocks[HuC6270_EVENT_DISPLAY] = MAX(MIN(GetDisplayDot() * dot, pixel + (start * dot)), clock);
+    m_event_clocks[HuC6270_EVENT_COMPARE] = MAX(raster - dot - k_huc6270_write_clocks, clock);
+    m_event_clocks[HuC6270_EVENT_ENABLE] = MAX(raster - k_huc6270_write_clocks, clock);
+    m_event_clocks[HuC6270_EVENT_RASTER] = MAX(raster, clock);
+    m_event_clocks[HuC6270_EVENT_RESTART] = MAX(restart, clock);
     m_event_clocks[HuC6270_EVENT_NONE] = k_huc6270_never;
 }
 
@@ -592,10 +656,10 @@ void HuC6270::LineEvent()
                 BeginVramTransfer();
 
             if (start_sat)
-                FinishTransferWord(clock - 4);
+                FinishTransferWords(clock - k_huc6270_bus_clocks);
 
             if ((start_sat && (m_transfer != HuC6270_TRANSFER_END)) || (m_transfer == HuC6270_TRANSFER_NONE))
-                StartTransfer(clock - 4);
+                StartTransfer(clock - k_huc6270_bus_clocks);
             break;
         }
         case HuC6270_EVENT_VBLANK:
@@ -633,7 +697,7 @@ void HuC6270::LineEvent()
             if (m_raster_match)
                 RCRIRQ();
 
-            m_fetch_start = clock + k_huc6270_fetch_offset[GetSpeedIndex()];
+            m_fetch_start = GetFetchStart();
             m_fetch_end = -HUC6260_LINE_LENGTH;
 
             if ((m_v_state == HuC6270_VERTICAL_STATE_VDW) && !m_burst_mode)
@@ -641,7 +705,7 @@ void HuC6270::LineEvent()
                 FetchSprites();
 
                 s32 cell_dots = k_huc6270_sprite_fetch_dots[(m_latched_mwr >> 2) & 0x03];
-                s32 free_dots = MAX(k_huc6270_active_dots[GetSpeedIndex()] - ((m_latched_hdw + 3) << 3), 0);
+                s32 free_dots = MAX(((HUC6260_LINE_LENGTH / m_huc6260->GetClockDivider()) & ~7) - ((m_latched_hdw + 3) << 3), 0);
                 s32 dots = MIN(MIN(m_sprite_count, 16) * cell_dots, free_dots);
                 m_sprite_limit = MIN(free_dots / cell_dots, 16);
                 m_sprite_overflow = m_sprite_overflow || (m_sprite_count > m_sprite_limit);
@@ -652,14 +716,16 @@ void HuC6270::LineEvent()
                 TraceSpriteBudget();
 
                 if (dots > 0)
-                    m_fetch_end = GetLineClock(GetActiveClock(m_fetch_start) + dots * m_huc6260->GetClockDivider());
+                    m_fetch_end = AddClocks(m_fetch_start, dots * m_huc6260->GetClockDivider(), k_huc6270_bus_clocks);
             }
 
             ReschedulePendingAccess(clock);
             break;
         }
         case HuC6270_EVENT_RESTART:
-            StartLine(clock, (m_latched_hsw + 1) << 3);
+            if (m_cut_dot == k_huc6270_no_cut)
+                m_line_dot += (m_latched_hds + m_latched_hdw + m_latched_hde + m_latched_hsw + 4) << 3;
+            StartLine(clock);
             ReschedulePendingAccess(clock);
             return;
         default:
@@ -669,73 +735,85 @@ void HuC6270::LineEvent()
     SkipLineEvents();
 }
 
-void HuC6270::FinishLineEvents()
-{
-    while ((m_event >= HuC6270_EVENT_COMPARE) && (m_event <= HuC6270_EVENT_RASTER))
-    {
-        m_event_clocks[m_event] = MIN(m_event_clocks[m_event], HUC6260_LINE_LENGTH);
-        LineEvent();
-    }
-}
-
 s32 HuC6270::GetHorizontalState()
 {
-    s32 clock = GetClock();
+    s32 clock = GetClock() - m_huc6260->GetDotClock();
     s32 dot = m_huc6260->GetClockDivider();
+    s32 hds = m_line_dot * dot;
+    s32 hdw = hds + (((m_latched_hds + 1) << 3) * dot);
 
-    if (clock < m_event_clocks[HuC6270_EVENT_DISPLAY] - (((m_latched_hds + 1) << 3) * dot))
+    if (clock < hds)
         return HuC6270_HORIZONTAL_STATE_HSW;
-    if (clock < m_event_clocks[HuC6270_EVENT_DISPLAY])
+    if (clock < hdw)
         return HuC6270_HORIZONTAL_STATE_HDS;
-    if (clock < m_event_clocks[HuC6270_EVENT_DISPLAY] + (((m_latched_hdw + 1) << 3) * dot))
+    if (clock < hdw + (((m_latched_hdw + 1) << 3) * dot))
         return HuC6270_HORIZONTAL_STATE_HDW;
     return HuC6270_HORIZONTAL_STATE_HDE;
 }
 
-void HuC6270::ChangeDotClock(s32 clock, s32 old_dot)
+s32 HuC6270::ChangeClock(s32 clock, s32 offset, s32 old_dot_clock, s32 old_dot)
+{
+    s32 dots = (clock - offset - old_dot_clock) / old_dot;
+    return m_huc6260->GetDotClock() + (dots * m_huc6260->GetClockDivider());
+}
+
+void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
 {
     s32 dot = m_huc6260->GetClockDivider();
 
     if (dot != old_dot)
     {
-        for (int i = m_event; i < HuC6270_EVENT_NONE; i++)
-            m_event_clocks[i] = clock + ((m_event_clocks[i] - clock) * dot) / old_dot;
+        s32 old_pixel = (old_dot + 1) >> 1;
+        s32 pixel = (dot + 1) >> 1;
 
-        if (m_event <= HuC6270_EVENT_COMPARE)
-            m_event_clocks[HuC6270_EVENT_COMPARE] = MAX(m_event_clocks[HuC6270_EVENT_RASTER] - 6, clock);
-        if (m_event <= HuC6270_EVENT_ENABLE)
-            m_event_clocks[HuC6270_EVENT_ENABLE] = MAX(m_event_clocks[HuC6270_EVENT_RASTER] - 2, clock);
+        ComputeLineEvents(clock);
 
         if (m_collision_end > 0)
         {
-            if (m_collision_clock == k_huc6270_never)
-                m_collision_origin = clock + ((m_collision_origin - clock) * dot) / old_dot;
-            else
-            {
-                s32 x = (m_collision_clock - m_collision_origin) / old_dot;
-                m_collision_clock = clock + ((m_collision_clock - clock) * dot) / old_dot;
-                m_collision_origin = m_collision_clock - x * dot;
-            }
+            s32 x = (m_collision_clock - m_collision_origin) / old_dot;
+            m_collision_origin = ChangeClock(m_collision_origin, old_pixel, old_dot_clock, old_dot) + pixel;
+
+            if (m_collision_clock != k_huc6270_never)
+                m_collision_clock = m_collision_origin + (x * dot);
         }
 
-        if (m_transfer == HuC6270_TRANSFER_END)
-            m_transfer_clock = clock + ((m_transfer_clock - clock) * dot) / old_dot;
-        else if (m_transfer != HuC6270_TRANSFER_NONE)
+        if (m_transfer_clock != k_huc6270_never)
         {
-            m_transfer_clock = GetNextWord(clock);
-
-            if ((m_transfer == HuC6270_TRANSFER_WORDS) && !m_transfer_sat)
-                m_transfer_clock = GetLineClock(GetActiveClock(m_transfer_clock) + GetWordCopyClocks());
+            s32 latch = IsTransferLatch() ? (k_huc6270_bus_clocks - k_huc6270_latch_clocks) : 0;
+            s32 offset = (old_dot & 1) - k_huc6270_bus_clocks + latch;
+            m_transfer_clock = ChangeClock(m_transfer_clock, offset, old_dot_clock, old_dot) + GetWordOffset() + latch;
         }
 
-        m_fetch_start = clock + ((m_fetch_start - clock) * dot) / old_dot;
-        m_fetch_end = clock + ((m_fetch_end - clock) * dot) / old_dot;
-        m_display_dot += ((clock + dot - 1) / dot) - ((clock + old_dot - 1) / old_dot);
+        m_fetch_start = ChangeClock(m_fetch_start, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
+        m_fetch_end = ChangeClock(m_fetch_end, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
+        m_display_dot += GetDisplayShift(dot, m_huc6260->GetDotClock()) - GetDisplayShift(old_dot, old_dot_clock);
+
+        if ((m_access == HuC6270_ACCESS_DONE) && (m_access_finish >= m_huc6280->GetClock() + 6))
+        {
+            s32 finish = (s32)(m_access_finish - m_huc6280->GetClock()) - 6 + clock;
+            m_access_finish -= finish;
+            m_access_finish += ChangeClock(finish, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
+        }
     }
 
     ReschedulePendingAccess(clock);
 
     UpdateNextClock();
+}
+
+s32 HuC6270::GetDisplayDot()
+{
+    return m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots + 1 +
+        GetDisplayShift(m_huc6260->GetClockDivider(), m_huc6260->GetDotClock());
+}
+
+s32 HuC6270::GetFetchStart()
+{
+    s32 dot = m_huc6260->GetClockDivider();
+    s32 end = m_line_dot + ((m_latched_hds + m_latched_hdw + 2) << 3);
+
+    return m_huc6260->GetDotClock() + GetSlotOffset() +
+        ((((m_cut_dot == k_huc6270_no_cut) ? (end + k_huc6270_raster_dots) : m_cut_dot) + 1) * dot);
 }
 
 void HuC6270::IncrementRasterLine()
@@ -767,7 +845,7 @@ void HuC6270::ScheduleAccess(s32 clock)
 {
     m_access_clock = k_huc6270_never;
 
-    if ((m_transfer == HuC6270_TRANSFER_WORDS) || (m_transfer == HuC6270_TRANSFER_END))
+    if (m_transfer > HuC6270_TRANSFER_START)
         return;
 
     s32 dot = m_huc6260->GetClockDivider();
@@ -775,17 +853,16 @@ void HuC6270::ScheduleAccess(s32 clock)
     if (m_burst_mode && (width != 3))
         width = 0;
 
-    int speed = GetSpeedIndex();
     s32 background = k_huc6270_never;
 
     if ((width != 0) && !m_burst_mode && (m_v_state == HuC6270_VERTICAL_STATE_VDW) && (m_event <= HuC6270_EVENT_RASTER))
-        background = m_event_clocks[HuC6270_EVENT_RASTER] + k_huc6270_fetch_offset[speed] - ((m_latched_hdw + 3) << 3) * dot;
+        background = GetFetchStart() - ((m_latched_hdw + 3) << 3) * dot;
 
     bool slow = (width == 1) || (width == 2);
-    s32 spacing = k_huc6270_slot_dots[slow ? 0 : width] * dot;
-    s32 phase = k_huc6270_slot_phase[speed] % spacing;
+    s32 spacing = k_huc6270_slot_dots[slow ? 0 : width];
+    s32 offset = GetSlotOffset();
     s32 delay = k_huc6270_slot_delay_dots[width] * dot;
-    s32 slot = GetNextSlot(clock, spacing, phase);
+    s32 slot = GetNextDot(clock, spacing, 0, offset);
     s32 limit = HUC6260_LINE_LENGTH;
 
     if (m_event <= HuC6270_EVENT_RASTER)
@@ -793,19 +870,19 @@ void HuC6270::ScheduleAccess(s32 clock)
 
     if (!m_burst_mode)
     {
-        s32 fetch_end = GetActiveClock(m_fetch_end) - delay;
+        if ((slot + delay > m_fetch_start) && (AddClocks(slot, delay, k_huc6270_bus_clocks) <= m_fetch_end))
+        {
+            slot = GetNextDot(m_fetch_end - delay - (m_partial_dots * dot), spacing, 0, offset);
 
-        if ((slot + delay > m_fetch_start) && (GetActiveClock(slot) <= fetch_end))
-            slot = GetNextSlot(GetLineClock(fetch_end + 1), spacing, phase);
+            while (AddClocks(slot, delay, k_huc6270_bus_clocks) <= m_fetch_end)
+                slot = GetNextDot(slot + 1, spacing, 0, offset);
+        }
 
         if ((width == 3) && (slot + delay > background))
             return;
 
         if (slow && (slot > background))
-        {
-            spacing = k_huc6270_slot_dots[width] * dot;
-            slot = GetNextSlot(slot, spacing, k_huc6270_slot_phase[speed] % spacing);
-        }
+            slot = GetNextDot(slot, k_huc6270_slot_dots[width], 0, offset);
     }
 
     if (slot < limit)
@@ -839,8 +916,7 @@ void HuC6270::AccessEvent()
 
     m_access = HuC6270_ACCESS_DONE;
     m_access_clock = k_huc6270_never;
-    m_access_finish = m_huc6280->GetClock() + 6 - slot +
-        GetLineClock(GetActiveClock(slot) + dots * m_huc6260->GetClockDivider());
+    m_access_finish = m_huc6280->GetClock() + 6 - GetClock() + AddClocks(slot, dots * m_huc6260->GetClockDivider(), k_huc6270_bus_clocks);
 }
 
 void HuC6270::WaitForVramAccess(u32 clocks_to_end)
@@ -884,7 +960,7 @@ void HuC6270::RequestVramTransfer()
     BeginVramTransfer();
 
     if (m_transfer == HuC6270_TRANSFER_NONE)
-        StartTransfer(GetClock());
+        StartTransfer(GetClock() + 1);
 
     UpdateNextClock();
     m_huc6260->UpdateNextClock();
@@ -898,7 +974,7 @@ void HuC6270::BeginVramTransfer()
 
 void HuC6270::CancelVramTransfer()
 {
-    FinishTransferWord(m_event_clocks[HuC6270_EVENT_COMPARE]);
+    FinishTransferWords(m_event_clocks[HuC6270_EVENT_COMPARE]);
 
     if (m_vram_transfer_pending == 0)
         return;
@@ -914,13 +990,26 @@ void HuC6270::CancelVramTransfer()
     }
 }
 
-void HuC6270::FinishTransferWord(s32 clock)
+void HuC6270::FinishTransferWords(s32 clock)
 {
-    if ((m_transfer != HuC6270_TRANSFER_WORDS) || m_transfer_sat)
+    if (!IsTransferLatch())
         return;
 
-    if (GetLineClock(GetActiveClock(m_transfer_clock) - GetWordCopyClocks()) < clock)
+    s32 dot = m_huc6260->GetClockDivider();
+    s32 first = (k_huc6270_word_read_dots * dot) + k_huc6270_bus_clocks - k_huc6270_latch_clocks;
+
+    clock = LineToPipeline(clock, k_huc6270_bus_clocks);
+
+    while (IsTransferLatch() && (LineToPipeline(m_transfer_clock, k_huc6270_latch_clocks) - first < clock))
         TransferEvent();
+
+    if (m_transfer == HuC6270_TRANSFER_WORDS)
+    {
+        if (m_vram_transfer_pending > 1)
+            WriteTransferWord();
+        else
+            TransferEvent();
+    }
 }
 
 void HuC6270::StartTransfer(s32 clock)
@@ -934,7 +1023,7 @@ void HuC6270::StartTransfer(s32 clock)
         return;
     }
 
-    if (m_transfer != HuC6270_TRANSFER_WORDS)
+    if (!m_transfer_sat || (m_transfer != HuC6270_TRANSFER_WORDS))
         m_transfer = HuC6270_TRANSFER_START;
 
     m_transfer_clock = GetNextWord(clock);
@@ -948,41 +1037,55 @@ void HuC6270::TransferEvent()
     {
         m_transfer = HuC6270_TRANSFER_NONE;
         m_transfer_irq = m_transfer_sat ? HUC6270_STATUS_SAT_END : HUC6270_STATUS_VRAM_END;
-        m_transfer_irq_clock = clock + 4;
+        m_transfer_irq_clock = clock + k_huc6270_bus_clocks;
         StartTransfer(clock);
 
         ReschedulePendingAccess(clock + 1);
         return;
     }
 
-    bool start = (m_transfer == HuC6270_TRANSFER_START);
-    m_transfer = HuC6270_TRANSFER_WORDS;
+    s32 dot = m_huc6260->GetClockDivider();
+    s32 dots = GetWordDots();
+    bool last;
+
     m_access_clock = k_huc6270_never;
-
-    if (start && !m_transfer_sat)
-    {
-        m_transfer_clock = GetLineClock(GetActiveClock(clock) + GetWordCopyClocks());
-        return;
-    }
-
-    s32 length = GetWordDots() * m_huc6260->GetClockDivider();
 
     if (m_transfer_sat)
     {
+        m_transfer = HuC6270_TRANSFER_WORDS;
         m_sat[m_sat_transfer_index] = ReadVRAM(m_sat_transfer_src + m_sat_transfer_index);
         m_sat_transfer_index++;
         m_sat_transfer_pending--;
+        last = (m_sat_transfer_pending == 0);
+    }
+    else if (m_transfer == HuC6270_TRANSFER_START)
+    {
+        m_transfer = HuC6270_TRANSFER_READ;
+        clock = LineToPipeline(clock, k_huc6270_bus_clocks) + (k_huc6270_word_read_dots * dot) + k_huc6270_bus_clocks - k_huc6270_latch_clocks;
+        m_transfer_clock = PipelineToLine(clock, k_huc6270_latch_clocks);
+        return;
     }
     else
-        CopyTransferWord();
-
-    if ((m_transfer_sat ? m_sat_transfer_pending : m_vram_transfer_pending) == 0)
     {
-        m_transfer = HuC6270_TRANSFER_END;
-        length += (length >> 1) + (2 * m_huc6260->GetClockDivider()) - (m_transfer_sat ? 0 : GetWordCopyClocks());
+        if (m_transfer == HuC6270_TRANSFER_WORDS)
+            WriteTransferWord();
+
+        m_transfer = HuC6270_TRANSFER_WORDS;
+        last = (m_vram_transfer_pending == 0);
+
+        if (!last)
+            ReadTransferWord();
     }
 
-    m_transfer_clock = GetLineClock(GetActiveClock(clock) + length);
+    if (last)
+    {
+        m_transfer = HuC6270_TRANSFER_END;
+        clock = LineToPipeline(clock, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_clocks);
+        clock += m_transfer_sat ? ((dots + k_huc6270_word_read_dots) * dot) : (k_huc6270_latch_clocks - k_huc6270_bus_clocks);
+        m_transfer_clock = PipelineToLine(clock + ((dots >> 1) * dot), k_huc6270_bus_clocks);
+    }
+    else
+        m_transfer_clock = AddClocks(clock, dots * dot, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_clocks);
 }
 
 void HuC6270::TransferIRQ()
@@ -998,18 +1101,23 @@ void HuC6270::TransferIRQ()
     TraceVdcEvent(sat ? TRACE_VDC_SATB_DMA_END_IRQ : TRACE_VDC_VRAM_DMA_END_IRQ);
 }
 
-void HuC6270::CopyTransferWord()
+void HuC6270::ReadTransferWord()
+{
+    m_transfer_word = ReadVRAM(m_register[HUC6270_REG_SOUR]);
+    m_register[HUC6270_REG_SOUR] += IS_SET_BIT(m_register[HUC6270_REG_DCR], 2) ? -1 : 1;
+}
+
+void HuC6270::WriteTransferWord()
 {
     u16 dest = m_register[HUC6270_REG_DESR];
 
     if (dest < 0x8000)
-        m_vram[dest] = ReadVRAM(m_register[HUC6270_REG_SOUR]);
+        m_vram[dest] = m_transfer_word;
     else
     {
         Debug("[PC=%04X] HuC6270 ignoring write VRAM-DMA out of bounds: %04X", m_huc6280->GetState()->PC->GetValue(), dest);
     }
 
-    m_register[HUC6270_REG_SOUR] += IS_SET_BIT(m_register[HUC6270_REG_DCR], 2) ? -1 : 1;
     m_register[HUC6270_REG_DESR] += IS_SET_BIT(m_register[HUC6270_REG_DCR], 3) ? -1 : 1;
     m_vram_transfer_pending--;
     m_register[HUC6270_REG_LENR] = static_cast<u16>(m_vram_transfer_pending - 1);
@@ -1068,9 +1176,8 @@ void HuC6270::RenderLine()
         return;
 
     int width = MIN(HUC6270_MAX_BACKGROUND_WIDTH, (m_latched_hdw + 1) << 3);
-    s32 dot = m_huc6260->GetClockDivider();
 
-    m_display_dot = (m_event_clocks[HuC6270_EVENT_DISPLAY] + dot - 1) / dot;
+    m_display_dot = GetDisplayDot();
     m_display_width = width;
 
     if (m_latched_cr & 0x80)
@@ -1303,8 +1410,10 @@ void HuC6270::RenderSprites(int width)
 
     if (collision_start < width)
     {
-        m_collision_origin = m_event_clocks[HuC6270_EVENT_DISPLAY] + k_huc6270_display_offset[GetSpeedIndex()];
-        m_collision_clock = m_collision_origin + collision_start * m_huc6260->GetClockDivider();
+        s32 dot = m_huc6260->GetClockDivider();
+        s32 start = m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots;
+        m_collision_origin = m_huc6260->GetDotClock() + (start * dot) + ((dot + 1) >> 1);
+        m_collision_clock = m_collision_origin + collision_start * dot;
     }
 }
 
@@ -1464,6 +1573,7 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_sat_transfer_src), sizeof(m_sat_transfer_src));
     stream.write(reinterpret_cast<const char*> (&m_sat_address_clock), sizeof(m_sat_address_clock));
     stream.write(reinterpret_cast<const char*> (&m_vram_transfer_pending), sizeof(m_vram_transfer_pending));
+    stream.write(reinterpret_cast<const char*> (&m_transfer_word), sizeof(m_transfer_word));
     stream.write(reinterpret_cast<const char*> (&m_blank), sizeof(m_blank));
     stream.write(reinterpret_cast<const char*> (&m_hpos), sizeof(m_hpos));
     stream.write(reinterpret_cast<const char*> (&m_vpos), sizeof(m_vpos));
@@ -1494,6 +1604,9 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_collision_origin), sizeof(m_collision_origin));
     stream.write(reinterpret_cast<const char*> (&m_collision_end), sizeof(m_collision_end));
     stream.write(reinterpret_cast<const char*> (m_collision_pixels), sizeof(m_collision_pixels));
+    stream.write(reinterpret_cast<const char*> (&m_line_dot), sizeof(m_line_dot));
+    stream.write(reinterpret_cast<const char*> (&m_cut_dot), sizeof(m_cut_dot));
+    stream.write(reinterpret_cast<const char*> (&m_partial_dots), sizeof(m_partial_dots));
     stream.write(reinterpret_cast<const char*> (&m_display_dot), sizeof(m_display_dot));
     stream.write(reinterpret_cast<const char*> (&m_display_width), sizeof(m_display_width));
     stream.write(reinterpret_cast<const char*> (&m_vblank_triggered), sizeof(m_vblank_triggered));
@@ -1557,6 +1670,7 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_sat_transfer_src), sizeof(m_sat_transfer_src));
         stream.read(reinterpret_cast<char*> (&m_sat_address_clock), sizeof(m_sat_address_clock));
         stream.read(reinterpret_cast<char*> (&m_vram_transfer_pending), sizeof(m_vram_transfer_pending));
+        stream.read(reinterpret_cast<char*> (&m_transfer_word), sizeof(m_transfer_word));
         stream.read(reinterpret_cast<char*> (&m_blank), sizeof(m_blank));
         stream.read(reinterpret_cast<char*> (&m_hpos), sizeof(m_hpos));
         stream.read(reinterpret_cast<char*> (&m_vpos), sizeof(m_vpos));
@@ -1587,6 +1701,9 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_collision_origin), sizeof(m_collision_origin));
         stream.read(reinterpret_cast<char*> (&m_collision_end), sizeof(m_collision_end));
         stream.read(reinterpret_cast<char*> (m_collision_pixels), sizeof(m_collision_pixels));
+        stream.read(reinterpret_cast<char*> (&m_line_dot), sizeof(m_line_dot));
+        stream.read(reinterpret_cast<char*> (&m_cut_dot), sizeof(m_cut_dot));
+        stream.read(reinterpret_cast<char*> (&m_partial_dots), sizeof(m_partial_dots));
         stream.read(reinterpret_cast<char*> (&m_display_dot), sizeof(m_display_dot));
         stream.read(reinterpret_cast<char*> (&m_display_width), sizeof(m_display_width));
         stream.read(reinterpret_cast<char*> (&m_vblank_triggered), sizeof(m_vblank_triggered));
@@ -1624,11 +1741,26 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_sat_transfer_pending = CLAMP(m_sat_transfer_pending, 0, HUC6270_SAT_SIZE);
     m_sat_transfer_index = CLAMP(m_sat_transfer_index, 0, HUC6270_SAT_SIZE - m_sat_transfer_pending);
     m_vram_transfer_pending = CLAMP(m_vram_transfer_pending, 0, 0x10000);
+
+    if ((m_transfer < HuC6270_TRANSFER_END) && ((m_transfer_clock == k_huc6270_never) ||
+        ((m_transfer_sat ? m_sat_transfer_pending : m_vram_transfer_pending) == 0)))
+    {
+        m_transfer = HuC6270_TRANSFER_NONE;
+        m_transfer_clock = k_huc6270_never;
+    }
+
+    m_line_dot = CLAMP(m_line_dot, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH);
+    m_cut_dot = CLAMP(m_cut_dot, k_huc6270_no_cut, HUC6260_LINE_LENGTH);
+
+    for (int i = 0; i < HUC6270_MAX_BACKGROUND_WIDTH; i++)
+        m_line_buffer[i] &= 0x01FF;
+
     m_display_width = MIN(m_display_width, HUC6270_MAX_BACKGROUND_WIDTH);
     m_sprite_count = CLAMP(m_sprite_count, 0, HUC6270_SPRITES * 2);
     m_sprite_limit = CLAMP(m_sprite_limit, 0, 16);
     m_line_sprites_start = CLAMP(m_line_sprites_start, 0, HUC6270_MAX_BACKGROUND_WIDTH);
     m_line_sprites_end = CLAMP(m_line_sprites_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
+    m_partial_dots &= 7;
     m_collision_origin = CLAMP(m_collision_origin, -HUC6260_LINE_LENGTH * 2, HUC6260_LINE_LENGTH * 2);
     m_collision_end = CLAMP(m_collision_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
     m_border = m_burst_mode ? HUC6270_PIXEL_BLACK : 0x100;
@@ -1777,7 +1909,10 @@ void HuC6270::LoadOldState(std::istream& stream, int version)
     else if (pending_write)
         ProcessVramWrite();
 
-    ComputeLineEvents(0, (m_huc6260->GetClockDivider() == 3) ? 32 : 24);
+    m_partial_dots = m_huc6260->GetLineDots() & 7;
+    m_line_dot = k_huc6270_sync_dots + ((m_partial_dots == 7) ? 8 : 0);
+    m_cut_dot = k_huc6270_no_cut;
+    ComputeLineEvents(0);
     m_event = HuC6270_EVENT_LOOK;
     while (m_event_clocks[m_event] <= clock)
         m_event++;

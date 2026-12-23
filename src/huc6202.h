@@ -82,7 +82,7 @@ public:
     s32 GetNextClock();
     void RunEvents(s32 clock);
     void EndLine();
-    void ChangeDotClock(s32 clock, s32 old_divider);
+    void ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divider);
     void SetVSyncLow();
     bool GetDisplayRange(s32* start, s32* end);
     u8 ReadRegister(u16 address);

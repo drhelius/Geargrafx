@@ -68,7 +68,7 @@ INLINE bool HuC6270::GetDisplayRange(s32* start, s32* end)
     if (!m_active_line || m_burst_mode)
         return false;
 
-    *start = (m_huc6260->GetClockDivider() == 3 ? 32 : 24) + ((m_latched_hds + 1) << 3);
+    *start = m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots + 1;
     *end = *start + ((m_latched_hdw + 1) << 3);
     return true;
 }
@@ -105,11 +105,6 @@ INLINE s32 HuC6270::GetClock()
     return m_huc6260->GetClock();
 }
 
-INLINE int HuC6270::GetSpeedIndex()
-{
-    return m_huc6260->GetSpeedIndex();
-}
-
 INLINE void HuC6270::TakeScrollY()
 {
     if (m_raster_line == 0)
@@ -123,41 +118,69 @@ INLINE void HuC6270::TakeScrollY()
     m_increment_bg_counter_y = false;
 }
 
-INLINE s32 HuC6270::GetActiveClock(s32 clock)
+INLINE s32 HuC6270::GetSlotOffset()
 {
-    int speed = GetSpeedIndex();
-    s32 active = clock - k_huc6270_origin[speed];
-
-    if (active < k_huc6270_long_dot[speed])
-        return active;
-
-    active -= k_huc6270_long_dot_length[speed];
-
-    if (active < k_huc6270_stop[speed])
-        return MAX(active, k_huc6270_long_dot[speed]);
-
-    return MAX(active - k_huc6270_stop_length[speed], k_huc6270_stop[speed]);
+    return ((m_huc6260->GetClockDivider() + 1) >> 1) - k_huc6270_bus_clocks;
 }
 
-INLINE s32 HuC6270::GetLineClock(s32 active)
+INLINE s32 HuC6270::GetWordOffset()
 {
-    int speed = GetSpeedIndex();
-    s32 clock = active + k_huc6270_origin[speed];
+    return (m_huc6260->GetClockDivider() & 1) - k_huc6270_bus_clocks;
+}
 
-    if (active >= k_huc6270_long_dot[speed])
-        clock += k_huc6270_long_dot_length[speed];
+INLINE s32 HuC6270::GetDisplayShift(s32 dot, s32 dot_clock)
+{
+    return (dot_clock - 1 + (HUC6260_LINE_LENGTH * dot)) / dot - HUC6260_LINE_LENGTH;
+}
 
-    if (active >= k_huc6270_stop[speed])
-        clock += k_huc6270_stop_length[speed];
+INLINE s32 HuC6270::GetStopClock(s32 lead)
+{
+    s32 dot = m_huc6260->GetClockDivider();
+    return m_huc6260->GetDotClock() - m_huc6260->GetLineHold() + (k_huc6270_stop_dots * dot) + ((dot + 1) >> 1) - lead;
+}
+
+INLINE s32 HuC6270::PipelineToLine(s32 clock, s32 lead)
+{
+    s32 hold = m_huc6260->GetLineHold();
+
+    if (clock >= GetStopClock(lead))
+        return clock + hold + (m_partial_dots * m_huc6260->GetClockDivider());
+
+    return (clock >= k_huc6260_hold_clock - lead) ? clock + hold : clock;
+}
+
+INLINE s32 HuC6270::LineToPipeline(s32 clock, s32 lead)
+{
+    s32 hold = k_huc6260_hold_clock - lead;
+    s32 stop = GetStopClock(lead);
+
+    if (clock >= hold)
+        clock = MAX(clock - m_huc6260->GetLineHold(), hold);
+    if (clock >= stop)
+        clock = MAX(clock - (m_partial_dots * m_huc6260->GetClockDivider()), stop);
 
     return clock;
 }
 
-INLINE s32 HuC6270::GetNextSlot(s32 clock, s32 spacing, s32 phase)
+INLINE s32 HuC6270::AddClocks(s32 clock, s32 clocks, s32 lead)
 {
-    s32 active = GetActiveClock(clock) - phase + 1344;
-    active = ((active + spacing - 1) / spacing) * spacing;
-    return GetLineClock(active + phase - 1344);
+    return PipelineToLine(LineToPipeline(clock, lead) + clocks, lead);
+}
+
+INLINE s32 HuC6270::SynchronizeClock(s32 clock, s32 lead)
+{
+    clock -= HUC6260_LINE_LENGTH;
+    return (clock < 0) ? clock : PipelineToLine(clock, lead);
+}
+
+INLINE s32 HuC6270::GetNextDot(s32 clock, s32 spacing, s32 phase, s32 offset)
+{
+    s32 divider = m_huc6260->GetClockDivider();
+    s32 origin = m_huc6260->GetDotClock() - m_huc6260->GetLineHold() + offset - (m_partial_dots * divider);
+    s32 dot = (LineToPipeline(clock, k_huc6270_bus_clocks) - origin + (8 * divider) + divider - 1) / divider - 8;
+
+    dot = ((dot - phase + spacing - 1) & -spacing) + phase;
+    return PipelineToLine(origin + (dot * divider), k_huc6270_bus_clocks);
 }
 
 INLINE s32 HuC6270::GetWordDots() const
@@ -165,22 +188,21 @@ INLINE s32 HuC6270::GetWordDots() const
     return ((m_latched_mwr & 0x03) == 3) ? 8 : 4;
 }
 
-INLINE s32 HuC6270::GetWordCopyClocks() const
+INLINE bool HuC6270::IsTransferLatch()
 {
-    return (k_huc6270_word_copy * m_huc6260->GetClockDivider()) >> 2;
+    return !m_transfer_sat && ((m_transfer == HuC6270_TRANSFER_READ) || (m_transfer == HuC6270_TRANSFER_WORDS));
 }
 
 INLINE bool HuC6270::IsWordUpdating()
 {
     return (m_transfer == HuC6270_TRANSFER_WORDS) && !m_transfer_sat &&
-        (m_transfer_clock - GetClock() <= k_huc6270_word_update);
+        (m_transfer_clock - GetClock() <= k_huc6270_bus_clocks);
 }
 
 INLINE s32 HuC6270::GetNextWord(s32 clock)
 {
-    s32 divider = m_huc6260->GetClockDivider();
     s32 dots = GetWordDots();
-    return GetNextSlot(clock, dots * divider, (k_huc6270_word_phase + (4 - (dots >> 1)) * divider) % (dots * divider));
+    return GetNextDot(clock, dots, (dots >> 1) - 1, GetWordOffset());
 }
 
 INLINE bool HuC6270::IsAccessBusy()

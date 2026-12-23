@@ -49,9 +49,6 @@ NO_INLINE bool HuC6260::ClockEvents(u32 cycles)
 {
     bool frame_ready = false;
 
-    if (m_split_pending)
-        SplitLine(is_laseractive);
-
     while (m_hpos + (s32)cycles >= m_next_clock)
     {
         s32 clock = m_next_clock;
@@ -63,6 +60,9 @@ NO_INLINE bool HuC6260::ClockEvents(u32 cycles)
         }
 
         m_huc6280->SetEventDelay(cycles);
+
+        if (m_speed_clock <= m_hpos)
+            ChangeSpeed(is_laseractive);
 
         if (m_hpos == HUC6260_LINE_LENGTH)
             frame_ready = EndLine<is_laseractive>() || frame_ready;
@@ -100,8 +100,9 @@ INLINE void HuC6260::ClockDots(s32 clock)
     {
         for (; dot < end; dot++)
         {
-            if (dot == 1)
+            if ((dot > HUC6260_OUTPUT_DOTS) && !m_laseractive_captured)
             {
+                m_laseractive_captured = true;
                 if (m_vpos == HUC6260_LINES - 3)
                     m_laseractive->BeginVideoFrame();
                 m_laseractive->CaptureVideoLineState(m_laseractive_line_state + (m_vpos * 8));
@@ -140,8 +141,9 @@ INLINE void HuC6260::ClockDots(s32 clock)
             m_huc6202->GetPixelsSGX(dot, &pixel_1, &pixel_2);
             u16 win_1_width = m_huc6202->GetWindow1Width();
             u16 win_2_width = m_huc6202->GetWindow2Width();
-            int in_win_1 = (win_1_width >= 0x40) && (dot < win_1_width);
-            int in_win_2 = ((win_2_width >= 0x40) && (dot < win_2_width)) << 1;
+            int win_x = dot - HUC6260_OUTPUT_DOTS;
+            int in_win_1 = (win_1_width >= 0x40) && (win_x < win_1_width);
+            int in_win_2 = ((win_2_width >= 0x40) && (win_x < win_2_width)) << 1;
             int win_mode = (in_win_1 | in_win_2) << 4;
             bool pixel_1_black = (pixel_1 & HUC6270_PIXEL_BLACK) != 0;
             bool pixel_2_black = (pixel_2 & HUC6270_PIXEL_BLACK) != 0;
@@ -192,6 +194,12 @@ INLINE bool HuC6260::EndLine()
 
     m_hpos = 0;
     m_pixel_x = 0;
+    m_laseractive_captured = false;
+
+    if (m_speed_clock != k_huc6260_never)
+        m_speed_clock -= HUC6260_LINE_LENGTH;
+
+    SynchronizeDots();
     LatchBlackAndWhite();
     m_huc6202->EndLine();
 
@@ -250,6 +258,25 @@ INLINE bool HuC6260::EndLine()
         UpdateCropBounds();
 
     return frame_ready;
+}
+
+INLINE void HuC6260::SynchronizeDots()
+{
+    s32 last = (HUC6260_LINE_LENGTH - 1 - m_dot_clock) % m_clock_divider;
+    s32 next = m_clock_divider - 1 - last;
+    bool hold = (m_speed != 3) && ((next == 1) || ((next == 0) && (m_clock_divider == 3)));
+
+    m_line_dots = (HUC6260_LINE_LENGTH - 1 - m_dot_clock) / m_clock_divider + 1;
+    m_line_hold = hold ? 1 : 0;
+    next += m_line_hold;
+
+    if (next == 0)
+    {
+        next = m_clock_divider;
+        m_line_dots++;
+    }
+
+    m_dot_clock = next;
 }
 
 INLINE void HuC6260::UpdateLineEnd()
@@ -330,7 +357,7 @@ INLINE void HuC6260::RenderLaserActiveLine(int source_y)
 
     for (int x = 0; x < HUC6260_LASERACTIVE_WIDTH; x++)
     {
-        int source_x = (x + master_crop) / divider;
+        int source_x = (x + master_crop) / divider + HUC6260_OUTPUT_DOTS;
         source_x = CLAMP(source_x, 0, k_huc6260_full_line_width[speed] - 1);
         int source_index = source_y * 683 + source_x;
         u16 color = m_vce_buffer[source_index];
@@ -407,23 +434,11 @@ void HuC6260::RenderFrameTemplate()
 INLINE void HuC6260::SanitizeState()
 {
     m_color_table_address &= 0x01FF;
-    m_speed = m_control_register & 0x03;
+    m_speed &= 0x03;
     m_total_lines = CLAMP(m_total_lines, HUC6260_LINES - 1, HUC6260_LINES + 1);
     LatchBlackAndWhite();
 
-    switch (m_speed)
-    {
-        case 0:
-            m_clock_divider = 4;
-            break;
-        case 1:
-            m_clock_divider = 3;
-            break;
-        default:
-            m_clock_divider = 2;
-            break;
-    }
-
+    m_clock_divider = k_huc6260_divider[m_speed];
     m_hpos = CLAMP(m_hpos, 0, HUC6260_LINE_LENGTH - 1);
     m_vpos = CLAMP(m_vpos, 0, m_total_lines - 1);
     m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
@@ -431,7 +446,8 @@ INLINE void HuC6260::SanitizeState()
     m_hsync = m_hsync ? true : false;
     m_vsync = m_vsync ? true : false;
     m_multiple_speeds = m_multiple_speeds ? true : false;
-    m_split_pending = false;
+    m_speed_clock = k_huc6260_never;
+    m_laseractive_captured = (m_pixel_x > HUC6260_OUTPUT_DOTS + 1);
     m_hold_end = 0;
     UpdateLineEnd();
 
@@ -448,12 +464,7 @@ INLINE s32 HuC6260::GetClock()
     return m_hpos;
 }
 
-INLINE int HuC6260::GetSpeedIndex()
-{
-    return m_speed;
-}
-
-INLINE void HuC6260::HoldPixels(s32 clocks, s32 delay)
+INLINE void HuC6260::HoldPixels(s32 clocks, u32 delay)
 {
     if (!m_active_line || m_laseractive->IsActive())
         return;
@@ -462,7 +473,7 @@ INLINE void HuC6260::HoldPixels(s32 clocks, s32 delay)
         RepeatHeldPixels();
 
     s32 last_end = m_hold_end;
-    m_hold_end = m_hpos + delay;
+    m_hold_end = m_hpos + (s32)delay - k_huc6260_release_clocks;
     m_hold_start = m_hold_end - clocks;
 
     s32 dot = ((m_hold_start + m_clock_divider - 1) / m_clock_divider) - 1;
@@ -476,12 +487,12 @@ INLINE void HuC6260::HoldPixels(s32 clocks, s32 delay)
 
 INLINE void HuC6260::UpdateNextClock()
 {
-    m_next_clock = MIN(m_line_end, m_huc6202->GetNextClock());
+    m_next_clock = MIN(MIN(m_line_end, m_speed_clock), m_huc6202->GetNextClock());
 }
 
 INLINE HuC6260::HuC6260_State* HuC6260::GetState()
 {
-    m_hsync = (m_hpos < HUC6260_HSYNC_START_HPOS);
+    m_hsync = (m_hpos >= HUC6260_HSYNC_LENGTH);
     return &m_state;
 }
 
@@ -493,6 +504,21 @@ INLINE HuC6260::HuC6260_Speed HuC6260::GetSpeed()
 INLINE int HuC6260::GetClockDivider()
 {
     return m_clock_divider;
+}
+
+INLINE s32 HuC6260::GetDotClock()
+{
+    return m_dot_clock;
+}
+
+INLINE s32 HuC6260::GetLineHold()
+{
+    return m_line_hold;
+}
+
+INLINE s32 HuC6260::GetLineDots()
+{
+    return m_line_dots;
 }
 
 INLINE int HuC6260::GetTotalLines()

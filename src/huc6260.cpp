@@ -49,7 +49,8 @@ HuC6260::HuC6260(HuC6202* huc6202, HuC6280* huc6280, Random* random, LaserActive
     m_reset_value = -1;
     m_palette = 0;
     m_speed = HuC6260_SPEED_5_36_MHZ;
-    m_split_pending = false;
+    m_speed_clock = k_huc6260_never;
+    m_laseractive_captured = false;
     m_bw = 0;
     m_bw_line = false;
     m_bw_enabled = true;
@@ -185,7 +186,8 @@ void HuC6260::Reset()
     m_multiple_speeds = false;
     m_scaled_width = false;
     m_frame_speed = 0;
-    m_split_pending = false;
+    m_speed_clock = k_huc6260_never;
+    m_laseractive_captured = false;
     m_hpos = 0;
     m_next_clock = 0;
 #if defined(GG_HARDWARE_TEST)
@@ -199,6 +201,9 @@ void HuC6260::Reset()
     m_vsync = true;
     m_total_lines = HUC6260_LINES - 1;
     m_line_end = HUC6260_LINE_LENGTH;
+    m_dot_clock = 2;
+    m_line_dots = HUC6260_LINE_LENGTH / m_clock_divider;
+    m_line_hold = 0;
     m_hold_start = 0;
     m_hold_pixel = 0;
     m_hold_end = 0;
@@ -278,49 +283,11 @@ void HuC6260::WriteRegister(u16 address, u8 value)
             // Control register
             m_control_register = value;
 
-            s32 old_speed = m_speed;
-            m_speed = m_control_register & 0x03;
-
-            if (old_speed != m_speed)
+            if ((value & 0x03) != m_speed)
             {
-                if (m_hold_end > 0)
-                {
-                    RepeatHeldPixels();
-                    m_hold_end = 0;
-                }
-
-                if (!m_split_pending)
-                {
-                    m_split_pending = true;
-                    m_split_pending_speed = old_speed;
-                }
-
-                m_next_clock = m_hpos;
-                m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
-                m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
-                m_multiple_speeds = true;
+                m_speed_clock = m_hpos + k_huc6260_write_clocks;
+                UpdateNextClock();
             }
-
-            s32 old_divider = m_clock_divider;
-
-            switch (m_speed)
-            {
-                case 0:
-                    //Debug("HuC6260 Speed: 5.36 MHz");
-                    m_clock_divider = 4;
-                    break;
-                case 1:
-                    //Debug("HuC6260 Speed: 7.16 MHz");
-                    m_clock_divider = 3;
-                    break;
-                default:
-                    //Debug("HuC6260 Speed: 10.8 MHz");
-                    m_clock_divider = 2;
-                    break;
-            }
-
-            if (old_speed != m_speed)
-                m_huc6202->ChangeDotClock(m_hpos, old_divider);
 
             TraceVceEvent(TRACE_VCE_CONTROL_WRITE);
             break;
@@ -355,6 +322,49 @@ void HuC6260::WriteRegister(u16 address, u8 value)
     }
 }
 
+void HuC6260::ChangeSpeed(bool is_laseractive)
+{
+    s32 old_speed = m_speed;
+    s32 old_divider = m_clock_divider;
+    s32 old_clock = m_dot_clock;
+
+    m_speed_clock = k_huc6260_never;
+    m_speed = m_control_register & 0x03;
+    m_clock_divider = k_huc6260_divider[m_speed];
+
+    if (m_speed == old_speed)
+        return;
+
+    if (m_hold_end > 0)
+    {
+        RepeatHeldPixels();
+        m_hold_end = 0;
+    }
+
+    m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
+    m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
+    m_multiple_speeds = true;
+
+    s32 old_dots = m_pixel_x;
+    m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
+
+    if (!is_laseractive && m_active_line)
+        SplitLine(old_speed, old_dots);
+
+    ChangeDots(old_divider);
+    m_huc6202->ChangeDotClock(m_hpos, old_clock, old_divider);
+}
+
+void HuC6260::ChangeDots(s32 old_divider)
+{
+    s32 last = m_hpos - 1 - m_dot_clock;
+    s32 dot = (last >= 0) ? (last / old_divider) : -1;
+    s32 count = last - (dot * old_divider);
+    s32 next = (count < m_clock_divider) ? (m_clock_divider - count) : (4 - count);
+
+    m_dot_clock += last + next - ((dot + 1) * m_clock_divider);
+}
+
 void HuC6260::RepeatHeldPixels()
 {
     s32 last = MIN(m_pixel_x, m_screen_end_x);
@@ -371,19 +381,11 @@ void HuC6260::RepeatHeldPixels()
         m_vce_buffer[row + i] = pixel;
 }
 
-void HuC6260::SplitLine(bool is_laseractive)
+void HuC6260::SplitLine(s32 old_speed, s32 old_dots)
 {
-    s32 old_dots = m_pixel_x;
-
-    m_split_pending = false;
-    m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
-
-    if (is_laseractive || !m_active_line || (m_split_pending_speed == m_speed))
-        return;
-
-    s32 old_divider = k_huc6260_divider[m_split_pending_speed];
-    s32 old_start = k_huc6260_line_start[m_overscan][m_split_pending_speed];
-    s32 old_width = k_huc6260_line_width[m_overscan][m_split_pending_speed];
+    s32 old_divider = k_huc6260_divider[old_speed];
+    s32 old_start = k_huc6260_line_start[m_overscan][old_speed];
+    s32 old_width = k_huc6260_line_width[m_overscan][old_speed];
     s32 old_count = MIN(CLAMP(old_dots - old_start, 0, old_width), m_pixel_index);
     s32 row_start = m_pixel_index - old_count;
 
@@ -692,6 +694,9 @@ void HuC6260::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_multiple_speeds), sizeof(m_multiple_speeds));
     stream.write(reinterpret_cast<const char*> (&m_active_line), sizeof(m_active_line));
     stream.write(reinterpret_cast<const char*> (&m_bw_line), sizeof(m_bw_line));
+    stream.write(reinterpret_cast<const char*> (&m_dot_clock), sizeof(m_dot_clock));
+    stream.write(reinterpret_cast<const char*> (&m_speed_clock), sizeof(m_speed_clock));
+    stream.write(reinterpret_cast<const char*> (&m_line_hold), sizeof(m_line_hold));
 }
 
 void HuC6260::LoadState(std::istream& stream, int version)
@@ -722,13 +727,28 @@ void HuC6260::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_multiple_speeds), sizeof(m_multiple_speeds));
     stream.read(reinterpret_cast<char*> (&m_active_line), sizeof(m_active_line));
 
+    if (version < 46)
+    {
+        m_speed = m_control_register;
+        m_hpos = CLAMP(m_hpos, 0, HUC6260_LINE_LENGTH - 1);
+        m_hpos = MIN(m_hpos + (HUC6260_OUTPUT_DOTS * k_huc6260_divider[m_speed & 0x03]), HUC6260_LINE_LENGTH - 1);
+    }
+
     bool active_line = m_active_line || (version < 46);
+    m_dot_clock = 2;
+    m_line_hold = 0;
     SanitizeState();
     m_active_line = m_active_line && active_line;
 
     if (version >= 46)
     {
         stream.read(reinterpret_cast<char*> (&m_bw_line), sizeof(m_bw_line));
+        stream.read(reinterpret_cast<char*> (&m_dot_clock), sizeof(m_dot_clock));
+        stream.read(reinterpret_cast<char*> (&m_speed_clock), sizeof(m_speed_clock));
+        stream.read(reinterpret_cast<char*> (&m_line_hold), sizeof(m_line_hold));
+        m_speed_clock = (m_speed_clock == k_huc6260_never) ? m_speed_clock : CLAMP(m_speed_clock, m_hpos, m_hpos + k_huc6260_write_clocks);
+        m_line_hold = CLAMP(m_line_hold, 0, 1);
+        m_dot_clock = CLAMP(m_dot_clock, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH - 1);
         m_bw = (m_bw_enabled && m_bw_line) ? HUC6260_PIXEL_BW : 0;
     }
 }

@@ -80,6 +80,7 @@ public:
     {
         HuC6270_TRANSFER_NONE,
         HuC6270_TRANSFER_START,
+        HuC6270_TRANSFER_READ,
         HuC6270_TRANSFER_WORDS,
         HuC6270_TRANSFER_END
     };
@@ -115,7 +116,7 @@ public:
     void RunEvents(s32 clock);
     void EndLine();
     void SetVSyncLow();
-    void ChangeDotClock(s32 clock, s32 old_divider);
+    void ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divider);
     bool GetDisplayRange(s32* start, s32* end);
     u8 ReadRegister(u16 address);
     void WriteRegister(u16 address, u8 value);
@@ -176,6 +177,7 @@ private:
     u16 m_sat_transfer_src;
     u64 m_sat_address_clock;
     s32 m_vram_transfer_pending;
+    u16 m_transfer_word;
     bool m_blank;
     s32 m_hpos;
     s32 m_vpos;
@@ -212,6 +214,9 @@ private:
     s32 m_line_sprites_start;
     s32 m_line_sprites_end;
     HuC6270_Line_Tile m_line_tiles[(HUC6270_MAX_BACKGROUND_WIDTH >> 3) + 1] = {};
+    s32 m_line_dot;
+    s32 m_cut_dot;
+    s32 m_partial_dots;
     s32 m_display_dot;
     u32 m_display_width;
     u16 m_border;
@@ -238,28 +243,37 @@ private:
     void TraceMissedVBlank();
     void LogMissedVBlank();
     void LoadOldState(std::istream& stream, int version);
-    void StartLine(s32 clock, s32 sync_dots);
-    void ComputeLineEvents(s32 clock, s32 sync_dots);
+    void StartLine(s32 clock);
+    void ComputeLineEvents(s32 clock);
+    void SynchronizeLine();
+    s32 ChangeClock(s32 clock, s32 offset, s32 old_dot_clock, s32 old_dot);
+    s32 GetDisplayDot();
+    s32 GetDisplayShift(s32 dot, s32 dot_clock);
+    s32 GetFetchStart();
     void SkipLineEvents();
     void LineEvent();
-    void FinishLineEvents();
     void UpdateNextClock();
     void TakeScrollY();
     void IncrementRasterLine();
     s32 GetWordDots() const;
-    s32 GetWordCopyClocks() const;
-    s32 GetActiveClock(s32 clock);
-    s32 GetLineClock(s32 active);
-    s32 GetNextSlot(s32 clock, s32 spacing, s32 phase);
+    s32 GetSlotOffset();
+    s32 GetWordOffset();
+    s32 GetStopClock(s32 lead);
+    s32 PipelineToLine(s32 clock, s32 lead);
+    s32 LineToPipeline(s32 clock, s32 lead);
+    s32 AddClocks(s32 clock, s32 clocks, s32 lead);
+    s32 SynchronizeClock(s32 clock, s32 lead);
+    s32 GetNextDot(s32 clock, s32 spacing, s32 phase, s32 offset);
     s32 GetNextWord(s32 clock);
     void RequestVramTransfer();
     void BeginVramTransfer();
     void CancelVramTransfer();
-    void FinishTransferWord(s32 clock);
+    void FinishTransferWords(s32 clock);
     void StartTransfer(s32 clock);
     void TransferEvent();
     void TransferIRQ();
-    void CopyTransferWord();
+    void ReadTransferWord();
+    void WriteTransferWord();
     void RequestAccess(s32 access, s32 clock);
     void ScheduleAccess(s32 clock);
     void ReschedulePendingAccess(s32 clock);
@@ -268,9 +282,9 @@ private:
     void ProcessVramRead();
     void ProcessVramWrite();
     bool IsAccessBusy();
+    bool IsTransferLatch();
     bool IsWordUpdating();
     s32 GetClock();
-    int GetSpeedIndex();
     s32 GetHorizontalState();
     void NextVerticalState();
     u16 ReadVRAM(u16 address);
@@ -314,20 +328,27 @@ static const int k_huc6270_screen_size_y_pixels_mask[8] = {
 static const int k_huc6270_read_write_increment[4] = { 0x01, 0x20, 0x40, 0x80 };
 
 static const int k_huc6270_never = 0x40000000;
+static const int k_huc6270_no_cut = -8;
 
-// Master clocks by VCE speed, from the horizontal sync of the VCE
-static const int k_huc6270_origin[4] = { 213, 261, 291, 291 };
-static const int k_huc6270_display_offset[4] = { 0, 1, 1, 1 };
-static const int k_huc6270_long_dot[4] = { 1080, 1056, 1040, 1040 };
-static const int k_huc6270_long_dot_length[4] = { 1, 0, 1, 1 };
-static const int k_huc6270_stop[4] = { 1088, 1056, 1040, 1040 };
-static const int k_huc6270_stop_length[4] = { 20, 21, 4, 4 };
-static const int k_huc6270_slot_phase[4] = { 4, 22, 9, 8 };
-static const int k_huc6270_fetch_offset[4] = { 3, 1, 0, 0 };
-static const int k_huc6270_active_dots[4] = { 336, 448, 680, 680 };
-static const int k_huc6270_word_phase = 941;
-static const int k_huc6270_word_copy = 13;
-static const int k_huc6270_word_update = 3;
+// Dots from the one that takes the horizontal sync
+static const int k_huc6270_sync_dots = 23;
+static const int k_huc6270_stop_dots = 2;
+
+// Dots of the output of the line, from the start of HDS or of HDW
+static const int k_huc6270_raster_dots = 4;
+static const int k_huc6270_pixel_dots = 18;
+static const int k_huc6270_look_dots = 32;
+static const int k_huc6270_blank_dots = 31;
+static const int k_huc6270_vblank_dots = 25;
+static const int k_huc6270_overflow_dots = 22;
+
+// Master clocks between the bus of the CPU and the chip
+static const int k_huc6270_write_clocks = 2;
+static const int k_huc6270_read_clocks = 1;
+static const int k_huc6270_bus_clocks = 3;
+static const int k_huc6270_latch_clocks = 1;
+
+static const int k_huc6270_word_read_dots = 2;
 static const int k_huc6270_sat_address_clocks = 29;
 static const int k_huc6270_collision_clear = 5;
 

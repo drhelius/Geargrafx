@@ -65,11 +65,11 @@ INLINE void HuC6202::EndLine()
         m_huc6270_2->EndLine();
 }
 
-INLINE void HuC6202::ChangeDotClock(s32 clock, s32 old_divider)
+INLINE void HuC6202::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divider)
 {
-    m_huc6270_1->ChangeDotClock(clock, old_divider);
+    m_huc6270_1->ChangeDotClock(clock, old_dot_clock, old_divider);
     if (m_is_sgx)
-        m_huc6270_2->ChangeDotClock(clock, old_divider);
+        m_huc6270_2->ChangeDotClock(clock, old_dot_clock, old_divider);
 }
 
 INLINE void HuC6202::SetVSyncLow()
