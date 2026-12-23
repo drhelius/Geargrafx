@@ -300,14 +300,14 @@ u8 HuC6270::ReadRegister(u16 address)
         // Data register (LSB)
         case 2:
         {
-            WaitForVramAccess(m_huc6280->GetCycleClocks());
+            WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
 
             return m_read_buffer & 0xFF;
         }
         // Data register (MSB)
         case 3:
         {
-            WaitForVramAccess(m_huc6280->GetCycleClocks());
+            WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
 
 #if !defined(GG_DISABLE_DISASSEMBLER)
             m_huc6280->CheckMemoryBreakpoints(HuC6280::HuC6280_BREAKPOINT_TYPE_HUC6270_REGISTER, m_address_register, true);
@@ -353,7 +353,7 @@ void HuC6270::WriteRegister(u16 address, u8 value)
             }
 
             if ((m_address_register == HUC6270_REG_MAWR) || (m_address_register == HUC6270_REG_MARR) || (m_address_register == HUC6270_REG_VWR))
-                WaitForVramAccess(m_huc6280->GetCycleClocks() / 3);
+                WaitForVramAccess(1);
 
             u16 dest = m_register[HUC6270_REG_DESR];
 
@@ -572,10 +572,10 @@ void HuC6270::LineEvent()
                 BeginVramTransfer();
 
             if (start_sat)
-                FinishTransferWord(clock - 2);
+                FinishTransferWord(clock - 4);
 
             if ((start_sat && (m_transfer != HuC6270_TRANSFER_END)) || (m_transfer == HuC6270_TRANSFER_NONE))
-                StartTransfer(clock - 2);
+                StartTransfer(clock - 4);
             break;
         }
         case HuC6270_EVENT_VBLANK:
@@ -742,8 +742,15 @@ void HuC6270::ScheduleAccess(s32 clock)
     if (m_burst_mode && (width != 3))
         width = 0;
 
-    s32 spacing = k_huc6270_slot_dots[width] * dot;
-    s32 phase = k_huc6270_slot_phase[GetSpeedIndex()] % spacing;
+    int speed = GetSpeedIndex();
+    s32 background = k_huc6270_never;
+
+    if ((width != 0) && !m_burst_mode && (m_v_state == HuC6270_VERTICAL_STATE_VDW) && (m_event <= HuC6270_EVENT_RASTER))
+        background = m_event_clocks[HuC6270_EVENT_RASTER] + k_huc6270_fetch_offset[speed] - ((m_latched_hdw + 3) << 3) * dot;
+
+    bool slow = (width == 1) || (width == 2);
+    s32 spacing = k_huc6270_slot_dots[slow ? 0 : width] * dot;
+    s32 phase = k_huc6270_slot_phase[speed] % spacing;
     s32 delay = k_huc6270_slot_delay_dots[width] * dot;
     s32 slot = GetNextSlot(clock, spacing, phase);
     s32 limit = HUC6260_LINE_LENGTH;
@@ -758,13 +765,13 @@ void HuC6270::ScheduleAccess(s32 clock)
         if ((slot + delay > m_fetch_start) && (GetActiveClock(slot) <= fetch_end))
             slot = GetNextSlot(GetLineClock(fetch_end + 1), spacing, phase);
 
-        if ((width == 3) && (m_v_state == HuC6270_VERTICAL_STATE_VDW) && (m_event <= HuC6270_EVENT_RASTER))
-        {
-            s32 background = m_event_clocks[HuC6270_EVENT_RASTER] + k_huc6270_fetch_offset[GetSpeedIndex()] -
-                ((m_latched_hdw + 3) << 3) * dot;
+        if ((width == 3) && (slot + delay > background))
+            return;
 
-            if (slot + delay > background)
-                return;
+        if (slow && (slot > background))
+        {
+            spacing = k_huc6270_slot_dots[width] * dot;
+            slot = GetNextSlot(slot, spacing, k_huc6270_slot_phase[speed] % spacing);
         }
     }
 

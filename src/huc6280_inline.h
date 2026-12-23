@@ -197,7 +197,8 @@ INLINE void HuC6280::AddAccessCycle()
 
 INLINE void HuC6280::WaitForVdc(u32 clocks)
 {
-    clocks = MIN(((clocks + 2) / 3) * 3, m_wait_step);
+    u32 cycle = GetCycleClocks();
+    clocks = MIN(((clocks + cycle - 1) / cycle) * cycle, MAX(m_wait_step, cycle));
     m_extra_master_cycles += clocks;
     m_clock_hardware_fn(m_clock_hardware_context, clocks);
     m_clocked_master_cycles += clocks;
