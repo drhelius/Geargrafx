@@ -186,8 +186,7 @@ INLINE bool HuC6260::EndLine()
 
     if (m_hold_end > 0)
     {
-        if (!is_laseractive)
-            RepeatHeldPixels();
+        RepeatHeldPixels();
         m_hold_end = 0;
     }
 
@@ -454,7 +453,7 @@ INLINE int HuC6260::GetSpeedIndex()
 
 INLINE void HuC6260::HoldPixels(s32 clocks)
 {
-    if (!m_active_line)
+    if (!m_active_line || m_laseractive->IsActive())
         return;
 
     if (m_hold_end > 0)

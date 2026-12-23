@@ -281,6 +281,12 @@ void HuC6260::WriteRegister(u16 address, u8 value)
 
             if (old_speed != m_speed)
             {
+                if (m_hold_end > 0)
+                {
+                    RepeatHeldPixels();
+                    m_hold_end = 0;
+                }
+
                 if (!m_split_pending)
                 {
                     m_split_pending = true;
@@ -365,9 +371,6 @@ void HuC6260::RepeatHeldPixels()
 
 void HuC6260::SplitLine(bool is_laseractive)
 {
-    if ((m_hold_end > 0) && !is_laseractive)
-        m_hold_end = 0;
-
     s32 old_dots = m_pixel_x;
 
     m_split_pending = false;
@@ -384,7 +387,7 @@ void HuC6260::SplitLine(bool is_laseractive)
 
     if (old_count == old_width)
     {
-        m_pixel_x = MAX(m_pixel_x, m_screen_end_x);
+        m_active_line = false;
         return;
     }
 
