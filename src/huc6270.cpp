@@ -270,6 +270,10 @@ void HuC6270::SetVSyncLow()
     m_lines_to_next_v_state = m_latched_vsw + 1;
 
     m_increment_bg_counter_y = false;
+
+    m_event = HuC6270_EVENT_LOOK;
+    SkipLineEvents();
+    UpdateNextClock();
 }
 
 u8 HuC6270::ReadRegister(u16 address)
