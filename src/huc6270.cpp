@@ -465,6 +465,8 @@ void HuC6270::StartLine(s32 clock, s32 sync_dots)
     m_latched_hsw = HUC6270_VAR_HSW;
     m_display_width = 0;
     m_collision_end = 0;
+    m_line_sprites_start = 0;
+    m_line_sprites_end = 0;
 
     ComputeLineEvents(clock, sync_dots);
     m_event = HuC6270_EVENT_LOOK;
@@ -828,7 +830,7 @@ void HuC6270::AccessEvent()
         u16 address = m_register[HUC6270_REG_MAWR];
         ProcessVramWrite();
 
-        if ((m_event > HuC6270_EVENT_DISPLAY) && (m_event <= HuC6270_EVENT_RASTER) && (m_display_width > 0) &&
+        if ((m_event > HuC6270_EVENT_DISPLAY) && (m_event <= HuC6270_EVENT_RESTART) && (m_display_width > 0) &&
             (m_latched_cr & 0x80) && (address < 0x8000))
             UpdateBackground(slot, address);
 
@@ -1152,7 +1154,7 @@ void HuC6270::DrawTile(int column, int width)
     if (count == 8)
         memcpy(m_line_buffer + left, pixels, sizeof(pixels));
     else
-        memcpy(m_line_buffer + left + start, pixels + start, count * sizeof(u16));
+        memcpy(m_line_buffer + (left + start), pixels + start, count * sizeof(u16));
 }
 
 void HuC6270::UpdateBackground(s32 clock, u16 address)
@@ -1207,9 +1209,6 @@ void HuC6270::UpdateBackground(s32 clock, u16 address)
 void HuC6270::RenderSprites(int width)
 {
     static const u16 sprite_limit_flag = 0x0400;
-
-    m_line_sprites_start = 0;
-    m_line_sprites_end = 0;
 
     if (m_sprite_count == 0)
         return;
