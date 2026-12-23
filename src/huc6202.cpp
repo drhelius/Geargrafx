@@ -197,4 +197,10 @@ void HuC6202::LoadState(std::istream& stream)
         stream.read(reinterpret_cast<char*> (&m_window_priority[i].priority_mode), sizeof(m_window_priority[i].priority_mode));
         CalculateSourceSelection((HuC6202_Window_Mode)i);
     }
+
+    if (!m_is_sgx)
+    {
+        m_vdc2_selected = false;
+        m_irq1_2 = false;
+    }
 }

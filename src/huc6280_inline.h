@@ -217,6 +217,9 @@ INLINE void HuC6280::ReleaseIRQ(int source, u64 clock)
     if (!IS_SET_BIT(m_interrupt_request_register, source))
         return;
 
+    if (!IS_SET_BIT(m_irq_released, source) || (m_irq_clock[source] > m_irq_release_clock[source]))
+        m_irq_released_clock[source] = m_irq_clock[source];
+
     m_interrupt_request_register = UNSET_BIT(m_interrupt_request_register, source);
     m_irq_released = SET_BIT(m_irq_released, source);
     m_irq_release_clock[source] = clock;

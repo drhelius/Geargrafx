@@ -212,6 +212,7 @@ private:
     u8 m_irq_released;
     u64 m_irq_clock[3];
     u64 m_irq_release_clock[3];
+    u64 m_irq_released_clock[3];
     s32 m_speed;
     u32 m_transfer_state;
     u32 m_transfer_count;

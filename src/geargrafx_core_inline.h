@@ -99,7 +99,8 @@ bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, in
                 stop = true;
 
             u32 entry_cycles = m_huc6280->EndInstruction(cycles);
-            if (entry_cycles && ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)))
+            if (entry_cycles && (ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)) ||
+                m_frame_ready))
                 stop = true;
 
             if (stop)
@@ -151,7 +152,8 @@ bool GeargrafxCore::RunToVBlankTemplate(u8* frame_buffer, s16* sample_buffer, in
                 stop = true;
 
             u32 entry_cycles = m_huc6280->EndInstruction(cycles);
-            if (entry_cycles && ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)))
+            if (entry_cycles && (ClockHardware<is_cdrom, is_sgx, is_laseractive>(m_huc6280->OverclockCycles(entry_cycles)) ||
+                m_frame_ready))
                 stop = true;
         }
         while (!stop);

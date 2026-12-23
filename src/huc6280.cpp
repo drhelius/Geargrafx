@@ -247,6 +247,7 @@ void HuC6280::Reset()
     {
         m_irq_clock[i] = 0;
         m_irq_release_clock[i] = 0;
+        m_irq_released_clock[i] = 0;
     }
     m_speed = 0;
     m_transfer_state = 0;
@@ -954,22 +955,31 @@ u32 HuC6280::EnterInterrupt(u32 cycles)
     static const u16 k_vectors[3] = { 0xFFF6, 0xFFF8, 0xFFFA };
 
     u32 clocks = GetCycleClocks() / 3;
+    u32 wait = 0;
 
     if (cycles == m_access_clocks)
-        clocks += m_access_clocks - m_access_end_clocks;
+    {
+        u32 access = m_access_clocks - m_access_end_clocks;
+        wait = access - MIN(access, GetCycleClocks());
+        clocks += access - wait;
+    }
 
-    u64 decision = GetClock() - clocks;
+    if (unlikely(m_overclock_ratio != 0))
+        clocks = (clocks * m_overclock_ratio) >> 16;
+
+    u64 decision = GetClock() - clocks - wait;
     int source = 2;
 
     for (; source >= 0; source--)
     {
-        if (!IS_SET_BIT(m_irq_enabled, source) || (m_irq_clock[source] > decision))
+        if (!IS_SET_BIT(m_irq_enabled, source))
             continue;
 
-        if (IS_SET_BIT(m_interrupt_request_register, source))
+        if (IS_SET_BIT(m_interrupt_request_register, source) && (m_irq_clock[source] <= decision))
             break;
 
-        if (IS_SET_BIT(m_irq_released, source) && (m_irq_release_clock[source] > decision))
+        if (IS_SET_BIT(m_irq_released, source) && (m_irq_released_clock[source] <= decision) &&
+            (m_irq_release_clock[source] > decision))
             break;
     }
 
@@ -977,6 +987,10 @@ u32 HuC6280::EnterInterrupt(u32 cycles)
 
     if (source < 0)
         return 0;
+
+    m_cycles = 8;
+    m_clocked_master_cycles = 0;
+    m_extra_master_cycles = 0;
 
     u16 vector = k_vectors[source];
     u16 pc = m_PC.GetValue();
@@ -996,7 +1010,7 @@ u32 HuC6280::EnterInterrupt(u32 cycles)
     PushCallStack(pc, dest, pc, m_memory->GetBank(dest), true);
 #endif
 
-    return 8 * GetCycleClocks();
+    return GetPendingMasterCycles();
 }
 
 void HuC6280::TimerEvents()
@@ -1062,6 +1076,7 @@ void HuC6280::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_irq_released), sizeof(m_irq_released));
     stream.write(reinterpret_cast<const char*> (m_irq_clock), sizeof(m_irq_clock));
     stream.write(reinterpret_cast<const char*> (m_irq_release_clock), sizeof(m_irq_release_clock));
+    stream.write(reinterpret_cast<const char*> (m_irq_released_clock), sizeof(m_irq_released_clock));
     stream.write(reinterpret_cast<const char*> (&m_speed), sizeof(m_speed));
     stream.write(reinterpret_cast<const char*> (&m_transfer_state), sizeof(m_transfer_state));
     stream.write(reinterpret_cast<const char*> (&m_transfer_count), sizeof(m_transfer_count));
@@ -1098,6 +1113,7 @@ void HuC6280::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_irq_released), sizeof(m_irq_released));
         stream.read(reinterpret_cast<char*> (m_irq_clock), sizeof(m_irq_clock));
         stream.read(reinterpret_cast<char*> (m_irq_release_clock), sizeof(m_irq_release_clock));
+        stream.read(reinterpret_cast<char*> (m_irq_released_clock), sizeof(m_irq_released_clock));
     }
     else
     {
@@ -1108,6 +1124,7 @@ void HuC6280::LoadState(std::istream& stream, int version)
         {
             m_irq_clock[i] = 0;
             m_irq_release_clock[i] = 0;
+            m_irq_released_clock[i] = 0;
         }
     }
 
@@ -1147,6 +1164,14 @@ void HuC6280::LoadState(std::istream& stream, int version)
         if (m_transfer_state != 0)
             m_memory->TryPeek(m_PC.GetValue(), &m_transfer_opcode);
     }
+
+    bool transfer = (m_transfer_opcode == 0x73) || (m_transfer_opcode == 0xC3) || (m_transfer_opcode == 0xD3) ||
+        (m_transfer_opcode == 0xE3) || (m_transfer_opcode == 0xF3);
+
+    if (!transfer && (m_transfer_state == 1))
+        m_transfer_opcode = 0x73;
+    else if (!transfer && (m_transfer_state == 2))
+        stream.setstate(std::ios::failbit);
 
     if (version >= 46)
         stream.read(reinterpret_cast<char*> (&m_overclock_fraction), sizeof(m_overclock_fraction));
