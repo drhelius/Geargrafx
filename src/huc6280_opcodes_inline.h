@@ -179,6 +179,7 @@ INLINE void HuC6280::OPCodes_BRK()
     StackPush8(m_P.GetValue() | FLAG_BREAK);
     SetFlag(FLAG_INTERRUPT);
     ClearFlag(FLAG_DECIMAL | FLAG_TRANSFER);
+    UpdateEnabledIRQs();
 
 #if defined(GG_TESTING)
     SetFlag(FLAG_TRANSFER); 
