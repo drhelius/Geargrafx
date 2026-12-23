@@ -1382,7 +1382,7 @@ json DebugAdapter::GetHuC6260Status()
     status["y"] = *huc6260_state->VPOS;
 
     // Lines
-    status["lines"] = (*huc6260_state->CR & 0x04) ? HUC6270_LINES : (HUC6270_LINES - 1);
+    status["lines"] = huc6260->GetTotalLines();
 
     // Sync signals
     status["hsync"] = *huc6260_state->HSYNC ? "HIGH" : "LOW";

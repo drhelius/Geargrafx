@@ -180,6 +180,7 @@ private:
     u8 m_laseractive_line_state[(HUC6260_LINES + 1) * 8] = {};
     bool m_multiple_speeds;
     bool m_scaled_width;
+    s32 m_frame_speed;
     bool m_active_line;
     bool m_split_pending;
     s32 m_split_pending_speed;
@@ -194,6 +195,7 @@ private:
     s32 m_line_end;
     s32 m_hold_start;
     s32 m_hold_end;
+    u16 m_hold_pixel;
     u16 m_bw;
     bool m_bw_line;
     bool m_bw_enabled;

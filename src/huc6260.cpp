@@ -184,6 +184,7 @@ void HuC6260::Reset()
     m_clock_divider = 4;
     m_multiple_speeds = false;
     m_scaled_width = false;
+    m_frame_speed = 0;
     m_split_pending = false;
     m_hpos = 0;
     m_next_clock = 0;
@@ -199,6 +200,7 @@ void HuC6260::Reset()
     m_total_lines = HUC6260_LINES - 1;
     m_line_end = HUC6260_LINE_LENGTH;
     m_hold_start = 0;
+    m_hold_pixel = 0;
     m_hold_end = 0;
     m_bw = 0;
     m_bw_line = false;
@@ -363,7 +365,7 @@ void HuC6260::RepeatHeldPixels()
     if (first >= end)
         return;
 
-    u16 pixel = (first > m_screen_start_x) ? m_vce_buffer[row + first - 1] : (m_color_table[0x100] | m_bw);
+    u16 pixel = (first > m_screen_start_x) ? m_vce_buffer[row + first - 1] : m_hold_pixel;
 
     for (s32 i = first; i < end; i++)
         m_vce_buffer[row + i] = pixel;
@@ -603,7 +605,7 @@ void HuC6260::ApplyLowPassFilter(u8* buffer, int width, int height, int speed)
         return;
 
     if (width == 0)
-        width = m_auto_crop ? m_crop_width : (m_scaled_width ? k_huc6260_scaling_width[m_overscan] : k_huc6260_line_width[m_overscan][m_speed]);
+        width = m_auto_crop ? m_crop_width : (m_scaled_width ? k_huc6260_scaling_width[m_overscan] : k_huc6260_line_width[m_overscan][m_frame_speed]);
     if (height == 0)
         height = GetCurrentHeight();
 
@@ -689,6 +691,7 @@ void HuC6260::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_total_lines), sizeof(m_total_lines));
     stream.write(reinterpret_cast<const char*> (&m_multiple_speeds), sizeof(m_multiple_speeds));
     stream.write(reinterpret_cast<const char*> (&m_active_line), sizeof(m_active_line));
+    stream.write(reinterpret_cast<const char*> (&m_bw_line), sizeof(m_bw_line));
 }
 
 void HuC6260::LoadState(std::istream& stream, int version)
@@ -719,7 +722,15 @@ void HuC6260::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_multiple_speeds), sizeof(m_multiple_speeds));
     stream.read(reinterpret_cast<char*> (&m_active_line), sizeof(m_active_line));
 
+    bool active_line = m_active_line || (version < 46);
     SanitizeState();
+    m_active_line = m_active_line && active_line;
+
+    if (version >= 46)
+    {
+        stream.read(reinterpret_cast<char*> (&m_bw_line), sizeof(m_bw_line));
+        m_bw = (m_bw_enabled && m_bw_line) ? HUC6260_PIXEL_BW : 0;
+    }
 }
 
 void HuC6260::SaveLaserActiveState(std::ostream& stream)

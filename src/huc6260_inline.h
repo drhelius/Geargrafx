@@ -273,6 +273,8 @@ INLINE void HuC6260::LookAtFrameLength()
 INLINE void HuC6260::RenderFrame()
 {
     bool multiple_speeds = m_multiple_speeds;
+    m_scaled_width = multiple_speeds;
+    m_frame_speed = m_speed;
 
     if (IsValidPointer(m_frame_buffer))
     {
@@ -296,7 +298,6 @@ INLINE void HuC6260::RenderFrame()
         }
     }
 
-    m_scaled_width = multiple_speeds;
     m_multiple_speeds = false;
 }
 
@@ -437,6 +438,7 @@ INLINE void HuC6260::SanitizeState()
     for (int i = 0; i < 512; i++)
         m_color_table[i] &= 0x01FF;
 
+    m_frame_speed = m_speed;
     CalculateScreenBounds();
     m_active_line = (m_vpos >= m_screen_start_y) && (m_vpos < m_screen_end_y);
 }
@@ -459,8 +461,17 @@ INLINE void HuC6260::HoldPixels(s32 clocks)
     if (m_hold_end > 0)
         RepeatHeldPixels();
 
+    s32 last_end = m_hold_end;
     m_hold_end = m_hpos + k_huc6260_hold_delay;
     m_hold_start = m_hold_end - clocks;
+
+    s32 dot = ((m_hold_start + m_clock_divider - 1) / m_clock_divider) - 1;
+
+    if ((dot < m_screen_start_x) && ((last_end == 0) || (last_end < m_hold_start)))
+    {
+        u16 pixel = m_huc6202->GetPixel(MAX(dot, 0));
+        m_hold_pixel = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+    }
 }
 
 INLINE void HuC6260::UpdateNextClock()
@@ -510,7 +521,7 @@ INLINE int HuC6260::GetCurrentWidth()
     {
         if (m_auto_crop)
             return m_crop_width;
-        return m_scaled_width ? k_huc6260_scaling_width[m_overscan] : k_huc6260_line_width[m_overscan][m_speed];
+        return m_scaled_width ? k_huc6260_scaling_width[m_overscan] : k_huc6260_line_width[m_overscan][m_frame_speed];
     }
     return m_laseractive_width;
 }
@@ -539,7 +550,8 @@ INLINE int HuC6260::GetWidthScale()
 
 INLINE float HuC6260::GetPixelAspectRatio()
 {
-    return (float)(m_scaled_width ? 3 : m_clock_divider) / HUC6260_SQUARE_PIXEL_CLOCKS;
+    s32 divider = m_laseractive->IsActive() ? m_clock_divider : k_huc6260_divider[m_frame_speed];
+    return (float)(m_scaled_width ? 3 : divider) / HUC6260_SQUARE_PIXEL_CLOCKS;
 }
 
 INLINE bool HuC6260::IsScaledWidth()
@@ -551,7 +563,7 @@ INLINE int HuC6260::GetTexelClocks()
 {
     if (m_laseractive->IsActive() || m_scaled_width)
         return 1;
-    return m_clock_divider;
+    return k_huc6260_divider[m_frame_speed];
 }
 
 INLINE int HuC6260::GetLineClockDivider(int row)
@@ -587,8 +599,8 @@ INLINE void HuC6260::GetActiveRegion(int* x, int* y, int* width, int* height)
     if (m_laseractive->IsActive() || m_auto_crop || !m_overscan)
         return;
 
-    int full_width = m_scaled_width ? k_huc6260_scaling_width[1] : k_huc6260_line_width[1][m_speed];
-    int active_width = m_scaled_width ? k_huc6260_scaling_width[0] : k_huc6260_line_width[0][m_speed];
+    int full_width = m_scaled_width ? k_huc6260_scaling_width[1] : k_huc6260_line_width[1][m_frame_speed];
+    int active_width = m_scaled_width ? k_huc6260_scaling_width[0] : k_huc6260_line_width[0][m_frame_speed];
     *x = (full_width - active_width) / 2;
     *width = active_width;
 }
