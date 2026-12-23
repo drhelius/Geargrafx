@@ -1811,11 +1811,14 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_vram_transfer_pending = CLAMP(m_vram_transfer_pending, 0, 0x10000);
     m_vram_transfer_admitted = CLAMP(m_vram_transfer_admitted, 0, m_vram_transfer_pending);
 
-    if ((m_transfer_clock == k_huc6270_never) || ((m_transfer < HuC6270_TRANSFER_END) &&
-        ((m_transfer_sat ? m_sat_transfer_pending : m_vram_transfer_pending) == 0)))
+    if ((m_transfer == HuC6270_TRANSFER_NONE) || (m_transfer_clock == k_huc6270_never) ||
+        ((m_transfer < HuC6270_TRANSFER_END) && ((m_transfer_sat ? m_sat_transfer_pending : m_vram_transfer_pending) == 0)))
     {
         m_transfer = HuC6270_TRANSFER_NONE;
         m_transfer_clock = k_huc6270_never;
+        m_sat_transfer_pending = 0;
+        m_vram_transfer_pending = 0;
+        m_vram_transfer_admitted = 0;
     }
     else
         m_transfer_clock = CLAMP(m_transfer_clock, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
