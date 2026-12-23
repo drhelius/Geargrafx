@@ -168,6 +168,7 @@ private:
     s32 m_sat_transfer_pending;
     s32 m_sat_transfer_index;
     u16 m_sat_transfer_src;
+    u64 m_sat_address_clock;
     s32 m_vram_transfer_pending;
     bool m_blank;
     s32 m_hpos;
@@ -197,6 +198,7 @@ private:
     s32 m_event_clocks[HuC6270_EVENT_COUNT];
     s32 m_next_clock;
     bool m_vblank_triggered;
+    bool m_forced_sync;
     bool m_active_line;
     bool m_burst_mode;
     u16 m_line_buffer[HUC6270_MAX_BACKGROUND_WIDTH] = {};
@@ -247,6 +249,7 @@ private:
     void CopyTransferWord();
     void RequestAccess(s32 access, s32 clock);
     void ScheduleAccess(s32 clock);
+    void ReschedulePendingAccess(s32 clock);
     void AccessEvent();
     void WaitForVramAccess(u32 clocks_to_end);
     void ProcessVramRead();
