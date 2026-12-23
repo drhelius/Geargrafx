@@ -198,6 +198,8 @@ void HuC6260::Reset()
     m_vsync = true;
     m_total_lines = HUC6260_LINES - 1;
     m_line_end = HUC6260_LINE_LENGTH;
+    m_hold_start = 0;
+    m_hold_end = 0;
     m_bw = 0;
     m_bw_line = false;
     m_active_line = false;
@@ -345,8 +347,27 @@ void HuC6260::WriteRegister(u16 address, u8 value)
     }
 }
 
+void HuC6260::RepeatHeldPixels()
+{
+    s32 last = MIN(m_pixel_x, m_screen_end_x);
+    s32 first = MAX((m_hold_start + m_clock_divider - 1) / m_clock_divider, m_screen_start_x);
+    s32 end = MIN((m_hold_end + m_clock_divider - 1) / m_clock_divider, last);
+    s32 row = m_pixel_index - last;
+
+    if (first >= end)
+        return;
+
+    u16 pixel = (first > m_screen_start_x) ? m_vce_buffer[row + first - 1] : (m_color_table[0x100] | m_bw);
+
+    for (s32 i = first; i < end; i++)
+        m_vce_buffer[row + i] = pixel;
+}
+
 void HuC6260::SplitLine(bool is_laseractive)
 {
+    if ((m_hold_end > 0) && !is_laseractive)
+        m_hold_end = 0;
+
     s32 old_dots = m_pixel_x;
 
     m_split_pending = false;

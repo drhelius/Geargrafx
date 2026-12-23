@@ -89,6 +89,7 @@ public:
     HuC6260_Speed GetSpeed();
     int GetSpeedIndex();
     s32 GetClock();
+    void HoldPixels(s32 clocks);
     void UpdateNextClock();
     int GetClockDivider();
     int GetTotalLines();
@@ -149,6 +150,7 @@ private:
     void SanitizeState();
     void LatchBlackAndWhite();
     void SplitLine(bool is_laseractive);
+    void RepeatHeldPixels();
     template <int BPP>
     void ApplyLowPassFilter(u8* buffer = NULL, int width = 0, int height = 0, int speed = -1);
     float GetLowPassAlpha(int speed);
@@ -190,6 +192,8 @@ private:
     bool m_vsync;
     s32 m_total_lines;
     s32 m_line_end;
+    s32 m_hold_start;
+    s32 m_hold_end;
     u16 m_bw;
     bool m_bw_line;
     bool m_bw_enabled;
@@ -231,6 +235,7 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_5_36_MHZ, HuC6260::HuC6260_SPEED_7_16_MHZ,
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
+static const int k_huc6260_hold_delay = 5;
 static const int k_huc6260_length_line = 254;
 static const int k_huc6260_length_clock = 1322;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };

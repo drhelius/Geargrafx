@@ -184,6 +184,13 @@ INLINE bool HuC6260::EndLine()
     if (is_laseractive && IsValidPointer(m_frame_buffer))
         RenderLaserActiveLine(m_vpos);
 
+    if (m_hold_end > 0)
+    {
+        if (!is_laseractive)
+            RepeatHeldPixels();
+        m_hold_end = 0;
+    }
+
     m_hpos = 0;
     m_pixel_x = 0;
     LatchBlackAndWhite();
@@ -425,6 +432,7 @@ INLINE void HuC6260::SanitizeState()
     m_vsync = m_vsync ? true : false;
     m_multiple_speeds = m_multiple_speeds ? true : false;
     m_split_pending = false;
+    m_hold_end = 0;
     UpdateLineEnd();
 
     for (int i = 0; i < 512; i++)
@@ -442,6 +450,18 @@ INLINE s32 HuC6260::GetClock()
 INLINE int HuC6260::GetSpeedIndex()
 {
     return m_speed;
+}
+
+INLINE void HuC6260::HoldPixels(s32 clocks)
+{
+    if (!m_active_line)
+        return;
+
+    if (m_hold_end > 0)
+        RepeatHeldPixels();
+
+    m_hold_end = m_hpos + k_huc6260_hold_delay;
+    m_hold_start = m_hold_end - clocks;
 }
 
 INLINE void HuC6260::UpdateNextClock()
