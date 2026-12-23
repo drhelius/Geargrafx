@@ -130,6 +130,12 @@ public:
     void LoadState(std::istream& stream, int version = GG_SAVESTATE_VERSION);
 
 private:
+    struct HuC6270_Line_Tile
+    {
+        u16 map;
+        u16 data[2];
+    };
+
     struct HuC6270_Sprite_Data
     {
         s32 index;
@@ -203,6 +209,9 @@ private:
     bool m_burst_mode;
     u16 m_line_buffer[HUC6270_MAX_BACKGROUND_WIDTH] = {};
     u16 m_line_buffer_sprites[HUC6270_MAX_BACKGROUND_WIDTH] = {};
+    s32 m_line_sprites_start;
+    s32 m_line_sprites_end;
+    HuC6270_Line_Tile m_line_tiles[(HUC6270_MAX_BACKGROUND_WIDTH >> 3) + 1] = {};
     s32 m_display_dot;
     u32 m_display_width;
     u16 m_border;
@@ -273,6 +282,9 @@ private:
     void NextCollision(s32 clock);
     void RenderLine();
     void RenderBackground(int width);
+    void DrawTile(int column, int width);
+    void DrawSprites(int start, int end);
+    void UpdateBackground(s32 clock, u16 address);
     void RenderSprites(int width);
     void FetchSprites();
 };
@@ -325,6 +337,10 @@ static const int k_huc6270_write_dots[4] = { 3, 3, 3, 7 };
 static const int k_huc6270_read_dots[4] = { 4, 5, 5, 9 };
 static const int k_huc6270_slot_delay_dots[4] = { 0, 0, 0, 4 };
 static const int k_huc6270_sprite_fetch_dots[4] = { 4, 4, 8, 16 };
+
+static const u16 k_huc6270_sprite_front = 0x0200;
+static const int k_huc6270_map_read_dots = 27;
+static const int k_huc6270_tile_read_dots[2] = { 15, 13 };
 
 static const int k_huc6270_sprite_width[2] = { 16, 32 };
 static const int k_huc6270_sprite_height[4] = { 16, 32, 64, 64 };

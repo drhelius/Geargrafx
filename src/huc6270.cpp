@@ -247,12 +247,15 @@ void HuC6270::Reset()
     m_sprite_count = 0;
     m_sprite_limit = 16;
     m_sprite_overflow = false;
+    m_line_sprites_start = 0;
+    m_line_sprites_end = 0;
     m_line_scroll_frame = 0;
 
     memset(m_vram, 0, sizeof(m_vram));
     memset(m_sat, 0, sizeof(m_sat));
     memset(m_line_buffer, 0, sizeof(m_line_buffer));
     memset(m_line_buffer_sprites, 0, sizeof(m_line_buffer_sprites));
+    memset(m_line_tiles, 0, sizeof(m_line_tiles));
     memset(m_line_scroll, 0, sizeof(m_line_scroll));
     memset(m_sprites, 0, sizeof(m_sprites));
 
@@ -822,7 +825,13 @@ void HuC6270::AccessEvent()
     }
     else
     {
+        u16 address = m_register[HUC6270_REG_MAWR];
         ProcessVramWrite();
+
+        if ((m_event > HuC6270_EVENT_DISPLAY) && (m_event <= HuC6270_EVENT_RASTER) && (m_display_width > 0) &&
+            (m_latched_cr & 0x80) && (address < 0x8000))
+            UpdateBackground(slot, address);
+
         dots = k_huc6270_write_dots[width];
     }
 
@@ -1081,7 +1090,7 @@ void HuC6270::RenderBackground(int width)
     int tile_y = (bg_y & 7);
     int bat_offset = (bg_y >> 3) * screen_size_x;
     int bg_x = m_latched_bxr & screen_size_x_mask;
-    int i = 0;
+    int offset = bg_x & 7;
 
     if (m_active_line)
     {
@@ -1093,54 +1102,114 @@ void HuC6270::RenderBackground(int width)
         line_scroll->width = (u16)width;
     }
 
-    while (i < width)
+    int columns = (offset + width + 7) >> 3;
+
+    for (int i = 0; i < columns; i++)
     {
-        int tile_col = bg_x >> 3;
-        int bat_address = bat_offset + tile_col;
+        int bat_address = bat_offset + ((bg_x >> 3) & (screen_size_x - 1));
         assert(bat_address < HUC6270_VRAM_SIZE);
 
         u16 bat_entry = m_vram[bat_address];
-        int tile_data = (bat_entry & 0x07FF) << 4;
-        int line_start_a = tile_data + tile_y;
-        int line_start_b = line_start_a + 8;
-        assert(line_start_b < HUC6270_VRAM_SIZE);
+        int line_start = ((bat_entry & 0x07FF) << 4) + tile_y;
+        assert(line_start + 8 < HUC6270_VRAM_SIZE);
 
-        u16 word_a = m_vram[line_start_a];
-        u16 word_b = m_vram[line_start_b];
-        m_vram_openbus = word_b;
-        u8 byte1 = word_a & 0xFF;
-        u8 byte2 = word_a >> 8;
-        u8 byte3 = word_b & 0xFF;
-        u8 byte4 = word_b >> 8;
+        m_line_tiles[i].map = bat_entry;
+        m_line_tiles[i].data[0] = m_vram[line_start];
+        m_line_tiles[i].data[1] = m_vram[line_start + 8];
+        DrawTile(i, width);
 
-        u16 color_table = (bat_entry >> 12) << 4;
-        u16 pixels[8];
+        bg_x += 8;
+    }
 
-        for (int x = 0; x < 8; x++)
+    m_vram_openbus = m_line_tiles[columns - 1].data[1];
+}
+
+void HuC6270::DrawTile(int column, int width)
+{
+    u16 word_a = m_line_tiles[column].data[0];
+    u16 word_b = m_line_tiles[column].data[1];
+    u8 byte1 = word_a & 0xFF;
+    u8 byte2 = word_a >> 8;
+    u8 byte3 = word_b & 0xFF;
+    u8 byte4 = word_b >> 8;
+
+    u16 color_table = (m_line_tiles[column].map >> 12) << 4;
+    u16 pixels[8];
+
+    for (int x = 0; x < 8; x++)
+    {
+        u16 color = ((byte1 >> (7 - x)) & 0x01) |
+                (((byte2 >> (7 - x)) & 0x01) << 1) |
+                (((byte3 >> (7 - x)) & 0x01) << 2) |
+                (((byte4 >> (7 - x)) & 0x01) << 3);
+        pixels[x] = color ? (color_table | color) : 0;
+    }
+
+    int left = (column << 3) - (m_latched_bxr & 7);
+    int start = MAX(-left, 0);
+    int count = MIN(width - left, 8) - start;
+
+    if (count == 8)
+        memcpy(m_line_buffer + left, pixels, sizeof(pixels));
+    else
+        memcpy(m_line_buffer + left + start, pixels + start, count * sizeof(u16));
+}
+
+void HuC6270::UpdateBackground(s32 clock, u16 address)
+{
+    int screen_reg = (m_latched_mwr >> 4) & 0x07;
+    int screen_size_x = k_huc6270_screen_size_x[screen_reg];
+    int bg_y = m_bg_offset_y & k_huc6270_screen_size_y_pixels_mask[screen_reg];
+    int map_column = (int)address - ((bg_y >> 3) * screen_size_x);
+    bool map = (map_column >= 0) && (map_column < screen_size_x);
+    bool tile = ((address & 7) == (bg_y & 7));
+
+    if (!map && !tile)
+        return;
+
+    s32 dot = m_huc6260->GetClockDivider();
+    int width = (int)m_display_width;
+    int columns = ((m_latched_bxr & 7) + width + 7) >> 3;
+    int x = ((clock + dot - 1) / dot) - m_display_dot;
+    int plane = (address >> 3) & 1;
+    int map_start = MAX((x + k_huc6270_map_read_dots + 7) >> 3, 0);
+    int tile_start = MAX((x + k_huc6270_tile_read_dots[plane] + 7) >> 3, 0);
+
+    for (int i = MIN(map_start, tile_start); i < columns; i++)
+    {
+        HuC6270_Line_Tile* line_tile = &m_line_tiles[i];
+        bool changed = false;
+
+        if (map && (i >= map_start) && ((((m_latched_bxr >> 3) + i) & (screen_size_x - 1)) == map_column))
         {
-            u16 color = ((byte1 >> (7 - x)) & 0x01) |
-                    (((byte2 >> (7 - x)) & 0x01) << 1) |
-                    (((byte3 >> (7 - x)) & 0x01) << 2) |
-                    (((byte4 >> (7 - x)) & 0x01) << 3);
-            pixels[x] = color ? (color_table | color) : 0;
+            int line_start = ((m_vram[address] & 0x07FF) << 4) + (bg_y & 7);
+            line_tile->map = m_vram[address];
+            line_tile->data[0] = m_vram[line_start];
+            line_tile->data[1] = m_vram[line_start + 8];
+            changed = true;
         }
 
-        int offset = bg_x & 7;
-        int count = MIN(8 - offset, width - i);
-        if (count == 8)
-            memcpy(m_line_buffer + i, pixels, sizeof(pixels));
-        else
-            memcpy(m_line_buffer + i, pixels + offset, count * sizeof(u16));
-        i += count;
+        if (tile && (i >= tile_start) && ((line_tile->map & 0x07FF) == (address >> 4)))
+        {
+            line_tile->data[plane] = m_vram[address];
+            changed = true;
+        }
 
-        bg_x = (bg_x + count) & screen_size_x_mask;
+        if (changed)
+        {
+            int left = (i << 3) - (m_latched_bxr & 7);
+            DrawTile(i, width);
+            DrawSprites(MAX(left, 0), MIN(left + 8, width));
+        }
     }
 }
 
 void HuC6270::RenderSprites(int width)
 {
-    static const u16 sprite_rendered_flag = 0x0200;
     static const u16 sprite_limit_flag = 0x0400;
+
+    m_line_sprites_start = 0;
+    m_line_sprites_end = 0;
 
     if (m_sprite_count == 0)
         return;
@@ -1216,10 +1285,10 @@ void HuC6270::RenderSprites(int width)
                     collision_start = MIN(collision_start, x_in_screen);
                 }
 
-                if (!priority && (m_line_buffer[x_in_screen] & 0x0F))
-                    pixel |= 0x100;
-                else
-                    pixel |= m_sprites[i].palette | 0x100 | sprite_rendered_flag;
+                pixel |= m_sprites[i].palette | 0x100;
+
+                if (priority)
+                    pixel |= k_huc6270_sprite_front;
 
                 if (m_no_sprite_limit && in_sprite_limit)
                     pixel |= sprite_limit_flag;
@@ -1229,16 +1298,28 @@ void HuC6270::RenderSprites(int width)
         }
     }
 
-    for (int i = min_x; i <= max_x; i++)
-    {
-        if(m_line_buffer_sprites[i] & sprite_rendered_flag)
-            m_line_buffer[i] = m_line_buffer_sprites[i] & ~(sprite_rendered_flag | sprite_limit_flag);
-    }
+    m_line_sprites_start = min_x;
+    m_line_sprites_end = max_x + 1;
+    DrawSprites(min_x, max_x + 1);
 
     if (collision_start < width)
     {
         m_collision_origin = m_event_clocks[HuC6270_EVENT_DISPLAY] + k_huc6270_display_offset[GetSpeedIndex()];
         m_collision_clock = m_collision_origin + collision_start * m_huc6260->GetClockDivider();
+    }
+}
+
+void HuC6270::DrawSprites(int start, int end)
+{
+    start = MAX(start, m_line_sprites_start);
+    end = MIN(end, m_line_sprites_end);
+
+    for (int i = start; i < end; i++)
+    {
+        u16 pixel = m_line_buffer_sprites[i];
+
+        if ((pixel & 0x0F) && ((pixel & k_huc6270_sprite_front) || !(m_line_buffer[i] & 0x0F)))
+            m_line_buffer[i] = pixel & 0x01FF;
     }
 }
 
@@ -1435,6 +1516,10 @@ void HuC6270::SaveState(std::ostream& stream)
     }
 
     stream.write(reinterpret_cast<const char*> (m_line_buffer), sizeof(m_line_buffer));
+    stream.write(reinterpret_cast<const char*> (&m_line_sprites_start), sizeof(m_line_sprites_start));
+    stream.write(reinterpret_cast<const char*> (&m_line_sprites_end), sizeof(m_line_sprites_end));
+    stream.write(reinterpret_cast<const char*> (m_line_buffer_sprites), sizeof(m_line_buffer_sprites));
+    stream.write(reinterpret_cast<const char*> (m_line_tiles), sizeof(m_line_tiles));
 }
 
 void HuC6270::LoadState(std::istream& stream, int version)
@@ -1524,6 +1609,10 @@ void HuC6270::LoadState(std::istream& stream, int version)
         }
 
         stream.read(reinterpret_cast<char*> (m_line_buffer), sizeof(m_line_buffer));
+        stream.read(reinterpret_cast<char*> (&m_line_sprites_start), sizeof(m_line_sprites_start));
+        stream.read(reinterpret_cast<char*> (&m_line_sprites_end), sizeof(m_line_sprites_end));
+        stream.read(reinterpret_cast<char*> (m_line_buffer_sprites), sizeof(m_line_buffer_sprites));
+        stream.read(reinterpret_cast<char*> (m_line_tiles), sizeof(m_line_tiles));
     }
 
     m_address_register &= 0x1F;
@@ -1539,6 +1628,8 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_display_width = MIN(m_display_width, HUC6270_MAX_BACKGROUND_WIDTH);
     m_sprite_count = CLAMP(m_sprite_count, 0, HUC6270_SPRITES * 2);
     m_sprite_limit = CLAMP(m_sprite_limit, 0, 16);
+    m_line_sprites_start = CLAMP(m_line_sprites_start, 0, HUC6270_MAX_BACKGROUND_WIDTH);
+    m_line_sprites_end = CLAMP(m_line_sprites_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
     m_collision_origin = CLAMP(m_collision_origin, -HUC6260_LINE_LENGTH * 2, HUC6260_LINE_LENGTH * 2);
     m_collision_end = CLAMP(m_collision_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
     m_border = m_burst_mode ? HUC6270_PIXEL_BLACK : 0x100;
