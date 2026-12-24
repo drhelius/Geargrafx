@@ -92,7 +92,13 @@ INLINE void HuC6202::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divide
 {
     m_huc6270_1->ChangeDotClock(clock, old_dot_clock, old_divider);
     if (m_is_sgx)
+    {
         m_huc6270_2->ChangeDotClock(clock, old_dot_clock, old_divider);
+
+        s32 shift = m_huc6270_1->GetDisplayShift() - m_huc6270_1->GetDisplayShift(old_divider, old_dot_clock);
+        m_line_window_1 += shift;
+        m_line_window_2 += shift;
+    }
 }
 
 INLINE void HuC6202::SetVSyncLow()

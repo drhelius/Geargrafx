@@ -128,6 +128,11 @@ INLINE s32 HuC6270::GetWordOffset()
     return (m_huc6260->GetClockDivider() & 1) - k_huc6270_bus_clocks;
 }
 
+INLINE s32 HuC6270::GetDisplayShift()
+{
+    return GetDisplayShift(m_huc6260->GetClockDivider(), m_huc6260->GetDotClock());
+}
+
 INLINE s32 HuC6270::GetDisplayShift(s32 dot, s32 dot_clock)
 {
     return (dot_clock - 1 + (HUC6260_LINE_LENGTH * dot)) / dot - HUC6260_LINE_LENGTH;

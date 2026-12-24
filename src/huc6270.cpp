@@ -832,7 +832,7 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
         m_fetch_start = ChangeClock(m_fetch_start, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
         m_fetch_end = ChangeClock(m_fetch_end, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
         m_sat_start_clock = ChangeClock(m_sat_start_clock, -k_huc6270_bus_clocks, old_dot_clock, old_dot) - k_huc6270_bus_clocks;
-        m_display_dot += GetDisplayShift(dot, m_huc6260->GetDotClock()) - GetDisplayShift(old_dot, old_dot_clock);
+        m_display_dot += GetDisplayShift() - GetDisplayShift(old_dot, old_dot_clock);
 
         if ((m_access == HuC6270_ACCESS_DONE) && (m_access_finish >= m_huc6280->GetClock() + 6))
         {
@@ -849,8 +849,7 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
 
 s32 HuC6270::GetDisplayDot()
 {
-    return m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots + 1 +
-        GetDisplayShift(m_huc6260->GetClockDivider(), m_huc6260->GetDotClock());
+    return m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots + 1 + GetDisplayShift();
 }
 
 s32 HuC6270::GetFetchStart()

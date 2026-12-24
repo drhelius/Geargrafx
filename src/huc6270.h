@@ -117,6 +117,8 @@ public:
     void EndLine();
     void SetVSyncLow();
     void ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divider);
+    s32 GetDisplayShift();
+    s32 GetDisplayShift(s32 dot, s32 dot_clock);
     bool GetDisplayRange(s32* start, s32* end);
     u8 ReadRegister(u16 address);
     void WriteRegister(u16 address, u8 value);
@@ -246,7 +248,6 @@ private:
     void SynchronizeLine();
     s32 ChangeClock(s32 clock, s32 offset, s32 old_dot_clock, s32 old_dot);
     s32 GetDisplayDot();
-    s32 GetDisplayShift(s32 dot, s32 dot_clock);
     s32 GetFetchStart();
     void SkipLineEvents();
     void LineEvent();
