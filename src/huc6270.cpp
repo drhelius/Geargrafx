@@ -302,14 +302,16 @@ u8 HuC6270::ReadRegister(u16 address)
         // Data register (LSB)
         case 2:
         {
-            WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
+            if (m_address_register == HUC6270_REG_VRR)
+                WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
 
             return m_read_buffer & 0xFF;
         }
         // Data register (MSB)
         case 3:
         {
-            WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
+            if (m_address_register == HUC6270_REG_VRR)
+                WaitForVramAccess(MIN(m_huc6280->GetCycleClocks(), 9));
 
 #if !defined(GG_DISABLE_DISASSEMBLER)
             m_huc6280->CheckMemoryBreakpoints(HuC6280::HuC6280_BREAKPOINT_TYPE_HUC6270_REGISTER, m_address_register, true);
