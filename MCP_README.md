@@ -106,7 +106,8 @@ To fix only the SCSI delay, pass `{"scsi_read_delay":"zero"}`. To match the rese
   "arcade_card_ram": "zero",
   "color_table": "zero",
   "scsi_read_delay": "zero",
-  "dot_clock_phase": "0"
+  "dot_clock_phase": "0",
+  "timer_phase": "0"
 }
 ```
 
@@ -120,6 +121,7 @@ To fix only the SCSI delay, pass `{"scsi_read_delay":"zero"}`. To match the rese
 | `color_table` | Palette entries | `random`, `zero`, `ones` |
 | `scsi_read_delay` | Extra delay on the first valid CD-ROM read after reset | `random`, `zero` |
 | `dot_clock_phase` | Master clocks from the CPU to the dot clock at power on | `random`, `0`, `1`, `2` |
+| `timer_phase` | Master clocks that the timer is ahead of the CPU at power on | `random`, `0`, `1`, `2` |
 
 `random` chooses a new value at reset, `zero` clears all bits, and `ones` sets all bits (`0xFF` for bytes and `0x01FF` for palette entries). For the SCSI delay, `random` adds up to 16.67 ms and `zero` adds no delay.
 

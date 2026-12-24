@@ -217,6 +217,7 @@ static inline void process(config_Operation operation)
     CONFIG_INT_RANGE("Debug", "InitArcadeCard", config_debug.reset.arcade_card, 1, 0, 2);
     CONFIG_INT_RANGE("Debug", "InitScsiReadDelay", config_debug.reset.scsi_read_delay, 0, 0, 1);
     CONFIG_INT_RANGE("Debug", "InitDotPhase", config_debug.reset.dot_phase, 0, 0, 3);
+    CONFIG_INT_RANGE("Debug", "InitTimerPhase", config_debug.reset.timer_phase, 0, 0, 3);
 
     // Memory editors
     for (int i = 0; i < config_memory_editor_count; i++)

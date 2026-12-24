@@ -148,6 +148,7 @@ public:
     void DisassembleAhead(int count);
     void DisassembleAhead(u16 start_address, int count, int depth);
     void SetResetValue(int value);
+    void SetTimerPhase(int phase);
     void SetOverclock(int percent);
     void EnableBreakpoints(bool enable, bool irqs);
     void SetDebugBRK(bool enable, u8 value, bool trigger_irq);
@@ -230,6 +231,8 @@ private:
     bool m_timer_running;
     bool m_timer_underflow;
     s32 m_timer_cycles;
+    s32 m_timer_delay;
+    int m_timer_phase;
     u8 m_timer_counter;
     u8 m_timer_reload;
     u8 m_interrupt_disable_register;
@@ -463,6 +466,7 @@ static const int k_huc6280_speed_divisor[2] = { 12, 3 };
 static const int k_huc6280_timer_divisor = (1024 * 3);
 static const int k_huc6280_timer_count_delay = 9;
 static const int k_huc6280_timer_reload_delay = 3;
+static const int k_huc6280_timer_phases = 3;
 
 #if !defined(GG_DISABLE_DISASSEMBLER)
 #define GG_CHECK_MEMORY_BREAKPOINT(cpu, type, address, read) \

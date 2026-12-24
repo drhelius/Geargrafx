@@ -295,14 +295,14 @@ INLINE void HuC6280::WriteTimerRegister(u16 address, u8 value)
                 m_timer_running = true;
                 m_timer_underflow = false;
                 m_timer_counter = m_timer_reload;
-                m_timer_cycles = k_huc6280_timer_divisor + k_huc6280_timer_count_delay;
+                m_timer_cycles = k_huc6280_timer_divisor + m_timer_delay;
             }
-            else if (!m_timer_underflow && (m_timer_cycles > k_huc6280_timer_count_delay))
+            else if (!m_timer_underflow && (m_timer_cycles > m_timer_delay))
             {
-                s32 elapsed = k_huc6280_timer_divisor + k_huc6280_timer_count_delay - m_timer_cycles;
+                s32 elapsed = k_huc6280_timer_divisor + m_timer_delay - m_timer_cycles;
 
                 if (elapsed > (k_huc6280_timer_divisor / 2))
-                    m_timer_cycles = k_huc6280_timer_count_delay;
+                    m_timer_cycles = m_timer_delay;
                 else
                     m_timer_running = false;
             }

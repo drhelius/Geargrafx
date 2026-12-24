@@ -279,6 +279,19 @@ static void reset_option(const json& arguments, json& result, const char* name, 
     result[name] = value == 1 ? "zero" : (value == 2 ? "ones" : "random");
 }
 
+static void phase_option(const json& arguments, json& result, const char* name, int& value)
+{
+    static const char* const phases[] = { "random", "0", "1", "2" };
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (arguments.value(name, "") == phases[i])
+            value = i;
+    }
+
+    result[name] = phases[value];
+}
+
 json DebugAdapter::SetResetValues(const json& arguments)
 {
     config_ResetValues values = arguments.value("restore_config", false) ? config_debug.reset : emu_get_reset_values();
@@ -291,15 +304,8 @@ json DebugAdapter::SetResetValues(const json& arguments)
     reset_option(arguments, result, "color_table", values.color_table);
     reset_option(arguments, result, "scsi_read_delay", values.scsi_read_delay);
 
-    static const char* const dot_phases[] = { "random", "0", "1", "2" };
-
-    for (int i = 0; i < 4; i++)
-    {
-        if (arguments.value("dot_clock_phase", "") == dot_phases[i])
-            values.dot_phase = i;
-    }
-
-    result["dot_clock_phase"] = dot_phases[values.dot_phase];
+    phase_option(arguments, result, "dot_clock_phase", values.dot_phase);
+    phase_option(arguments, result, "timer_phase", values.timer_phase);
 
     if (!arguments.empty())
         emu_set_reset_values(values);

@@ -1747,6 +1747,7 @@ static void check_variables(void)
             core->GetHuC6260()->SetResetValue(0);
             core->GetHuC6260()->SetDotPhase(0);
             core->GetHuC6280()->SetResetValue(0);
+            core->GetHuC6280()->SetTimerPhase(0);
             core->GetScsiController()->SetResetValue(0);
         }
         else
@@ -1755,6 +1756,7 @@ static void check_variables(void)
             core->GetHuC6260()->SetResetValue(-1);
             core->GetHuC6260()->SetDotPhase(-1);
             core->GetHuC6280()->SetResetValue(-1);
+            core->GetHuC6280()->SetTimerPhase(-1);
             core->GetScsiController()->SetResetValue(-1);
         }
     }

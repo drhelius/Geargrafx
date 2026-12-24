@@ -53,6 +53,7 @@ HuC6280::HuC6280(Random* random)
     m_prev_opcode_address = 0xFFFF;
     m_disassembler_syntax = GG_Disassembler_Syntax_Geargrafx;
     m_reset_value = -1;
+    m_timer_phase = -1;
     m_processor_state.A = &m_A;
     m_processor_state.X = &m_X;
     m_processor_state.Y = &m_Y;
@@ -257,6 +258,12 @@ void HuC6280::Reset()
     m_transfer_dest = 0;
     m_transfer_opcode = 0;
     m_timer_cycles = 0;
+    m_timer_delay = k_huc6280_timer_count_delay;
+    m_timer_delay -= (m_timer_phase < 0) ? (s32)m_random->Next(k_huc6280_timer_phases) : m_timer_phase;
+#if defined(GG_HARDWARE_TEST)
+    if (IsValidPointer(getenv("PCE_TEST_TIMER")))
+        m_timer_delay = k_huc6280_timer_count_delay - atoi(getenv("PCE_TEST_TIMER"));
+#endif
     m_timer_enabled = false;
     m_timer_running = false;
     m_timer_underflow = false;
@@ -294,6 +301,11 @@ HuC6280::HuC6280_State* HuC6280::GetState()
 void HuC6280::SetResetValue(int value)
 {
     m_reset_value = value;
+}
+
+void HuC6280::SetTimerPhase(int phase)
+{
+    m_timer_phase = phase;
 }
 
 void HuC6280::SetOverclock(int percent)
@@ -1015,13 +1027,6 @@ u32 HuC6280::EnterInterrupt(u32 cycles)
 
 void HuC6280::TimerEvents()
 {
-    s32 reload_delay = k_huc6280_timer_reload_delay;
-
-#if defined(GG_HARDWARE_TEST)
-    if (IsValidPointer(getenv("PCE_TEST_TIMER")))
-        reload_delay -= atoi(getenv("PCE_TEST_TIMER"));
-#endif
-
     while (m_timer_running && (m_timer_cycles <= 0))
     {
         if (m_timer_underflow)
@@ -1030,13 +1035,13 @@ void HuC6280::TimerEvents()
             m_timer_counter = m_timer_reload;
             RequestIRQ(2, GetClock() + m_timer_cycles);
             TraceTimerEvent(TRACE_TIMER_IRQ_REQUEST, 0);
-            m_timer_cycles += k_huc6280_timer_divisor - reload_delay;
+            m_timer_cycles += k_huc6280_timer_divisor - k_huc6280_timer_reload_delay;
         }
         else if (m_timer_counter == 0)
         {
             m_timer_underflow = true;
             m_timer_counter = 0x7F;
-            m_timer_cycles += reload_delay;
+            m_timer_cycles += k_huc6280_timer_reload_delay;
         }
         else
         {
@@ -1087,6 +1092,7 @@ void HuC6280::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_timer_running), sizeof(m_timer_running));
     stream.write(reinterpret_cast<const char*> (&m_timer_underflow), sizeof(m_timer_underflow));
     stream.write(reinterpret_cast<const char*> (&m_timer_cycles), sizeof(m_timer_cycles));
+    stream.write(reinterpret_cast<const char*> (&m_timer_delay), sizeof(m_timer_delay));
     stream.write(reinterpret_cast<const char*> (&m_timer_counter), sizeof(m_timer_counter));
     stream.write(reinterpret_cast<const char*> (&m_timer_reload), sizeof(m_timer_reload));
     stream.write(reinterpret_cast<const char*> (&m_interrupt_disable_register), sizeof(m_interrupt_disable_register));
@@ -1143,11 +1149,17 @@ void HuC6280::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_timer_underflow), sizeof(m_timer_underflow));
     }
     stream.read(reinterpret_cast<char*> (&m_timer_cycles), sizeof(m_timer_cycles));
-    if (version < 46)
+    if (version >= 46)
+    {
+        stream.read(reinterpret_cast<char*> (&m_timer_delay), sizeof(m_timer_delay));
+        m_timer_delay = CLAMP(m_timer_delay, k_huc6280_timer_count_delay - k_huc6280_timer_phases + 1, k_huc6280_timer_count_delay);
+    }
+    else
     {
         m_timer_running = m_timer_enabled;
         m_timer_underflow = false;
-        m_timer_cycles += k_huc6280_timer_count_delay;
+        m_timer_delay = k_huc6280_timer_count_delay;
+        m_timer_cycles += m_timer_delay;
     }
     stream.read(reinterpret_cast<char*> (&m_timer_counter), sizeof(m_timer_counter));
     stream.read(reinterpret_cast<char*> (&m_timer_reload), sizeof(m_timer_reload));

@@ -575,6 +575,11 @@ json McpServer::BuildToolList()
                     {"type", "string"},
                     {"enum", json::array({"random", "0", "1", "2"})},
                     {"description", "Master clocks from the CPU to the dot clock at power on."}
+                }},
+                {"timer_phase", {
+                    {"type", "string"},
+                    {"enum", json::array({"random", "0", "1", "2"})},
+                    {"description", "Master clocks that the timer is ahead of the CPU at power on."}
                 }}
             }},
             {"additionalProperties", false}
