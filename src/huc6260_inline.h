@@ -249,6 +249,11 @@ INLINE void HuC6260::SynchronizeDots()
     m_dot_clock = next;
 }
 
+INLINE s32 HuC6260::GetOutputDelay(s32 divider)
+{
+    return 2 * (divider + ((divider + 1) >> 1));
+}
+
 INLINE bool HuC6260::IsDotHeld(s32 phase)
 {
     return (m_speed != 3) && ((phase == 1) || ((phase == 0) && (m_clock_divider == 3)));
@@ -450,7 +455,8 @@ INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
     RepeatHeldPixels();
 
     s32 half_dot = (m_clock_divider + 1) >> 1;
-    s32 start = m_hpos + end - (cycles * cycle_clocks) - (2 * (m_clock_divider + half_dot)) + 1;
+    s32 phase = ((m_dot_clock - 1 + (HUC6260_LINE_LENGTH * m_clock_divider)) % m_clock_divider) - 1;
+    s32 start = m_hpos + end - phase - (cycles * cycle_clocks) - GetOutputDelay(m_clock_divider) + 1;
     s32 dot = ((start - 1 + (HUC6260_LINE_LENGTH * m_clock_divider)) / m_clock_divider) - HUC6260_LINE_LENGTH;
 
     if ((dot * m_clock_divider) >= m_hold_end)
@@ -468,7 +474,7 @@ INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
     }
 
     m_hold_start = start;
-    m_hold_end = m_hpos + end - half_dot + ((cycle_clocks == 3) ? 0 : 1);
+    m_hold_end = m_hpos + end - phase - half_dot + ((cycle_clocks == 3) ? 0 : 1);
 }
 
 INLINE void HuC6260::UpdateNextClock()

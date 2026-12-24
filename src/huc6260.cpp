@@ -338,7 +338,6 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
 
         m_speed = m_control_register & 0x03;
         m_clock_divider = k_huc6260_divider[m_speed];
-        m_hold_start = MAX(m_hold_start, m_hpos);
 
         m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
         m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
@@ -346,6 +345,13 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
 
         s32 old_dots = m_pixel_x;
         m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
+        m_hold_start = MAX(m_hold_start, m_hpos);
+
+        if (m_hold_end > m_hpos)
+        {
+            s32 held_dots = ((m_hold_end + old_divider - 1) / old_divider) - old_dots;
+            m_hold_end = (m_pixel_x + held_dots) * m_clock_divider;
+        }
 
         if (!is_laseractive && m_active_line)
             SplitLine(old_speed, old_dots);
@@ -418,6 +424,8 @@ void HuC6260::SplitLine(s32 old_speed, s32 old_dots)
     memcpy(line, m_vce_buffer + row_start, old_count * sizeof(u16));
 
     s32 count = CLAMP(m_pixel_x - m_screen_start_x, 0, m_screen_end_x - m_screen_start_x);
+    s32 delay = GetOutputDelay(m_clock_divider);
+    s32 old_delay = GetOutputDelay(old_divider);
 
     for (s32 i = 0; i < count; i++)
     {
@@ -425,8 +433,14 @@ void HuC6260::SplitLine(s32 old_speed, s32 old_dots)
 
         if (old_count > 0)
         {
-            s32 position = (i * m_clock_divider) + (m_clock_divider >> 1);
-            pixel = line[MIN(position / old_divider, old_count - 1)];
+            s32 dot = m_screen_start_x + i;
+            s32 clock = (dot * m_clock_divider) + delay;
+            s32 old_dot = old_dots - m_pixel_x + dot;
+
+            if (clock < m_hpos)
+                old_dot = (clock + (m_clock_divider >> 1) - old_delay) / old_divider;
+
+            pixel = line[CLAMP(old_dot - old_start, 0, old_count - 1)];
         }
 
         m_vce_buffer[row_start + i] = pixel;

@@ -156,6 +156,7 @@ private:
     void SanitizeState();
     void LatchBlackAndWhite();
     void SplitLine(s32 old_speed, s32 old_dots);
+    s32 GetOutputDelay(s32 divider);
     void RepeatHeldPixels();
     template <int BPP>
     void ApplyLowPassFilter(u8* buffer = NULL, int width = 0, int height = 0, int speed = -1);
