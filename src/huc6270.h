@@ -360,6 +360,7 @@ static const int k_huc6270_write_clocks = 2;
 static const int k_huc6270_read_clocks = 1;
 static const int k_huc6270_bus_clocks = 3;
 static const int k_huc6270_latch_clocks = 1;
+static const int k_huc6270_latch_edge_clocks = 2;
 
 static const int k_huc6270_word_end_dots = 2;
 static const int k_huc6270_sat_address_dots = 8;

@@ -472,7 +472,7 @@ void HuC6270::SynchronizeLine()
     m_sat_start_clock = MAX(SynchronizeClock(m_sat_start_clock, k_huc6270_bus_clocks), -HUC6260_LINE_LENGTH);
 
     if (m_transfer_clock != k_huc6270_never)
-        m_transfer_clock = SynchronizeClock(m_transfer_clock, IsTransferLatch() ? k_huc6270_latch_clocks : k_huc6270_bus_clocks);
+        m_transfer_clock = SynchronizeClock(m_transfer_clock, IsTransferLatch() ? k_huc6270_latch_edge_clocks : k_huc6270_bus_clocks);
     if (m_transfer_irq_clock != k_huc6270_never)
         m_transfer_irq_clock = SynchronizeClock(m_transfer_irq_clock, 0);
 
@@ -1094,7 +1094,7 @@ bool HuC6270::TakesTransferRegister()
     s32 half = GetWordDots() >> 1;
     s32 dots = (length && !read) ? (half << 1) - 1 : half - 1;
 
-    return GetClock() >= AddClocks(m_transfer_clock, -dots * m_huc6260->GetClockDivider(), k_huc6270_latch_clocks);
+    return GetClock() >= AddClocks(m_transfer_clock, -dots * m_huc6260->GetClockDivider(), k_huc6270_latch_edge_clocks);
 }
 
 s32 HuC6270::GetTransferLead()
@@ -1113,7 +1113,7 @@ bool HuC6270::AdmitWords(s32 clock)
         return false;
 
     s32 period = GetWordDots() * m_huc6260->GetClockDivider();
-    s32 start = LineToPipeline(m_transfer_clock, k_huc6270_latch_clocks) - GetTransferLead();
+    s32 start = LineToPipeline(m_transfer_clock, k_huc6270_latch_edge_clocks) - GetTransferLead();
     s32 stop = LineToPipeline(clock, k_huc6270_bus_clocks);
 
     if (start >= stop)
@@ -1203,7 +1203,7 @@ void HuC6270::TransferEvent()
     {
         m_transfer = HuC6270_TRANSFER_READ;
         clock = LineToPipeline(clock, k_huc6270_bus_clocks) + GetTransferLead();
-        m_transfer_clock = PipelineToLine(clock, k_huc6270_latch_clocks);
+        m_transfer_clock = PipelineToLine(clock, k_huc6270_latch_edge_clocks);
         return;
     }
     else if (m_transfer == HuC6270_TRANSFER_READ)
@@ -1232,13 +1232,13 @@ void HuC6270::TransferEvent()
     {
         m_transfer = HuC6270_TRANSFER_END;
         m_vram_transfer_admitted = m_transfer_sat ? m_vram_transfer_admitted : 0;
-        clock = LineToPipeline(clock, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_clocks);
+        clock = LineToPipeline(clock, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_edge_clocks);
         dots = m_transfer_sat ? (dots + (dots >> 1)) : 0;
         clock += ((dots + k_huc6270_word_end_dots) * dot) - (m_transfer_sat ? 0 : GetLatchOffset());
         m_transfer_clock = PipelineToLine(clock, k_huc6270_bus_clocks);
     }
     else
-        m_transfer_clock = AddClocks(clock, dots * dot, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_clocks);
+        m_transfer_clock = AddClocks(clock, dots * dot, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_edge_clocks);
 }
 
 void HuC6270::TransferIRQ()
