@@ -276,7 +276,7 @@ private:
     void StartTransfer(s32 clock);
     void TransferEvent();
     void TransferIRQ();
-    void RepeatTransferIRQ(s32 clock);
+    void RepeatTransferIRQ(s32 clock, s32 end);
     u32 GetSatIRQDelay();
     void ReadTransferWord();
     void WriteTransferWord();
