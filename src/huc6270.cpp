@@ -983,11 +983,12 @@ void HuC6270::WaitForVramAccess(u32 clocks_to_end)
         if (m_access == HuC6270_ACCESS_DONE)
         {
             u64 end = m_huc6280->GetClock() + clocks_to_end;
+            u64 ready = m_access_finish + m_huc6202->GetReadyDelay();
 
-            if (end >= m_access_finish)
+            if (end >= ready)
                 break;
 
-            clocks = (s32)(m_access_finish - end);
+            clocks = (s32)(ready - end);
         }
         else
             clocks = MIN(m_next_clock, HUC6260_LINE_LENGTH) - GetClock();

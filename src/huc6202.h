@@ -29,6 +29,7 @@ class HuC6280;
 class TraceLogger;
 
 #define HUC6202_WINDOW_DOTS 2
+#define HUC6202_READY_CLOCKS 1
 
 class HuC6202
 {
@@ -79,6 +80,7 @@ public:
     ~HuC6202();
     void Init();
     void Reset(bool is_sgx);
+    s32 GetReadyDelay();
     u16 GetBorder(bool burst_mode);
     u16 GetPixel(s32 dot);
     u16 GetPixelSGX(s32 dot);

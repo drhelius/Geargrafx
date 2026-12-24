@@ -31,6 +31,11 @@ INLINE void HuC6202::TraceVpcEvent(u8 event, u16 address, u8 raw)
         LogVpcEvent(event, address, raw);
 }
 
+INLINE s32 HuC6202::GetReadyDelay()
+{
+    return m_is_sgx ? HUC6202_READY_CLOCKS : 0;
+}
+
 INLINE u16 HuC6202::GetBorder(bool burst_mode)
 {
     return (burst_mode && !m_is_sgx) ? HUC6270_PIXEL_BLACK : 0x100;
