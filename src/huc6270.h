@@ -194,10 +194,7 @@ private:
     u16 m_latched_hdw;
     u16 m_latched_hde;
     u16 m_latched_hsw;
-    u16 m_latched_vds;
-    u16 m_latched_vdw;
-    u16 m_latched_vcr;
-    u16 m_latched_vsw;
+    u16 m_next_hds;
     u16 m_latched_mwr;
     u16 m_latched_cr;
     s32 m_v_state;
@@ -207,7 +204,8 @@ private:
     s32 m_event_clocks[HuC6270_EVENT_COUNT];
     s32 m_next_clock;
     bool m_vblank_triggered;
-    bool m_forced_sync;
+    bool m_sync_pending;
+    bool m_display;
     bool m_active_line;
     bool m_burst_mode;
     u16 m_line_buffer[HUC6270_MAX_BACKGROUND_WIDTH] = {};
@@ -291,7 +289,9 @@ private:
     s32 GetTransferLead();
     s32 GetClock();
     s32 GetHorizontalState();
-    void NextVerticalState();
+    void ClockVerticalCounter();
+    bool IsBurstModeLine();
+    void LoadLineRegisters();
     u16 ReadVRAM(u16 address);
     void VBlankIRQ();
     void RaiseIRQ(u8 status);
@@ -341,6 +341,7 @@ static const int k_huc6270_no_cut = -8;
 static const int k_huc6270_sync_dots = 23;
 static const int k_huc6270_stop_dots = 2;
 static const int k_huc6270_prefetch_dots = 16;
+static const int k_huc6270_load_dots = 13;
 
 // Dots of the output of the line, from the start of HDS or of HDW
 static const int k_huc6270_raster_dots = 4;
