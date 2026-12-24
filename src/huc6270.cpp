@@ -387,6 +387,8 @@ void HuC6270::WriteRegister(u16 address, u8 value)
                     break;
                 // 0x05
                 case HUC6270_REG_CR:
+                    if (!msb && (value & HUC6270_CONTROL_SCANLINE))
+                        EnableRaster();
                     if (!msb && (m_collision_end > 0) && !collision && (value & HUC6270_CONTROL_COLLISION))
                         NextCollision(GetClock() + k_huc6270_write_clocks - ((m_huc6260->GetClockDivider() + 1) >> 1));
                     break;
@@ -777,6 +779,18 @@ void HuC6270::LineEvent()
     }
 
     SkipLineEvents();
+}
+
+void HuC6270::EnableRaster()
+{
+    if ((m_event < HuC6270_EVENT_RASTER) || (((int)m_register[HUC6270_REG_RCR] - 64) != m_raster_line) ||
+        (GetClock() >= m_event_clocks[HuC6270_EVENT_ENABLE] + m_huc6260->GetClockDivider()))
+        return;
+
+    if ((m_event > HuC6270_EVENT_RASTER) && !m_raster_match)
+        RCRIRQ();
+
+    m_raster_match = true;
 }
 
 s32 HuC6270::GetHorizontalState()

@@ -251,6 +251,7 @@ private:
     s32 GetDisplayDot();
     s32 GetFetchStart();
     void SkipLineEvents();
+    void EnableRaster();
     void LineEvent();
     void UpdateNextClock();
     void TakeScrollY();
