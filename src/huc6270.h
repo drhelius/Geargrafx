@@ -82,7 +82,8 @@ public:
         HuC6270_TRANSFER_START,
         HuC6270_TRANSFER_READ,
         HuC6270_TRANSFER_WORDS,
-        HuC6270_TRANSFER_END
+        HuC6270_TRANSFER_END,
+        HuC6270_TRANSFER_RELEASE
     };
 
     struct HuC6270_State
@@ -284,7 +285,7 @@ private:
     void ProcessVramWrite();
     bool IsAccessBusy();
     bool IsTransferLatch();
-    bool TakesTransferAddress();
+    bool TakesTransferRegister();
     s32 GetLatchOffset();
     s32 GetTransferLead();
     s32 GetClock();

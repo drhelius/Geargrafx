@@ -359,7 +359,7 @@ void HuC6270::WriteRegister(u16 address, u8 value)
             if ((m_address_register == HUC6270_REG_MAWR) || (m_address_register == HUC6270_REG_MARR) || (m_address_register == HUC6270_REG_VWR))
                 WaitForVramAccess(1);
 
-            if (TakesTransferAddress())
+            if (TakesTransferRegister())
                 return;
 
             bool collision = (m_register[HUC6270_REG_CR] & HUC6270_CONTROL_COLLISION) != 0;
@@ -402,7 +402,9 @@ void HuC6270::WriteRegister(u16 address, u8 value)
                     break;
                 // 0x12
                 case HUC6270_REG_LENR:
-                    if (msb)
+                    if (m_vram_transfer_pending > 0)
+                        m_vram_transfer_pending = m_register[HUC6270_REG_LENR] + 1;
+                    else if (msb)
                         RequestVramTransfer();
                     break;
                 // 0x13
@@ -896,7 +898,7 @@ void HuC6270::ScheduleAccess(s32 clock)
 {
     m_access_clock = k_huc6270_never;
 
-    if (m_transfer > HuC6270_TRANSFER_START)
+    if ((m_transfer > HuC6270_TRANSFER_START) && (m_transfer != HuC6270_TRANSFER_RELEASE))
         return;
 
     s32 dot = m_huc6260->GetClockDivider();
@@ -998,10 +1000,10 @@ void HuC6270::WaitForVramAccess(u32 clocks_to_end)
 
 void HuC6270::RequestVramTransfer()
 {
-    TraceVdcEvent(TRACE_VDC_VRAM_DMA_START);
-
-    if (m_vram_transfer_pending > 0)
+    if (m_transfer == HuC6270_TRANSFER_RELEASE)
         return;
+
+    TraceVdcEvent(TRACE_VDC_VRAM_DMA_START);
 
     if (!m_burst_mode && !m_blank)
     {
@@ -1049,16 +1051,15 @@ void HuC6270::StopVramTransfer(s32 clock)
     ReschedulePendingAccess(clock);
 }
 
-bool HuC6270::TakesTransferAddress()
+bool HuC6270::TakesTransferRegister()
 {
-    int reg = (m_transfer == HuC6270_TRANSFER_READ) ? HUC6270_REG_SOUR : HUC6270_REG_DESR;
+    bool read = (m_transfer == HuC6270_TRANSFER_READ);
+    bool length = (m_address_register == HUC6270_REG_LENR);
 
-    if (!IsTransferLatch() || (m_address_register != reg))
+    if (!IsTransferLatch() || (!length && (m_address_register != (read ? HUC6270_REG_SOUR : HUC6270_REG_DESR))))
         return false;
 
-    s32 clocks = m_transfer_clock - GetClock();
-
-    if (clocks <= k_huc6270_latch_clocks)
+    if ((m_transfer_clock - GetClock() <= k_huc6270_latch_clocks) && !(length && read))
     {
         TransferEvent();
         UpdateNextClock();
@@ -1066,7 +1067,10 @@ bool HuC6270::TakesTransferAddress()
         return false;
     }
 
-    return clocks <= ((GetWordDots() >> 1) - 1) * m_huc6260->GetClockDivider();
+    s32 half = GetWordDots() >> 1;
+    s32 dots = (length && !read) ? (half << 1) - 1 : half - 1;
+
+    return GetClock() >= AddClocks(m_transfer_clock, -dots * m_huc6260->GetClockDivider(), k_huc6270_latch_clocks);
 }
 
 s32 HuC6270::GetTransferLead()
@@ -1093,8 +1097,7 @@ bool HuC6270::AdmitWords(s32 clock)
 
     s32 words = (stop - start + period - 1) / period;
 
-    if (words < m_vram_transfer_pending)
-        m_vram_transfer_admitted = words;
+    m_vram_transfer_admitted = words;
 
     return true;
 }
@@ -1126,12 +1129,27 @@ void HuC6270::TransferEvent()
 {
     s32 clock = m_transfer_clock;
 
+    if (m_transfer == HuC6270_TRANSFER_RELEASE)
+    {
+        StartTransfer(clock);
+        return;
+    }
+
     if (m_transfer == HuC6270_TRANSFER_END)
     {
         m_transfer = HuC6270_TRANSFER_NONE;
         m_transfer_irq = m_transfer_sat ? HUC6270_STATUS_SAT_END : HUC6270_STATUS_VRAM_END;
         m_transfer_irq_clock = clock + k_huc6270_bus_clocks;
+
+        bool release = !m_transfer_sat;
         StartTransfer((m_sat_transfer_pending > 0) ? m_sat_start_clock : clock);
+
+        if (release && (m_transfer == HuC6270_TRANSFER_NONE))
+        {
+            s32 dots = GetWordDots() - k_huc6270_word_end_dots;
+            m_transfer = HuC6270_TRANSFER_RELEASE;
+            m_transfer_clock = AddClocks(clock, dots * m_huc6260->GetClockDivider(), k_huc6270_bus_clocks);
+        }
 
         ReschedulePendingAccess(clock + 1);
         return;
@@ -1168,8 +1186,9 @@ void HuC6270::TransferEvent()
     else
     {
         WriteTransferWord();
+        last = (m_vram_transfer_pending == 0);
 
-        if ((m_vram_transfer_admitted > 0) && (--m_vram_transfer_admitted == 0))
+        if ((m_vram_transfer_admitted > 0) && (--m_vram_transfer_admitted == 0) && !last)
         {
             StopVramTransfer(clock + 1);
             return;
@@ -1177,12 +1196,12 @@ void HuC6270::TransferEvent()
 
         m_transfer = HuC6270_TRANSFER_READ;
         dots >>= 1;
-        last = (m_vram_transfer_pending == 0);
     }
 
     if (last)
     {
         m_transfer = HuC6270_TRANSFER_END;
+        m_vram_transfer_admitted = m_transfer_sat ? m_vram_transfer_admitted : 0;
         clock = LineToPipeline(clock, m_transfer_sat ? k_huc6270_bus_clocks : k_huc6270_latch_clocks);
         dots = m_transfer_sat ? (dots + (dots >> 1)) : 0;
         clock += ((dots + k_huc6270_word_end_dots) * dot) - (m_transfer_sat ? 0 : GetLatchOffset());
@@ -1863,11 +1882,11 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_event = CLAMP(m_event, 0, HuC6270_EVENT_NONE);
     m_event_clocks[HuC6270_EVENT_NONE] = k_huc6270_never;
     m_access = CLAMP(m_access, 0, HuC6270_ACCESS_DONE);
-    m_transfer = CLAMP(m_transfer, 0, HuC6270_TRANSFER_END);
+    m_transfer = CLAMP(m_transfer, 0, HuC6270_TRANSFER_RELEASE);
     m_sat_transfer_pending = CLAMP(m_sat_transfer_pending, 0, HUC6270_SAT_SIZE);
     m_sat_transfer_index = CLAMP(m_sat_transfer_index, 0, HUC6270_SAT_SIZE - m_sat_transfer_pending);
     m_vram_transfer_pending = CLAMP(m_vram_transfer_pending, 0, 0x10000);
-    m_vram_transfer_admitted = CLAMP(m_vram_transfer_admitted, 0, m_vram_transfer_pending);
+    m_vram_transfer_admitted = CLAMP(m_vram_transfer_admitted, 0, 0x10000);
     m_sat_start_clock = CLAMP(m_sat_start_clock, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH);
 
     if ((m_transfer == HuC6270_TRANSFER_NONE) || (m_transfer_clock == k_huc6270_never) ||
