@@ -94,7 +94,7 @@ public:
     u8 ReadRegister(u16 address);
     void WriteRegister(u16 address, u8 value);
     void WriteFromCPU(u16 address, u8 value);
-    void AssertIRQ1(HuC6270* vdc, bool assert);
+    void AssertIRQ1(HuC6270* vdc, bool assert, u32 delay = 0);
     void SetTraceLogger(TraceLogger* trace_logger);
     HuC6202_State* GetState();
     void SaveState(std::ostream& stream);

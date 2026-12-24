@@ -226,10 +226,10 @@ INLINE void HuC6280::ReleaseIRQ(int source, u64 clock)
     m_irq_release_clock[source] = clock;
 }
 
-INLINE void HuC6280::AssertIRQ1(bool asserted)
+INLINE void HuC6280::AssertIRQ1(bool asserted, u32 delay)
 {
     if (asserted)
-        RequestIRQ(1, GetClock());
+        RequestIRQ(1, GetClock() + delay);
     else
         ReleaseIRQ(1, GetClock() + 2);
 }

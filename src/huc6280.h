@@ -136,7 +136,7 @@ public:
     u64 GetClock() const;
     void SetEventDelay(u32 clocks);
     void ClockTimer(u32 cycles);
-    void AssertIRQ1(bool asserted);
+    void AssertIRQ1(bool asserted, u32 delay);
     void AssertIRQ2(bool asserted);
     u8 ReadInterruptRegister(u16 address);
     void WriteInterruptRegister(u16 address, u8 value);

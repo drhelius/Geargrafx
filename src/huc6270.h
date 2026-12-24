@@ -277,6 +277,7 @@ private:
     void TransferEvent();
     void TransferIRQ();
     void RepeatTransferIRQ(s32 clock);
+    u32 GetSatIRQDelay();
     void ReadTransferWord();
     void WriteTransferWord();
     void RequestAccess(s32 access, s32 clock);
@@ -298,7 +299,7 @@ private:
     void LoadLineRegisters();
     u16 ReadVRAM(u16 address);
     void VBlankIRQ();
-    void RaiseIRQ(u8 status);
+    void RaiseIRQ(u8 status, u32 delay = 0);
     void RCRIRQ();
     void OverflowIRQ();
     void SpriteCollisionIRQ();

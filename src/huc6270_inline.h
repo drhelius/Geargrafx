@@ -270,10 +270,10 @@ INLINE u16 HuC6270::ReadVRAM(u16 address)
     }
 }
 
-INLINE void HuC6270::RaiseIRQ(u8 status)
+INLINE void HuC6270::RaiseIRQ(u8 status, u32 delay)
 {
     m_status_register |= status;
-    m_huc6202->AssertIRQ1(this, true);
+    m_huc6202->AssertIRQ1(this, true, delay);
 }
 
 INLINE void HuC6270::RCRIRQ()

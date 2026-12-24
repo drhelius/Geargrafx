@@ -292,7 +292,7 @@ u8 HuC6270::ReadRegister(u16 address)
             if ((ret & HUC6270_STATUS_COLLISION) && (m_collision_end > 0))
                 NextCollision(GetClock() + k_huc6270_status_clear);
             if (ret & HUC6270_STATUS_SAT_END)
-                RepeatTransferIRQ(GetClock() + k_huc6270_status_clear);
+                RepeatTransferIRQ(GetClock() + k_huc6270_read_clocks + k_huc6270_status_clear);
             if (IsAccessBusy())
                 ret |= HUC6270_STATUS_BUSY;
             m_huc6202->AssertIRQ1(this, false);
@@ -364,6 +364,14 @@ void HuC6270::WriteRegister(u16 address, u8 value)
 
             if (TakesTransferRegister())
                 return;
+
+            if ((m_address_register == HUC6270_REG_DCR) && (m_transfer_irq == HUC6270_STATUS_SAT_END) &&
+                (m_transfer_irq_clock - GetClock() <= k_huc6270_write_clocks))
+            {
+                TransferIRQ();
+                UpdateNextClock();
+                m_huc6260->UpdateNextClock();
+            }
 
             bool collision = (m_register[HUC6270_REG_CR] & HUC6270_CONTROL_COLLISION) != 0;
 
@@ -1165,8 +1173,8 @@ void HuC6270::TransferEvent()
         m_transfer_irq = m_transfer_sat ? HUC6270_STATUS_SAT_END : HUC6270_STATUS_VRAM_END;
         m_transfer_irq_clock = clock + k_huc6270_bus_clocks;
 
-        if (m_transfer_sat && (GetWordDots() == 8))
-            m_transfer_irq_clock += GetLatchOffset() - 2;
+        if (m_transfer_sat)
+            m_transfer_irq_clock -= m_huc6260->GetClockDivider() & 1;
 
         s32 dots = m_transfer_sat ? k_huc6270_sat_end_dots : 0;
         m_transfer_irq_end = m_transfer_irq_clock + (dots * m_huc6260->GetClockDivider());
@@ -1249,9 +1257,15 @@ void HuC6270::TransferIRQ()
     if ((m_register[HUC6270_REG_DCR] & (sat ? 0x01 : 0x02)) == 0)
         return;
 
-    RaiseIRQ(m_transfer_irq);
+    RaiseIRQ(m_transfer_irq, sat ? GetSatIRQDelay() : 0);
 
     TraceVdcEvent(sat ? TRACE_VDC_SATB_DMA_END_IRQ : TRACE_VDC_VRAM_DMA_END_IRQ);
+}
+
+u32 HuC6270::GetSatIRQDelay()
+{
+    s32 dot = m_huc6260->GetClockDivider();
+    return (dot & 1) + ((GetWordDots() == 8) ? (dot >> 1) - 1 : 0);
 }
 
 void HuC6270::RepeatTransferIRQ(s32 clock)

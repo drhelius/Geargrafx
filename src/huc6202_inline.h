@@ -229,14 +229,14 @@ INLINE void HuC6202::WriteFromCPU(u16 address, u8 value)
         m_huc6270_1->WriteRegister(address, value);
 }
 
-INLINE void HuC6202::AssertIRQ1(HuC6270* vdc, bool assert)
+INLINE void HuC6202::AssertIRQ1(HuC6270* vdc, bool assert, u32 delay)
 {
     if (vdc == m_huc6270_1)
         m_irq1_1 = assert;
     else
         m_irq1_2 = assert;
 
-    m_huc6280->AssertIRQ1(m_irq1_1 || m_irq1_2);
+    m_huc6280->AssertIRQ1(m_irq1_1 || m_irq1_2, delay);
 }
 
 INLINE HuC6202::HuC6202_State* HuC6202::GetState()
