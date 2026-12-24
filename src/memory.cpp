@@ -340,7 +340,13 @@ u8 Memory::ReadHardware(u16 address, bool block_transfer, u32 cycles_left)
         case 0x1400:
             // Interrupt registers
             if (address & 0x02)
-                m_io_buffer = (m_huc6280->ReadInterruptRegister(offset) & 0x07) | (m_io_buffer & 0xF8);
+            {
+                u8 value = (m_huc6280->ReadInterruptRegister(offset) & 0x07) | (m_io_buffer & 0xF8);
+                m_io_buffer = value;
+                if (address & 0x01)
+                    m_io_buffer |= m_huc6280->GetNextTimerRequest();
+                return block_transfer ? 0x00 : value;
+            }
             else
             {
                 Debug("Invalid interrupt register read at %04X", address);
@@ -448,7 +454,9 @@ void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left)
         return;
     }
 
-    m_huc6280->ClockToAccess(cycles_left, m_huc6280->GetWriteClocks());
+    bool acknowledge = (offset & 0x1C03) == 0x1403;
+    m_huc6280->ClockToAccess(cycles_left, acknowledge ? m_huc6280->GetAcknowledgeClocks(m_media->IsSGX()) :
+        m_huc6280->GetWriteClocks());
 
     switch (offset & 0x1C00)
     {

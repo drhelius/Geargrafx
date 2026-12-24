@@ -159,6 +159,11 @@ INLINE u32 HuC6280::GetWriteClocks() const
     return m_speed ? 2 : 4;
 }
 
+INLINE u32 HuC6280::GetAcknowledgeClocks(bool is_sgx) const
+{
+    return (m_speed && is_sgx) ? 3 : GetWriteClocks();
+}
+
 INLINE u64 HuC6280::GetClock() const
 {
     return *m_master_clock - m_event_delay;
@@ -276,6 +281,11 @@ INLINE void HuC6280::ClockTimer(u32 cycles)
         TimerEvents();
 }
 
+INLINE u8 HuC6280::GetNextTimerRequest() const
+{
+    return (m_timer_running && m_timer_underflow && (m_timer_cycles <= 1)) ? 0x04 : 0x00;
+}
+
 INLINE u8 HuC6280::ReadTimerRegister()
 {
     return m_timer_counter;
@@ -295,6 +305,7 @@ INLINE void HuC6280::WriteTimerRegister(u16 address, u8 value)
                 m_timer_running = true;
                 m_timer_underflow = false;
                 m_timer_counter = m_timer_reload;
+                m_timer_delay = k_huc6280_timer_count_delay - (s32)((GetClock() + m_timer_tick) % k_huc6280_timer_phases);
                 m_timer_cycles = k_huc6280_timer_divisor + m_timer_delay;
             }
             else if (!m_timer_underflow && (m_timer_cycles > m_timer_delay))

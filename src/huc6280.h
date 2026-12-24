@@ -133,6 +133,7 @@ public:
     void WaitForVdc(u32 clocks);
     u32 GetCycleClocks() const;
     u32 GetWriteClocks() const;
+    u32 GetAcknowledgeClocks(bool is_sgx) const;
     u64 GetClock() const;
     void SetEventDelay(u32 clocks);
     void ClockTimer(u32 cycles);
@@ -141,6 +142,7 @@ public:
     u8 ReadInterruptRegister(u16 address);
     void WriteInterruptRegister(u16 address, u8 value);
     u8 ReadTimerRegister();
+    u8 GetNextTimerRequest() const;
     void WriteTimerRegister(u16 address, u8 value);
     HuC6280_State* GetState();
     void DisassembleNextOPCode();
@@ -233,6 +235,7 @@ private:
     s32 m_timer_cycles;
     s32 m_timer_delay;
     int m_timer_phase;
+    s32 m_timer_tick;
     u8 m_timer_counter;
     u8 m_timer_reload;
     u8 m_interrupt_disable_register;
