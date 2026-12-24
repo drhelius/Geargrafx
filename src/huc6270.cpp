@@ -498,7 +498,7 @@ void HuC6270::SynchronizeLine()
         else if (display <= k_huc6270_prefetch_dots)
             m_cut_dot = restart + k_huc6270_raster_dots;
 
-        if ((m_cut_dot != k_huc6270_no_cut) && (m_event <= HuC6270_EVENT_TAKE))
+        if ((m_cut_dot != k_huc6270_no_cut) && (m_event <= HuC6270_EVENT_CLEAR))
             ClockVerticalCounter();
 
         if (restart + ((HUC6270_VAR_HDS + 1) << 3) - k_huc6270_load_dots + 1 < m_cut_dot)
@@ -603,7 +603,7 @@ void HuC6270::ComputeLineEvents(s32 clock)
 
 void HuC6270::SkipLineEvents()
 {
-    static const u32 k_display_events = (1 << HuC6270_EVENT_LOOK) | (1 << HuC6270_EVENT_CLEAR) |
+    static const u32 k_display_events = (1 << HuC6270_EVENT_LOOK) | (1 << HuC6270_EVENT_TAKE) |
         (1 << HuC6270_EVENT_OVERFLOW);
     static const u32 k_blank_events = (1 << HuC6270_EVENT_BLANK) | (1 << HuC6270_EVENT_VBLANK);
 
@@ -669,17 +669,14 @@ void HuC6270::LineEvent()
             m_bg_scroll_y_reload = m_bg_scroll_y_update_pending;
             break;
         case HuC6270_EVENT_CLEAR:
-            if (m_bg_scroll_y_reload)
+            if (m_display && m_bg_scroll_y_reload)
                 m_bg_scroll_y_update_pending = false;
-            break;
-        case HuC6270_EVENT_TAKE:
-            if (m_display)
-            {
-                TakeScrollY();
-                m_latched_bxr = m_register[HUC6270_REG_BXR];
-            }
 
             ClockVerticalCounter();
+            break;
+        case HuC6270_EVENT_TAKE:
+            TakeScrollY();
+            m_latched_bxr = m_register[HUC6270_REG_BXR];
             break;
         case HuC6270_EVENT_BLANK:
         {
@@ -2072,7 +2069,7 @@ void HuC6270::LoadOldState(std::istream& stream, int version)
     if (raster_pending)
         m_event = MIN(m_event, HuC6270_EVENT_COMPARE);
     else if (m_h_state == HuC6270_HORIZONTAL_STATE_HDS)
-        m_event = MIN(m_event, HuC6270_EVENT_TAKE);
+        m_event = MIN(m_event, HuC6270_EVENT_CLEAR);
     else if (m_event > HuC6270_EVENT_DISPLAY)
         m_event = MAX(m_event, HuC6270_EVENT_RESTART);
     else if (!m_display && !m_vblank_triggered)
@@ -2080,7 +2077,7 @@ void HuC6270::LoadOldState(std::istream& stream, int version)
 
     if ((m_v_state == HuC6270_VERTICAL_STATE_VSW) || (m_v_state == HuC6270_VERTICAL_STATE_VCR))
         m_lines_to_next_v_state++;
-    if ((m_event > HuC6270_EVENT_TAKE) && (m_event <= HuC6270_EVENT_COMPARE))
+    if ((m_event > HuC6270_EVENT_CLEAR) && (m_event <= HuC6270_EVENT_COMPARE))
         ClockVerticalCounter();
 
     SkipLineEvents();
