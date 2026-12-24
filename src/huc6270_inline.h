@@ -47,7 +47,7 @@ INLINE void HuC6270::TraceMissedVBlank()
 INLINE u16 HuC6270::GetPixel(s32 dot)
 {
     u32 x = (u32)(dot - m_display_dot);
-    return (x < m_display_width) ? m_line_buffer[x] : m_border;
+    return (x < m_display_width) ? m_line_buffer[x] : HUC6270_PIXEL_BORDER;
 }
 
 INLINE s32 HuC6270::GetNextClock()

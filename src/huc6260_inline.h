@@ -111,10 +111,9 @@ INLINE void HuC6260::ClockDots(s32 clock)
 
             u16 pixel = m_huc6202->GetPixel(dot);
             int index = (m_vpos * 683) + dot;
-            bool black = (pixel & HUC6270_PIXEL_BLACK) != 0;
-            m_vce_buffer[index] = black ? HUC6270_PIXEL_BLACK : (m_color_table[pixel & 0x1FF] | m_bw);
+            m_vce_buffer[index] = m_color_table[pixel] | m_bw;
 
-            if (black || pixel == 0x100)
+            if (pixel == HUC6270_PIXEL_BORDER)
                 m_laseractive_classification[index] = 3;
             else if (pixel & 0x100)
                 m_laseractive_classification[index] = 0;
@@ -146,7 +145,7 @@ INLINE void HuC6260::ClockDots(s32 clock)
         for (; dot < end; dot++)
         {
             u16 pixel = m_huc6202->GetPixel(dot);
-            m_vce_buffer[m_pixel_index++] = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+            m_vce_buffer[m_pixel_index++] = m_color_table[pixel] | m_bw;
         }
     }
 }
@@ -464,7 +463,7 @@ INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
         else
         {
             u16 pixel = m_huc6202->GetOutputPixel(dot);
-            m_hold_pixel = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
+            m_hold_pixel = m_color_table[pixel] | m_bw;
         }
     }
 

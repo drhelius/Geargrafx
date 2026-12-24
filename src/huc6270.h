@@ -218,7 +218,6 @@ private:
     s32 m_partial_dots;
     s32 m_display_dot;
     u32 m_display_width;
-    u16 m_border;
     s32 m_collision_clock;
     s32 m_collision_origin;
     s32 m_collision_end;

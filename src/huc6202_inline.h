@@ -36,11 +36,6 @@ INLINE s32 HuC6202::GetReadyDelay()
     return m_is_sgx ? HUC6202_READY_CLOCKS : 0;
 }
 
-INLINE u16 HuC6202::GetBorder(bool burst_mode)
-{
-    return (burst_mode && !m_is_sgx) ? HUC6270_PIXEL_BLACK : 0x100;
-}
-
 INLINE u16 HuC6202::GetPixel(s32 dot)
 {
     return m_huc6270_1->GetPixel(dot);

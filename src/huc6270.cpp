@@ -242,7 +242,6 @@ void HuC6270::Reset()
     m_partial_dots = 0;
     m_display_dot = 0;
     m_display_width = 0;
-    m_border = 0x100;
     m_collision_clock = k_huc6270_never;
     m_collision_origin = 0;
     m_collision_end = 0;
@@ -657,7 +656,6 @@ void HuC6270::LineEvent()
             {
                 m_latched_cr = HUC6270_VAR_CR;
                 m_burst_mode = ((m_latched_cr & 0x00C0) == 0);
-                m_border = m_huc6202->GetBorder(m_burst_mode);
                 ReschedulePendingAccess(clock);
             }
 
@@ -1900,7 +1898,6 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_partial_dots &= 7;
     m_collision_origin = CLAMP(m_collision_origin, -HUC6260_LINE_LENGTH * 2, HUC6260_LINE_LENGTH * 2);
     m_collision_end = CLAMP(m_collision_end, 0, HUC6270_MAX_BACKGROUND_WIDTH);
-    m_border = m_huc6202->GetBorder(m_burst_mode);
     if (m_active_line && ((m_vpos < HUC6270_ACTIVE_DISPLAY_START) || (m_vpos >= HUC6270_BOTTOM_BLANKING_START)))
         m_active_line = false;
 
