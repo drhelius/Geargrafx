@@ -291,6 +291,16 @@ json DebugAdapter::SetResetValues(const json& arguments)
     reset_option(arguments, result, "color_table", values.color_table);
     reset_option(arguments, result, "scsi_read_delay", values.scsi_read_delay);
 
+    static const char* const dot_phases[] = { "random", "0", "1", "2" };
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (arguments.value("dot_clock_phase", "") == dot_phases[i])
+            values.dot_phase = i;
+    }
+
+    result["dot_clock_phase"] = dot_phases[values.dot_phase];
+
     if (!arguments.empty())
         emu_set_reset_values(values);
 

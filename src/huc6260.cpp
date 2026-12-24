@@ -47,6 +47,7 @@ HuC6260::HuC6260(HuC6202* huc6202, HuC6280* huc6280, Random* random, LaserActive
     m_laseractive_pixel_start = HUC6260_LASERACTIVE_PIXEL_START;
     m_laseractive_width = HUC6260_LASERACTIVE_DEFAULT_WIDTH * HUC6260_LASERACTIVE_WIDTH_SCALE;
     m_reset_value = -1;
+    m_dot_phase = -1;
     m_palette = 0;
     m_speed = HuC6260_SPEED_5_36_MHZ;
     m_speed_clock = k_huc6260_never;
@@ -188,7 +189,7 @@ void HuC6260::Reset()
     m_frame_speed = 0;
     m_speed_clock = k_huc6260_never;
     m_laseractive_captured = false;
-    m_hpos = 0;
+    m_hpos = -((m_dot_phase < 0) ? (s32)m_random->Next(k_huc6260_dot_phases) : m_dot_phase);
     m_next_clock = 0;
 #if defined(GG_HARDWARE_TEST)
     if (IsValidPointer(getenv("PCE_TEST_DOTS")))

@@ -105,7 +105,8 @@ To fix only the SCSI delay, pass `{"scsi_read_delay":"zero"}`. To match the rese
   "card_ram": "zero",
   "arcade_card_ram": "zero",
   "color_table": "zero",
-  "scsi_read_delay": "zero"
+  "scsi_read_delay": "zero",
+  "dot_clock_phase": "0"
 }
 ```
 
@@ -118,10 +119,11 @@ To fix only the SCSI delay, pass `{"scsi_read_delay":"zero"}`. To match the rese
 | `arcade_card_ram` | Arcade Card RAM | `random`, `zero`, `ones` |
 | `color_table` | Palette entries | `random`, `zero`, `ones` |
 | `scsi_read_delay` | Extra delay on the first valid CD-ROM read after reset | `random`, `zero` |
+| `dot_clock_phase` | Master clocks from the CPU to the dot clock at power on | `random`, `0`, `1`, `2` |
 
 `random` chooses a new value at reset, `zero` clears all bits, and `ones` sets all bits (`0xFF` for bytes and `0x01FF` for palette entries). For the SCSI delay, `random` adds up to 16.67 ms and `zero` adds no delay.
 
-The tool returns all seven modes. Pass `{}` to inspect them without changing anything. Omitted fields keep their current values. Overrides apply to the running instance across resets and media loads and leave saved preferences unchanged. Pass `{"restore_config":true}` to restore the configured values before applying any other fields in the same call.
+The tool returns all eight modes. Pass `{}` to inspect them without changing anything. Omitted fields keep their current values. Overrides apply to the running instance across resets and media loads and leave saved preferences unchanged. Pass `{"restore_config":true}` to restore the configured values before applying any other fields in the same call.
 
 ### Pause When Inactive
 

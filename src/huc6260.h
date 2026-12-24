@@ -124,6 +124,7 @@ public:
     void SetOverscan(int overscan);
     GG_Pixel_Format GetPixelFormat();
     void SetResetValue(int value);
+    void SetDotPhase(int phase);
     void SetTraceLogger(TraceLogger* trace_logger);
     void SetPalette(int palette);
     void SetCustomPalette(const u8* data, int count = 512);
@@ -225,6 +226,7 @@ private:
     u8 m_rgba888_palette[HuC6260_PALETTE_COUNT][HUC6260_PALETTE_SIZE][4] = {};
     u16 m_rgb565_palette[HuC6260_PALETTE_COUNT][HUC6260_PALETTE_SIZE] = {};
     int m_reset_value;
+    int m_dot_phase;
     int m_palette;
     int m_screen_start_x;
     int m_screen_end_x;
@@ -250,6 +252,7 @@ static const int k_huc6260_length_clock = 29;
 static const int k_huc6260_never = 0x40000000;
 static const int k_huc6260_write_clocks = 4;
 static const int k_huc6260_hold_clock = 5;
+static const int k_huc6260_dot_phases = 3;
 static const int k_huc6260_divider[4] = { 4, 3, 2, 2 };
 static const int k_huc6260_full_line_width[4] = { 342, 455, 683, 683 };
 static const int k_huc6260_line_width[2][4] = {

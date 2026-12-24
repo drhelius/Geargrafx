@@ -719,6 +719,11 @@ INLINE void HuC6260::SetResetValue(int value)
     m_reset_value = value;
 }
 
+INLINE void HuC6260::SetDotPhase(int phase)
+{
+    m_dot_phase = phase;
+}
+
 INLINE void HuC6260::SetPalette(int palette)
 {
     if (palette >= 0 && palette < HuC6260_PALETTE_COUNT)

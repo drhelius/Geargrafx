@@ -312,6 +312,7 @@ struct config_ResetValues
     int arcade_card;
     int color_table;
     int scsi_read_delay;
+    int dot_phase;
 };
 
 struct config_Debug

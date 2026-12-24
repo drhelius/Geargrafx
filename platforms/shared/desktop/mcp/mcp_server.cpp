@@ -570,6 +570,11 @@ json McpServer::BuildToolList()
                     {"type", "string"},
                     {"enum", json::array({"random", "zero"})},
                     {"description", "Extra delay on the first valid SCSI read. Zero keeps normal seek and transfer times."}
+                }},
+                {"dot_clock_phase", {
+                    {"type", "string"},
+                    {"enum", json::array({"random", "0", "1", "2"})},
+                    {"description", "Master clocks from the CPU to the dot clock at power on."}
                 }}
             }},
             {"additionalProperties", false}

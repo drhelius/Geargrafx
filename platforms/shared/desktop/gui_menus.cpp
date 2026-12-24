@@ -2205,6 +2205,8 @@ static void menu_debug(void)
             changed |= draw_reset_value_menu("Palettes", values.color_table, saved.color_table, "Random\0 0x0000\0 0x01FF\0");
             changed |= draw_reset_value_menu("SCSI Initial Read Delay", values.scsi_read_delay, saved.scsi_read_delay,
                 "Random\0Zero\0", "Zero removes the random delay on the first CD-ROM read. Takes effect on reset or media load.");
+            changed |= draw_reset_value_menu("Dot Clock Phase", values.dot_phase, saved.dot_phase,
+                "Random\0 0\0 1\0 2\0", "Master clocks from the CPU to the dot clock. It is one of three at power on. Takes effect on reset or media load.");
 
             if (changed)
                 emu_set_reset_values(values);
