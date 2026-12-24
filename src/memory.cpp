@@ -328,50 +328,24 @@ u8 Memory::ReadHardware(u16 address, bool block_transfer, u32 cycles_left)
     {
         case 0x0800:
             // PSG
-            return block_transfer ? 0x00 : m_io_buffer;
+            break;
         case 0x0C00:
             // Timer Counter
-            if (block_transfer)
-                return 0x00;
-            else
-            {
-                m_io_buffer = (m_huc6280->ReadTimerRegister() & 0x7F) | (m_io_buffer & 0x80);
-                return m_io_buffer;
-            }
+            m_io_buffer = (m_huc6280->ReadTimerRegister() & 0x7F) | (m_io_buffer & 0x80);
+            break;
         case 0x1000:
             // I/O
-            if (block_transfer)
-                return 0x00;
-            else
-            {
-                m_io_buffer = m_input->ReadK();
-                return m_io_buffer;
-            }
+            m_io_buffer = m_input->ReadK();
+            break;
         case 0x1400:
-        {
             // Interrupt registers
-            if (block_transfer)
-                return 0x00;
+            if (address & 0x02)
+                m_io_buffer = (m_huc6280->ReadInterruptRegister(offset) & 0x07) | (m_io_buffer & 0xF8);
             else
             {
-                switch (address & 0x03)
-                {
-                    case 0:
-                    case 1:
-                    {
-                        Debug("Invalid interrupt register read at %04X", address);
-                        break;
-                    }
-                    case 2:
-                    case 3:
-                    {
-                        m_io_buffer = (m_huc6280->ReadInterruptRegister(offset) & 0x07) | (m_io_buffer & 0xF8);
-                        break;
-                    }
-                }
-                return m_io_buffer;
+                Debug("Invalid interrupt register read at %04X", address);
             }
-        }
+            break;
         case 0x1800:
             // CDROM
             if (m_media->IsCDROMHardwareEnabled())
@@ -391,6 +365,8 @@ u8 Memory::ReadHardware(u16 address, bool block_transfer, u32 cycles_left)
             Debug("Invalid hardware read at %04X", address);
             return 0xFF;
     }
+
+    return block_transfer ? 0x00 : m_io_buffer;
 }
 
 u8 Memory::ReadVideo(u16 offset, u32 cycles_left)

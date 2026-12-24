@@ -260,7 +260,7 @@ void HuC6280::Reset()
     m_timer_enabled = false;
     m_timer_running = false;
     m_timer_underflow = false;
-    m_timer_counter = 0;
+    m_timer_counter = 0x7F;
     m_timer_reload = 0;
     m_interrupt_disable_register = 0;
     m_interrupt_request_register = 0;
