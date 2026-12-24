@@ -80,6 +80,7 @@ public:
     ~HuC6202();
     void Init();
     void Reset(bool is_sgx);
+    bool IsSGX();
     s32 GetReadyDelay();
     u16 GetPixel(s32 dot);
     u16 GetPixelSGX(s32 dot);

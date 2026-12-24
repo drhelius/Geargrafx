@@ -31,6 +31,11 @@ INLINE void HuC6202::TraceVpcEvent(u8 event, u16 address, u8 raw)
         LogVpcEvent(event, address, raw);
 }
 
+INLINE bool HuC6202::IsSGX()
+{
+    return m_is_sgx;
+}
+
 INLINE s32 HuC6202::GetReadyDelay()
 {
     return m_is_sgx ? HUC6202_READY_CLOCKS : 0;

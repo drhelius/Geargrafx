@@ -284,7 +284,7 @@ void HuC6260::WriteRegister(u16 address, u8 value)
             // Control register
             m_control_register = value;
 
-            if ((value & 0x03) != m_speed)
+            if (((value & 0x03) != m_speed) || m_huc6202->IsSGX())
             {
                 m_speed_clock = m_hpos + k_huc6260_write_clocks;
                 UpdateNextClock();
@@ -331,25 +331,27 @@ void HuC6260::ChangeSpeed(bool is_laseractive)
 
     m_speed_clock = k_huc6260_never;
 
-    if ((m_control_register & 0x03) == old_speed)
+    if ((m_control_register & 0x03) != old_speed)
+    {
+        if (m_active_line)
+            RepeatHeldPixels();
+
+        m_speed = m_control_register & 0x03;
+        m_clock_divider = k_huc6260_divider[m_speed];
+        m_hold_start = MAX(m_hold_start, m_hpos);
+
+        m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
+        m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
+        m_multiple_speeds = true;
+
+        s32 old_dots = m_pixel_x;
+        m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
+
+        if (!is_laseractive && m_active_line)
+            SplitLine(old_speed, old_dots);
+    }
+    else if (!m_huc6202->IsSGX())
         return;
-
-    if (m_active_line)
-        RepeatHeldPixels();
-
-    m_speed = m_control_register & 0x03;
-    m_clock_divider = k_huc6260_divider[m_speed];
-    m_hold_start = MAX(m_hold_start, m_hpos);
-
-    m_screen_start_x = k_huc6260_line_start[m_overscan][m_speed];
-    m_screen_end_x = k_huc6260_line_end[m_overscan][m_speed];
-    m_multiple_speeds = true;
-
-    s32 old_dots = m_pixel_x;
-    m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
-
-    if (!is_laseractive && m_active_line)
-        SplitLine(old_speed, old_dots);
 
     bool hold_line = (m_hpos <= k_huc6260_hold_clock);
     s32 clock = m_hpos - 1;
@@ -380,6 +382,9 @@ void HuC6260::ChangeDots(s32 clock, s32 old_divider)
     s32 dot = (last >= 0) ? (last / old_divider) : -1;
     s32 count = last - (dot * old_divider);
     s32 next = (count < m_clock_divider) ? (m_clock_divider - count) : (4 - count);
+
+    if (m_huc6202->IsSGX() && (count > 0))
+        next = 1;
 
     m_dot_clock += last + next - ((dot + 1) * m_clock_divider);
 }
