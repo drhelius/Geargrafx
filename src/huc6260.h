@@ -249,7 +249,7 @@ static const HuC6260::HuC6260_Speed k_huc6260_speed[4] = {
     HuC6260::HuC6260_SPEED_10_8_MHZ, HuC6260::HuC6260_SPEED_10_8_MHZ };
 
 static const int k_huc6260_length_line = 255;
-static const int k_huc6260_length_clock = 29;
+static const int k_huc6260_length_clock = 28;
 static const int k_huc6260_never = 0x40000000;
 static const int k_huc6260_write_clocks = 4;
 static const int k_huc6260_hold_clock = 5;
