@@ -28,6 +28,8 @@ class HuC6270;
 class HuC6280;
 class TraceLogger;
 
+#define HUC6202_WINDOW_DOTS 2
+
 class HuC6202
 {
 public:
@@ -77,8 +79,10 @@ public:
     ~HuC6202();
     void Init();
     void Reset(bool is_sgx);
+    u16 GetBorder(bool burst_mode);
     u16 GetPixel(s32 dot);
-    void GetPixelsSGX(s32 dot, u16* pixel_1, u16* pixel_2);
+    u16 GetPixelSGX(s32 dot);
+    u16 GetOutputPixel(s32 dot);
     s32 GetNextClock();
     void RunEvents(s32 clock);
     void EndLine();
@@ -90,18 +94,18 @@ public:
     void WriteFromCPU(u16 address, u8 value);
     void AssertIRQ1(HuC6270* vdc, bool assert);
     void SetTraceLogger(TraceLogger* trace_logger);
-    u16 GetWindow1Width();
-    u16 GetWindow2Width();
-    const u8* GetSourceSelection();
     HuC6202_State* GetState();
     void SaveState(std::ostream& stream);
-    void LoadState(std::istream& stream);
+    void LoadState(std::istream& stream, int version = GG_SAVESTATE_VERSION);
 
 private:
     void TraceVpcEvent(u8 event, u16 address, u8 raw);
     void LogVpcEvent(u8 event, u16 address, u8 raw);
+    void LatchLine();
+    void CalculatePriorityModes();
     void CalculatePriorityMode(HuC6202_Window_Mode window_mode, u8 value);
-    void CalculateSourceSelection(HuC6202_Window_Mode window_mode);
+    void CalculateSourceSelection();
+    void CalculateSourceSelection(HuC6202_Window_Mode window_mode, u8 value);
 
 private:
     HuC6280* m_huc6280;
@@ -117,6 +121,10 @@ private:
     bool m_vdc2_selected;
     bool m_irq1_1;
     bool m_irq1_2;
+    u8 m_line_priority_1;
+    u8 m_line_priority_2;
+    s32 m_line_window_1;
+    s32 m_line_window_2;
     HuC6202_Window_Priority m_window_priority[4] = {};
     u8 m_source_selection[4 * 16];
 };

@@ -137,35 +137,8 @@ INLINE void HuC6260::ClockDots(s32 clock)
     {
         for (; dot < end; dot++)
         {
-            u16 pixel_1, pixel_2;
-            m_huc6202->GetPixelsSGX(dot, &pixel_1, &pixel_2);
-            u16 win_1_width = m_huc6202->GetWindow1Width();
-            u16 win_2_width = m_huc6202->GetWindow2Width();
-            int win_x = dot - HUC6260_OUTPUT_DOTS;
-            int in_win_1 = (win_1_width >= 0x40) && (win_x < win_1_width);
-            int in_win_2 = ((win_2_width >= 0x40) && (win_x < win_2_width)) << 1;
-            int win_mode = (in_win_1 | in_win_2) << 4;
-            bool pixel_1_black = (pixel_1 & HUC6270_PIXEL_BLACK) != 0;
-            bool pixel_2_black = (pixel_2 & HUC6270_PIXEL_BLACK) != 0;
-            int is_pixel_1_transparent = (!pixel_1_black && ((pixel_1 & 0x0F) == 0)) ? 0x02 : 0;
-            int is_pixel_2_transparent = (!pixel_2_black && ((pixel_2 & 0x0F) == 0)) ? 0x08 : 0;
-            int is_vdc_1_sprite = (pixel_1 >> 8) & 0x01;
-            int is_vdc_2_sprite = (pixel_2 >> 6) & 0x04;
-            int classification = is_vdc_1_sprite | is_pixel_1_transparent | is_vdc_2_sprite | is_pixel_2_transparent;
-            u8 source = m_huc6202->GetSourceSelection()[win_mode | classification];
-            u16 pixel = 0;
-
-            if (source == HuC6202::HuC6202_SOURCE_VDC_1)
-                pixel = pixel_1;
-            else if (source == HuC6202::HuC6202_SOURCE_VDC_2)
-                pixel = pixel_2;
-
-            if (pixel & HUC6270_PIXEL_BLACK)
-                m_vce_buffer[m_pixel_index] = HUC6270_PIXEL_BLACK;
-            else
-                m_vce_buffer[m_pixel_index] = m_color_table[pixel] | m_bw;
-
-            m_pixel_index++;
+            u16 pixel = m_huc6202->GetPixelSGX(dot);
+            m_vce_buffer[m_pixel_index++] = m_color_table[pixel] | m_bw;
         }
     }
     else
@@ -490,7 +463,7 @@ INLINE void HuC6260::HoldPixels(s32 end, s32 cycles, s32 cycle_clocks)
             m_hold_pixel = m_vce_buffer[m_pixel_index - last + dot];
         else
         {
-            u16 pixel = m_huc6202->GetPixel(dot);
+            u16 pixel = m_huc6202->GetOutputPixel(dot);
             m_hold_pixel = (pixel & HUC6270_PIXEL_BLACK) ? HUC6270_PIXEL_BLACK : (m_color_table[pixel] | m_bw);
         }
     }

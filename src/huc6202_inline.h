@@ -31,18 +31,38 @@ INLINE void HuC6202::TraceVpcEvent(u8 event, u16 address, u8 raw)
         LogVpcEvent(event, address, raw);
 }
 
+INLINE u16 HuC6202::GetBorder(bool burst_mode)
+{
+    return (burst_mode && !m_is_sgx) ? HUC6270_PIXEL_BLACK : 0x100;
+}
+
 INLINE u16 HuC6202::GetPixel(s32 dot)
 {
     return m_huc6270_1->GetPixel(dot);
 }
 
-INLINE void HuC6202::GetPixelsSGX(s32 dot, u16* pixel_1, u16* pixel_2)
+INLINE u16 HuC6202::GetPixelSGX(s32 dot)
 {
-    // Although the HuC6202 combines the two VDCs output
-    // the combination is performed in the HuC6260
-    // for performance reasons
-    *pixel_1 = m_huc6270_1->GetPixel(dot);
-    *pixel_2 = m_huc6270_2->GetPixel(dot);
+    u16 pixel_1 = m_huc6270_1->GetPixel(dot);
+    u16 pixel_2 = m_huc6270_2->GetPixel(dot);
+    int in_window_1 = (dot < m_line_window_1) ? 0x10 : 0;
+    int in_window_2 = (dot < m_line_window_2) ? 0x20 : 0;
+    int is_vdc_1_sprite = (pixel_1 >> 8) & 0x01;
+    int is_vdc_2_sprite = (pixel_2 >> 6) & 0x04;
+    int is_pixel_1_transparent = (pixel_1 & 0x0F) ? 0 : 0x02;
+    int is_pixel_2_transparent = (pixel_2 & 0x0F) ? 0 : 0x08;
+    int classification = is_vdc_1_sprite | is_pixel_1_transparent | is_vdc_2_sprite | is_pixel_2_transparent;
+    u8 source = m_source_selection[in_window_1 | in_window_2 | classification];
+
+    if (source == HuC6202_SOURCE_VDC_1)
+        return pixel_1;
+
+    return (source == HuC6202_SOURCE_VDC_2) ? pixel_2 : 0;
+}
+
+INLINE u16 HuC6202::GetOutputPixel(s32 dot)
+{
+    return m_is_sgx ? GetPixelSGX(dot) : GetPixel(dot);
 }
 
 INLINE s32 HuC6202::GetNextClock()
@@ -62,7 +82,10 @@ INLINE void HuC6202::EndLine()
 {
     m_huc6270_1->EndLine();
     if (m_is_sgx)
+    {
         m_huc6270_2->EndLine();
+        LatchLine();
+    }
 }
 
 INLINE void HuC6202::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_divider)
@@ -118,7 +141,9 @@ INLINE u8 HuC6202::ReadRegister(u16 address)
                 return (m_window_2 & 0xFF);
             case 0x0D:
                 return (m_window_2 >> 8);
-            case 0x0E: case 0x0F:
+            case 0x0E:
+                return m_vdc2_selected ? 1 : 0;
+            case 0x0F:
                 return 0;
             case 0x10: case 0x11: case 0x12: case 0x13:
             case 0x14: case 0x15: case 0x16: case 0x17:
@@ -201,21 +226,6 @@ INLINE void HuC6202::AssertIRQ1(HuC6270* vdc, bool assert)
         m_irq1_2 = assert;
 
     m_huc6280->AssertIRQ1(m_irq1_1 || m_irq1_2);
-}
-
-INLINE u16 HuC6202::GetWindow1Width()
-{
-    return m_window_1;
-}
-
-INLINE u16 HuC6202::GetWindow2Width()
-{
-    return m_window_2;
-}
-
-INLINE const u8* HuC6202::GetSourceSelection()
-{
-    return m_source_selection;
 }
 
 INLINE HuC6202::HuC6202_State* HuC6202::GetState()

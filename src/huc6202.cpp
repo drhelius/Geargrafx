@@ -35,6 +35,10 @@ HuC6202::HuC6202(HuC6270* huc6270_1, HuC6270* huc6270_2, HuC6280* huc6280)
     m_vdc2_selected = false;
     m_irq1_1 = false;
     m_irq1_2 = false;
+    m_line_priority_1 = 0;
+    m_line_priority_2 = 0;
+    m_line_window_1 = 0;
+    m_line_window_2 = 0;
 
     m_state.PRIORITY_1 = &m_priority_1;
     m_state.PRIORITY_2 = &m_priority_2;
@@ -94,11 +98,32 @@ void HuC6202::Reset(bool is_sgx)
     m_vdc2_selected = false;
     m_irq1_1 = false;
     m_irq1_2 = false;
-    if (m_is_sgx)
-    {
-        WriteRegister(8, 0x11);
-        WriteRegister(9, 0x11);
-    }
+    m_priority_1 = 0x11;
+    m_priority_2 = 0x11;
+    CalculatePriorityModes();
+    LatchLine();
+}
+
+void HuC6202::LatchLine()
+{
+    m_line_window_1 = m_window_1 + HUC6202_WINDOW_DOTS;
+    m_line_window_2 = m_window_2 + HUC6202_WINDOW_DOTS;
+
+    if ((m_line_priority_1 == m_priority_1) && (m_line_priority_2 == m_priority_2))
+        return;
+
+    m_line_priority_1 = m_priority_1;
+    m_line_priority_2 = m_priority_2;
+
+    CalculateSourceSelection();
+}
+
+void HuC6202::CalculatePriorityModes()
+{
+    CalculatePriorityMode(HuC6270_WINDOW_BOTH, m_priority_1 & 0x0F);
+    CalculatePriorityMode(HuC6270_WINDOW_2, m_priority_1 >> 4);
+    CalculatePriorityMode(HuC6270_WINDOW_1, m_priority_2 & 0x0F);
+    CalculatePriorityMode(HuC6270_WINDOW_NONE, m_priority_2 >> 4);
 }
 
 void HuC6202::CalculatePriorityMode(HuC6202_Window_Mode window_mode, u8 value)
@@ -119,14 +144,19 @@ void HuC6202::CalculatePriorityMode(HuC6202_Window_Mode window_mode, u8 value)
             m_window_priority[window_mode].priority_mode = HuC6270_PRIORITY_DEFAULT;
             break;
     }
-
-    CalculateSourceSelection(window_mode);
 }
 
-void HuC6202::CalculateSourceSelection(HuC6202_Window_Mode window_mode)
+void HuC6202::CalculateSourceSelection()
 {
-    HuC6202_Window_Priority* priority = &m_window_priority[window_mode];
-    int vdcs_enabled = (int)priority->vdc_1_enabled | ((int)priority->vdc_2_enabled << 1);
+    CalculateSourceSelection(HuC6270_WINDOW_BOTH, m_line_priority_1 & 0x0F);
+    CalculateSourceSelection(HuC6270_WINDOW_2, m_line_priority_1 >> 4);
+    CalculateSourceSelection(HuC6270_WINDOW_1, m_line_priority_2 & 0x0F);
+    CalculateSourceSelection(HuC6270_WINDOW_NONE, m_line_priority_2 >> 4);
+}
+
+void HuC6202::CalculateSourceSelection(HuC6202_Window_Mode window_mode, u8 value)
+{
+    int vdcs_enabled = value & 0x03;
     u8* selection = &m_source_selection[window_mode * 16];
 
     for (int classification = 0; classification < 16; classification++)
@@ -144,16 +174,16 @@ void HuC6202::CalculateSourceSelection(HuC6202_Window_Mode window_mode)
             bool is_vdc_2_sprite = (classification & 0x04);
             bool is_pixel_2_transparent = (classification & 0x08);
 
-            switch (priority->priority_mode)
+            switch (value >> 2)
             {
-                case HuC6270_PRIORITY_DEFAULT:
-                    source = is_pixel_1_transparent ? HuC6202_SOURCE_VDC_2 : HuC6202_SOURCE_VDC_1;
-                    break;
-                case HuC6270_PRIORITY_SPRITES_2_ABOVE_BG_1:
+                case 1:
                     source = (is_pixel_1_transparent || (is_vdc_2_sprite && !is_vdc_1_sprite && !is_pixel_2_transparent)) ? HuC6202_SOURCE_VDC_2 : HuC6202_SOURCE_VDC_1;
                     break;
-                case HuC6270_PRIORITY_SPRITES_1_BELOW_BG_2:
+                case 2:
                     source = (is_pixel_1_transparent || (is_vdc_1_sprite && !is_vdc_2_sprite && !is_pixel_2_transparent)) ? HuC6202_SOURCE_VDC_2 : HuC6202_SOURCE_VDC_1;
+                    break;
+                default:
+                    source = is_pixel_1_transparent ? HuC6202_SOURCE_VDC_2 : HuC6202_SOURCE_VDC_1;
                     break;
             }
         }
@@ -178,9 +208,13 @@ void HuC6202::SaveState(std::ostream& stream)
         stream.write(reinterpret_cast<const char*> (&m_window_priority[i].vdc_2_enabled), sizeof(m_window_priority[i].vdc_2_enabled));
         stream.write(reinterpret_cast<const char*> (&m_window_priority[i].priority_mode), sizeof(m_window_priority[i].priority_mode));
     }
+    stream.write(reinterpret_cast<const char*> (&m_line_priority_1), sizeof(m_line_priority_1));
+    stream.write(reinterpret_cast<const char*> (&m_line_priority_2), sizeof(m_line_priority_2));
+    stream.write(reinterpret_cast<const char*> (&m_line_window_1), sizeof(m_line_window_1));
+    stream.write(reinterpret_cast<const char*> (&m_line_window_2), sizeof(m_line_window_2));
 }
 
-void HuC6202::LoadState(std::istream& stream)
+void HuC6202::LoadState(std::istream& stream, int version)
 {
     using namespace std;
     stream.read(reinterpret_cast<char*> (&m_priority_1), sizeof(m_priority_1));
@@ -195,8 +229,20 @@ void HuC6202::LoadState(std::istream& stream)
         stream.read(reinterpret_cast<char*> (&m_window_priority[i].vdc_1_enabled), sizeof(m_window_priority[i].vdc_1_enabled));
         stream.read(reinterpret_cast<char*> (&m_window_priority[i].vdc_2_enabled), sizeof(m_window_priority[i].vdc_2_enabled));
         stream.read(reinterpret_cast<char*> (&m_window_priority[i].priority_mode), sizeof(m_window_priority[i].priority_mode));
-        CalculateSourceSelection((HuC6202_Window_Mode)i);
     }
+
+    CalculatePriorityModes();
+
+    if (version >= 46)
+    {
+        stream.read(reinterpret_cast<char*> (&m_line_priority_1), sizeof(m_line_priority_1));
+        stream.read(reinterpret_cast<char*> (&m_line_priority_2), sizeof(m_line_priority_2));
+        stream.read(reinterpret_cast<char*> (&m_line_window_1), sizeof(m_line_window_1));
+        stream.read(reinterpret_cast<char*> (&m_line_window_2), sizeof(m_line_window_2));
+        CalculateSourceSelection();
+    }
+    else
+        LatchLine();
 
     if (!m_is_sgx)
     {
