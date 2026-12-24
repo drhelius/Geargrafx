@@ -203,6 +203,7 @@ void HuC6270::Reset()
     m_transfer_sat = false;
     m_transfer_clock = k_huc6270_never;
     m_transfer_irq_clock = k_huc6270_never;
+    m_transfer_irq_end = 0;
     m_transfer_irq = 0;
     m_sat_transfer_pending = 0;
     m_sat_transfer_index = 0;
@@ -289,7 +290,9 @@ u8 HuC6270::ReadRegister(u16 address)
 
             u8 ret = m_status_register & 0x3F;
             if ((ret & HUC6270_STATUS_COLLISION) && (m_collision_end > 0))
-                NextCollision(GetClock() + k_huc6270_collision_clear);
+                NextCollision(GetClock() + k_huc6270_status_clear);
+            if (ret & HUC6270_STATUS_SAT_END)
+                RepeatTransferIRQ(GetClock() + k_huc6270_status_clear);
             if (IsAccessBusy())
                 ret |= HUC6270_STATUS_BUSY;
             m_huc6202->AssertIRQ1(this, false);
@@ -402,6 +405,11 @@ void HuC6270::WriteRegister(u16 address, u8 value)
                 case HUC6270_REG_HDR:
                     LoadLineRegisters();
                     break;
+                // 0x0F
+                case HUC6270_REG_DCR:
+                    if (!msb && (value & 0x01) && (m_transfer_irq_clock == k_huc6270_never))
+                        RepeatTransferIRQ(GetClock() + k_huc6270_write_clocks);
+                    break;
                 // 0x12
                 case HUC6270_REG_LENR:
                     if (m_vram_transfer_pending > 0)
@@ -467,6 +475,8 @@ void HuC6270::SynchronizeLine()
         m_transfer_clock = SynchronizeClock(m_transfer_clock, IsTransferLatch() ? k_huc6270_latch_clocks : k_huc6270_bus_clocks);
     if (m_transfer_irq_clock != k_huc6270_never)
         m_transfer_irq_clock = SynchronizeClock(m_transfer_irq_clock, 0);
+
+    m_transfer_irq_end = MAX(SynchronizeClock(m_transfer_irq_end, 0), 0);
 
     if (m_access == HuC6270_ACCESS_DONE)
     {
@@ -1158,12 +1168,15 @@ void HuC6270::TransferEvent()
         if (m_transfer_sat && (GetWordDots() == 8))
             m_transfer_irq_clock += GetLatchOffset() - 2;
 
+        s32 dots = m_transfer_sat ? k_huc6270_sat_end_dots : 0;
+        m_transfer_irq_end = m_transfer_irq_clock + (dots * m_huc6260->GetClockDivider());
+
         bool release = !m_transfer_sat;
         StartTransfer((m_sat_transfer_pending > 0) ? m_sat_start_clock : clock);
 
         if (release && (m_transfer == HuC6270_TRANSFER_NONE))
         {
-            s32 dots = GetWordDots() - k_huc6270_word_end_dots;
+            dots = GetWordDots() - k_huc6270_word_end_dots;
             m_transfer = HuC6270_TRANSFER_RELEASE;
             m_transfer_clock = AddClocks(clock, dots * m_huc6260->GetClockDivider(), k_huc6270_bus_clocks);
         }
@@ -1239,6 +1252,16 @@ void HuC6270::TransferIRQ()
     RaiseIRQ(m_transfer_irq);
 
     TraceVdcEvent(sat ? TRACE_VDC_SATB_DMA_END_IRQ : TRACE_VDC_VRAM_DMA_END_IRQ);
+}
+
+void HuC6270::RepeatTransferIRQ(s32 clock)
+{
+    if ((clock >= m_transfer_irq_end) || (m_transfer_irq != HUC6270_STATUS_SAT_END))
+        return;
+
+    m_transfer_irq_clock = clock;
+    UpdateNextClock();
+    m_huc6260->UpdateNextClock();
 }
 
 void HuC6270::ReadTransferWord()
@@ -1734,6 +1757,7 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_transfer_sat), sizeof(m_transfer_sat));
     stream.write(reinterpret_cast<const char*> (&m_transfer_clock), sizeof(m_transfer_clock));
     stream.write(reinterpret_cast<const char*> (&m_transfer_irq_clock), sizeof(m_transfer_irq_clock));
+    stream.write(reinterpret_cast<const char*> (&m_transfer_irq_end), sizeof(m_transfer_irq_end));
     stream.write(reinterpret_cast<const char*> (&m_transfer_irq), sizeof(m_transfer_irq));
     stream.write(reinterpret_cast<const char*> (&m_sat_transfer_pending), sizeof(m_sat_transfer_pending));
     stream.write(reinterpret_cast<const char*> (&m_sat_transfer_index), sizeof(m_sat_transfer_index));
@@ -1827,6 +1851,7 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (&m_transfer_sat), sizeof(m_transfer_sat));
         stream.read(reinterpret_cast<char*> (&m_transfer_clock), sizeof(m_transfer_clock));
         stream.read(reinterpret_cast<char*> (&m_transfer_irq_clock), sizeof(m_transfer_irq_clock));
+        stream.read(reinterpret_cast<char*> (&m_transfer_irq_end), sizeof(m_transfer_irq_end));
         stream.read(reinterpret_cast<char*> (&m_transfer_irq), sizeof(m_transfer_irq));
         stream.read(reinterpret_cast<char*> (&m_sat_transfer_pending), sizeof(m_sat_transfer_pending));
         stream.read(reinterpret_cast<char*> (&m_sat_transfer_index), sizeof(m_sat_transfer_index));
@@ -1921,6 +1946,7 @@ void HuC6270::LoadState(std::istream& stream, int version)
     m_access_request = CLAMP(m_access_request, 0, HUC6260_LINE_LENGTH * 2);
     m_fetch_start = CLAMP(m_fetch_start, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
     m_fetch_end = CLAMP(m_fetch_end, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH * 2);
+    m_transfer_irq_end = CLAMP(m_transfer_irq_end, 0, HUC6260_LINE_LENGTH * 2);
     m_line_dot = CLAMP(m_line_dot, -HUC6260_LINE_LENGTH, HUC6260_LINE_LENGTH);
     m_cut_dot = CLAMP(m_cut_dot, k_huc6270_no_cut, HUC6260_LINE_LENGTH);
 
@@ -2063,6 +2089,7 @@ void HuC6270::LoadOldState(std::istream& stream, int version)
     m_transfer = HuC6270_TRANSFER_NONE;
     m_transfer_clock = k_huc6270_never;
     m_transfer_irq_clock = k_huc6270_never;
+    m_transfer_irq_end = 0;
     m_collision_clock = k_huc6270_never;
     m_collision_end = 0;
     m_sprite_limit = 16;
