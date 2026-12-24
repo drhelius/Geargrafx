@@ -184,9 +184,9 @@ To find text strings for translation or modification:
 
 1. `list_sprites` to see all 64 sprites with position, size, pattern, and palette info
 2. `get_sprite_image` to capture individual sprite images as PNG
-3. `get_huc6270_registers` to find BAT address, sprite attribute table settings
+3. `get_huc6270_registers` to find BAT size, sprite attribute table settings
 4. `read_memory` on VRAM and SAT areas to analyze tile and sprite data
-5. Set read breakpoints on sprite data addresses to find the rendering code
+5. Set write breakpoints on sprite data addresses in VRAM to find the code that uploads it
 6. `get_screenshot` before/after modifications to see visual changes
 
 Reference the VDC hardware docs ([references/huc6270_vdc.md](references/huc6270_vdc.md)) for BAT and sprite format details.
@@ -209,7 +209,7 @@ Reference the VDC hardware docs ([references/huc6270_vdc.md](references/huc6270_
 1. Find the address using the search loop (above)
 2. Set a write breakpoint: set_breakpoint (type: write) on the address
 3. debug_continue → when it hits, get_disassembly to see the decrement code
-4. Note the instruction (e.g., DEC $0042 or STA $0042)
+4. Note the instruction (e.g., DEC $42 or STA $42)
 5. Option A: add_cheat with a RAM code, rewritten every frame (e.g. 1F0042:09)
 6. Option B: Identify the decrement routine and add_cheat with a ROM code that NOPs it (HuCard only)
 ```
@@ -250,7 +250,7 @@ The most powerful cheat-finding technique:
 ### 1. Identify the Font System
 
 1. `get_screenshot` of a screen with text
-2. Find text rendering code by setting read breakpoints on VRAM areas
+2. Find text rendering code by setting write breakpoints on the VRAM areas of the text
 3. Trace back to find the character mapping table
 4. `read_memory` to dump the font/character table from VRAM tiles
 5. `add_symbol` to label the font table and rendering routine
@@ -286,18 +286,18 @@ Use `list_memory_areas` to get the full list with IDs and sizes. Common areas:
 | Area | Description | Use |
 |---|---|---|
 | WRAM | Working RAM (8KB, 32KB on SGX) | Game variables, state, stack |
-| ZP | Zero Page ($0000-$00FF) | Fast variables: lives, health, score, position |
+| ZP | Zero Page (logical $2000-$20FF) | Fast variables: lives, health, score, position |
 | ROM | Game ROM | Code and static data |
 | CARD RAM | HuCard RAM | Extra RAM on some cards |
 | BRAM | Backup RAM (2KB) | Save data, high scores |
-| PALETTES | VCE color table (512 bytes) | Color palette data |
+| PALETTES | VCE color table (512 entries, 16-bit) | Color palette data |
 | VRAM | VDC video RAM (64KB) | Tiles, BAT, sprite patterns |
 | SAT | Sprite Attribute Table (512 bytes) | Sprite positions, sizes, patterns |
 | CDROM RAM | CD-ROM working RAM | CD game data |
 | ADPCM | ADPCM sample RAM (64KB) | Voice/sample playback data |
 | ARCADE | Arcade Card RAM | Arcade Card game data |
 
-Zero Page ($0000-$00FF) is the most common location for game variables (lives, health, score, position) because HuC6280 zero page addressing is faster.
+Zero Page (logical $2000-$20FF) is the most common location for game variables (lives, health, score, position) because HuC6280 zero page addressing is faster.
 
 ---
 

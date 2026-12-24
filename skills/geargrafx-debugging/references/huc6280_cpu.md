@@ -221,7 +221,7 @@ From highest to lowest priority:
 
 ### 5.4 Interrupt Disable Register
 
-Logical address: $1402 (I/O page)
+Offset in the I/O page (bank $FF): $1402
 
 Bit layout:
 
@@ -235,7 +235,7 @@ Bit layout:
 
 ### 5.5 Interrupt Request Register
 
-Logical address: $1403 (I/O page)
+Offset in the I/O page (bank $FF): $1403
 
 Bit layout:
 
@@ -278,8 +278,8 @@ Timer registers are mapped in the I/O page.
 
 | Address | Access | Function |
 |--------:|:------:|----------|
-| $0C00 | R/W | Reload register (bits 6–0) / Downcounter |
-| $0C01 | W | Timer control register |
+| $0C00 | R/W | Write: reload register (bits 6–0). Read: downcounter (bits 6–0) |
+| $0C01 | R/W | Write: timer control register. Read: downcounter, as $0C00 |
 
 ---
 

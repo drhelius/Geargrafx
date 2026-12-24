@@ -73,8 +73,8 @@ Selects the active channel for access to per-channel registers.
 
 ### Bit layout
 
-- Bits 7–5: unused
-- Bits 4–0: channel select value
+- Bits 7–3: unused
+- Bits 2–0: channel select value (0–5 for channels 1–6)
 
 The value written determines which channel is affected by subsequent accesses
 to registers R2–R7.
@@ -121,7 +121,8 @@ Controls channel enable, DDA mode, and channel amplitude level.
 |----:|------|-------------|
 | 7 | chON | Channel enable |
 | 6 | DDA | Direct D/A mode |
-| 5–0 | AL | Channel amplitude level |
+| 5 | — | Unused |
+| 4–0 | AL | Channel amplitude level |
 
 The interpretation of R6 (waveform data) depends on the state of `chON` and `DDA`.
 
@@ -199,7 +200,7 @@ Controls LFO triggering and modulation depth.
 
 | Bits | Name | Description |
 |-----:|------|-------------|
-| 7 | LF TRG | LFO trigger/reset |
+| 7 | LF TRG | LFO reset (1 = reset and hold, 0 = run) |
 | 6–2 | unused |
 | 1–0 | LF CTL | Modulation depth |
 
@@ -217,10 +218,10 @@ Let:
 The waveform output frequency is:
 
 ```
-f_noise = f_master / (2 × 32 × 2 × NF)
+f_wave = f_master / (2 × 32 × F)
 ```
 
-`NF = 0` is undefined.
+`F = 0` acts as 4096.
 
 ---
 
@@ -247,8 +248,8 @@ Each register contributes independently to the final amplitude.
 
 ## 16. Scale Table
 
-The PSG frequency register values correspond to musical pitches
-based on equal temperament, using `f_master = 7.16 MHz`.
+The PSG frequency register values can approximate musical pitches
+of equal temperament, using `f_master = 7.16 MHz`.
 
 The scale table defines the relation between:
 

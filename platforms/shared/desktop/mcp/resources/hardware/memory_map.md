@@ -10,7 +10,7 @@ General characteristics:
 - Logical address space: 64 KB
 - Physical address space: 2 MB
 - Address translation via 8 KB pages
-- All memory and I/O accesses occur through the logical address space
+- Memory and I/O accesses occur through the logical address space, except ST0, ST1 and ST2, which access the VDC directly
 
 Optional hardware extensions expand the effective physical memory usage.
 
@@ -75,15 +75,15 @@ The 2 MB physical space is divided into 256 blocks.
 
 | Block Range | Designation |
 |------------:|-------------|
-| $00–$7F | Cartridge ROM |
-| $80–$9F | CD-ROM system ROM / extension |
-| $A0–$BF | CD-ROM work RAM |
-| $C0–$DF | SuperGrafx / expansion |
-| $E0–$EF | Expansion / unused |
-| $F0–$F6 | Expansion / unused |
+| $00–$7F | HuCard: game ROM (RAM on some cards), or CD-ROM System Card ROM |
+| $40–$43 | Arcade Card data ports, when present |
+| $68–$7F | Super CD-ROM² RAM (192 KB), when present |
+| $80–$87 | CD-ROM² work RAM (64 KB) |
+| $88–$F6 | Unused |
 | $F7 | Backup RAM (BRAM) |
 | $F8 | Work RAM |
-| $F9–$FE | Expansion / unused |
+| $F9–$FB | Work RAM on SuperGrafx, mirrors of $F8 on PC Engine |
+| $FC–$FE | Unused |
 | $FF | I/O page |
 
 Exact usage depends on detected hardware.
@@ -116,7 +116,7 @@ The I/O page is sparse; unmapped regions are reserved.
 |--------:|----------|
 | $0000 | Status (R) / Register Select (W) |
 | $0002 | Data Register (R/W) |
-| $0001, $0003 | High byte access |
+| $0003 | Data Register, high byte |
 
 ---
 
@@ -127,7 +127,7 @@ The I/O page is sparse; unmapped regions are reserved.
 | $0400 | Control Register |
 | $0402 | Color Table Address |
 | $0404 | Color Table Data |
-| $0401, $0403, $0405 | High byte access |
+| $0403, $0405 | High byte access |
 
 ---
 
@@ -135,7 +135,7 @@ The I/O page is sparse; unmapped regions are reserved.
 
 | Address Range | Function |
 |---------------|----------|
-| $0800–$080F | PSG registers |
+| $0800–$0809 | PSG registers |
 
 ---
 
@@ -144,7 +144,7 @@ The I/O page is sparse; unmapped regions are reserved.
 | Address | Function |
 |--------:|----------|
 | $0C00 | Counter / Reload |
-| $0C01 | Control |
+| $0C01 | Control (W) / Counter (R) |
 
 ---
 
@@ -161,7 +161,7 @@ The I/O page is sparse; unmapped regions are reserved.
 | Address | Function |
 |--------:|----------|
 | $1402 | Interrupt disable |
-| $1403 | Interrupt status / acknowledge |
+| $1403 | Interrupt status (R) / Timer interrupt acknowledge (W) |
 
 ---
 
@@ -172,9 +172,9 @@ The I/O page is sparse; unmapped regions are reserved.
 When CD-ROM hardware is present:
 
 - Additional ROM and RAM blocks are exposed in physical space
-- CD system ROM occupies part of $80–$9F
-- CD work RAM occupies part of $A0–$BF
-- Backup RAM ($F7) may be shared with CD system
+- The System Card ROM is in the HuCard blocks, from $00
+- CD work RAM occupies $80–$87; Super CD-ROM² RAM occupies $68–$7F
+- Backup RAM ($F7) is part of the CD-ROM hardware
 
 Additional CD-specific I/O registers are accessed through the I/O page.
 
@@ -184,8 +184,8 @@ Additional CD-specific I/O registers are accessed through the I/O page.
 
 When Arcade Card hardware is present:
 
-- Large external RAM is exposed through bank-switching
-- Physical block usage extends into expansion ranges
+- 2 MB of RAM is accessed through four data ports with programmable addresses
+- Physical blocks $40–$43 are the data ports of the four channels
 - Access is mediated through Arcade Card control registers
 
 #### $FF:1A00–$FF:1AFF — Arcade Card interface registers
@@ -229,22 +229,22 @@ The primary CPU and MMU remain unchanged.
 
 ### 9.1 Work RAM
 
-- Physical block: $F8
-- Size: 8 KB
+- Physical block: $F8 ($F8–$FB on SuperGrafx)
+- Size: 8 KB (32 KB on SuperGrafx)
 
 ---
 
 ### 9.2 Backup RAM (BRAM)
 
 - Physical block: $F7
-- Size: 8 KB
-- Presence depends on cartridge or CD hardware
+- Size: 2 KB
+- Presence depends on CD-ROM or backup hardware
 
 ---
 
 ### 9.3 CD-ROM RAM
 
-- Physical blocks: $A0–$BF
+- Physical blocks: $80–$87 (64 KB), and $68–$7F (192 KB) with Super CD-ROM²
 - Presence depends on CD-ROM hardware
 
 ---
@@ -262,4 +262,4 @@ The primary CPU and MMU remain unchanged.
 - 2 MB physical address space in 8 KB blocks
 - Internal devices located in block $FF
 - Optional hardware extends physical memory usage
-- Mapping behavior is fully software-controlled
+- Logical page mapping is software-controlled

@@ -2,7 +2,7 @@
 
 ## 1. VDC I/O Ports
 
-The HuC6270 is accessed through two 16-bit I/O ports in the hardware page (bank $FF).
+The HuC6270 is accessed through an 8-bit port and a 16-bit port in the hardware page (bank $FF).
 
 | Address | R/W | Function |
 |--------:|:---:|----------|
@@ -12,30 +12,31 @@ The HuC6270 is accessed through two 16-bit I/O ports in the hardware page (bank 
 
 Byte access conventions:
 
-- $0000 (read): returns SR low byte; high byte reads return a fixed value (see SR section).
+- $0000 (read): returns SR
 - $0000 (write): writes AR (register index)
-- $0002/$0003: data low/high byte for the selected internal register
+- $0002/$0003 (write): low/high byte of the selected internal register
+- $0002/$0003 (read): low/high byte of the VRAM read buffer, with any register selected
 
 ---
 
 ## 2. Internal Register Access Model
 
-The HuC6270 contains internal registers R00–R13 (20 registers total). The CPU selects a target register by writing its index to AR, then reads/writes the selected register through the Data Register.
+The HuC6270 contains internal registers R00–R13 (18 registers; indices 0x03 and 0x04 are reserved). The CPU selects a target register by writing its index to AR, then writes it through the Data Register. The registers cannot be read back; reads of the Data Register return VRAM data.
 
 ### 2.1 Address Register (AR) — write via $0000
 
 - Write-only register selecting the internal register number.
-- Valid register numbers: 0x00–0x13.
+- Valid register numbers: 0x00–0x02 and 0x05–0x13.
 - Register indices 0x03 and 0x04 are reserved; documentation warns not to use AR=0x04.
 
 AR bit layout (as documented):
 
-- Bits 15–5: unused
+- Bits 7–5: unused
 - Bits 4–0: register index (0–19 decimal)
 
 ### 2.2 Data Register — read/write via $0002/$0003
 
-- 16-bit access to the internal register selected by AR.
+- 16-bit write access to the internal register selected by AR.
 - Low byte at $0002, high byte at $0003.
 
 ---
@@ -54,18 +55,18 @@ SR bit meanings (low byte, bit 7..0):
 | 3 | DS | VRAM-to-SATB block transfer end detect |
 | 2 | RR | Scanline detect flag |
 | 1 | OR | Sprite overflow detect flag |
-| 0 | CR | Sprite collision detect flag |
+| 0 | CR | Sprite collision detect flag (sprite 0 with another sprite) |
 
 Additional notes from documentation:
 
-- BSY corresponds to VRAM access activity and is not cleared by reading SR.
-- High byte reads of SR return 0x00.
+- BSY is set while a CPU access to VRAM is pending. VDC block transfers (DMA) do not set it, and reading SR does not clear it.
+- The value read from $0001 is not defined. Reading it does not clear SR.
 
 ---
 
 ## 4. Internal Register Map (R00–R13)
 
-The VDC provides 20 internal 16-bit registers. Two indices (0x03 and 0x04) are reserved. 
+The VDC provides 18 internal registers of up to 16 bits. Two indices (0x03 and 0x04) are reserved.
 
 | Index | Name (common) | Name (manual) | R/W |
 |------:|----------------|---------------|:---:|
@@ -108,7 +109,7 @@ The VDC provides 20 internal 16-bit registers. Two indices (0x03 and 0x04) are r
 R02 is used for both VRAM write and VRAM read operations. 
 
 - VWR (write): writing the high byte initiates a VRAM write at MAWR, then MAWR is incremented.
-- VRR (read): reads return the currently latched VRAM word. Reading the high byte triggers the next VRAM word read and increments MARR.
+- VRR (read): reads return the currently latched VRAM word. Reading the high byte with R02 selected triggers the next VRAM word read and increments MARR.
 
 ---
 
@@ -120,8 +121,8 @@ CR bit fields (16-bit):
 
 - Bits 0–3: IE (Interrupt enable flags)
 - Bits 4–5: EX (External sync control)
-- Bit 6: SB (Sprite blanking control)
-- Bit 7: BB (Background blanking control)
+- Bit 6: SB (Sprite display enable, 0 = blanked)
+- Bit 7: BB (Background display enable, 0 = blanked)
 - Bits 8–9: TE (DISP output select)
 - Bit 10: DR (Dynamic RAM refresh enable)
 - Bits 11–12: IW (MAWR/MARR auto-increment select)
@@ -147,8 +148,8 @@ CR bit fields (16-bit):
 
 ### 6.3 SB / BB — Sprite & Background Blanking (bits 6–7)
 
-- SB: sprite display control
-- BB: background display control
+- SB: 1 = sprites displayed
+- BB: 1 = background displayed
 
 ### 6.4 TE — DISP Output Select (bits 8–9)
 
@@ -165,7 +166,7 @@ CR bit fields (16-bit):
 
 ### 6.6 IW — MAWR/MARR Auto-Increment Select (bits 11–12)
 
-The MAWR/MARR increment is applied on access to the high byte of the VRAM data register.
+The MAWR increment is applied after a write to the high byte of VWR. The MARR increment is applied after each VRAM read: a write to the high byte of MARR, or a read of the high byte of VRR.
 
 | IW12 IW11 | Increment |
 |:---------:|----------:|
@@ -183,7 +184,7 @@ The MAWR/MARR increment is applied on access to the high byte of the VRAM data r
 - Specifies a scanline value for scanline-detect interrupt generation. 
 - Bit layout (as documented):
   - Bits 15–10: unused
-  - Bits 9–0: scanline value
+  - Bits 9–0: display line + 64 (0x40 = first line); the interrupt comes near the end of the previous line
 
 The manual describes the internal scanline counter initialization and the relationship to the display start line.
 
@@ -253,7 +254,7 @@ These registers define horizontal and vertical timing and display geometry.
 
 Bit fields:
 
-- Bits 0–4: HSW (horizontal sync pulse width) stored as N−1
+- Bits 0–4: HSW (horizontal sync period of the VDC) stored as N−1
 - Bits 8–14: HDS (horizontal display start position) stored as N−1
 
 
@@ -271,8 +272,8 @@ Bit fields:
 
 Bit fields:
 
-- Bits 0–4: VSW (vertical sync pulse width) stored as N−1
-- Bits 8–15: VDS (vertical display start position) stored as N−2
+- Bits 0–4: VSW (vertical sync period of the VDC) stored as N−1
+- Bits 8–15: VDS (vertical display start position) stored as N−1 lines between VSW and VDW; the picture appears one line after VDW starts
 
 
 
@@ -282,7 +283,7 @@ Bit fields:
 
 ### 10.5 VCR — R0E (Vertical Display End Position Register)
 
-- Bits 7–0: VCR (vertical display end/front-porch position) stored as N 
+- Bits 7–0: VCR (vertical display end/front-porch length) stored as N−1. The vertical sync normally ends it early.
 
 ---
 
@@ -318,14 +319,14 @@ Bit fields:
 
 - 16-bit block length in words
 - Stored as M−1
-- Writing the high byte triggers the block transfer start
+- Writing the high byte, with no VRAM–VRAM transfer running, requests the block transfer, which runs during vertical blanking (or at once with the display disabled for the frame)
 
 
 
 ### 11.5 DVSSR — R13 (VRAM–SATB Source Address)
 
 - 16-bit source start address for VRAM–SATB block transfer
-- Writing this register schedules a VRAM–SATB transfer at the beginning of the following vertical blanking period (per manual note)
+- Writing the high byte, with no VRAM–SATB transfer running, schedules a transfer at the beginning of the following vertical blanking period (per manual note)
 
 
 
@@ -342,7 +343,7 @@ The BAT resides in VRAM starting at address 0 and provides, for each character p
 BAT entry bit layout (16-bit):
 
 - Bits 15–12: CG COLOR (4-bit area color code)
-- Bits 11–0: Character code
+- Bits 11–0: Character code (bit 11 must be 0)
 
 
 
@@ -395,7 +396,7 @@ Sprite patterns are stored in VRAM and described as a set of areas (SG0–SG3) w
 ### 14.2 Reading SR (Status)
 
 - Read SR low byte from $0000.
-- High byte reads return fixed documented value.
+- $0001 has no status bits.
 
 ### 14.3 Writing VRAM (via VDC)
 

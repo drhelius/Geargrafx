@@ -187,7 +187,7 @@ Use screenshots after stepping or continuing to see the visual impact of changes
 
 ### Finding an Interrupt Handler
 
-1. Set an execution breakpoint at the IRQ vector address (read the Memory Map resource for the vector table)
+1. Read the handler address from the IRQ vector (the HuC6280 CPU resource has the vector table) and set an execution breakpoint there
 2. `debug_continue` to run until the IRQ fires
 3. `get_huc6280_status` + `get_disassembly` to see the handler code
 4. `get_call_stack` to see how deep you are
@@ -246,7 +246,7 @@ Use `list_memory_areas` to get the full list with IDs and sizes. Common areas:
 | ROM | Game ROM | Varies |
 | CARD RAM | HuCard RAM | Varies |
 | BRAM | Backup RAM (save data) | 2KB |
-| PALETTES | VCE color table | 512 bytes |
+| PALETTES | VCE color table | 512 entries (16-bit) |
 | VRAM / VRAM 1 | VDC video RAM | 64KB |
 | VRAM 2 | VDC 2 video RAM (SuperGrafx) | 64KB |
 | SAT / SAT 1 | Sprite Attribute Table | 512 bytes |

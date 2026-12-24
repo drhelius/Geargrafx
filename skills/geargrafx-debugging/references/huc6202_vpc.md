@@ -50,7 +50,7 @@ within the video register area.
 | $000E | Store Immediate Target Select |
 | $000F | Unused |
 
-Registers are mirrored throughout the video I/O region according to system mode.
+The 32-byte block $0000–$001F repeats up to $03FF.
 
 ---
 
@@ -97,13 +97,14 @@ The priority mode is defined by a 2-bit field:
 
 | Bits | Mode |
 |-----:|------|
-| 00 | Default ordering |
-| 01 | Alternate ordering |
-| 10 | Alternate ordering |
-| 11 | Default ordering |
+| 00 | VDC #1 in front of VDC #2 |
+| 01 | As 00, but VDC #2 sprites are in front of VDC #1 background |
+| 10 | As 00, but VDC #1 sprites are behind VDC #2 background |
+| 11 | Same as 00 |
 
-The priority mode affects the relative ordering of the four possible layers:
-background and sprite output from both VDCs.
+The priority mode applies when both VDCs are enabled. It compares the two final
+pixels, one from each VDC. An opaque pixel wins over a transparent one. If both are
+transparent, the pixel of VDC #2 is used.
 
 ---
 
@@ -111,7 +112,7 @@ background and sprite output from both VDCs.
 
 The VPC provides two horizontal windows, each defined by a 10-bit width.
 
-Windows start from the leftmost pixel of the physical screen.
+Windows start at the horizontal sync, before the left border of the picture.
 
 ### 6.1 Window 1 Width
 
@@ -129,9 +130,11 @@ Windows start from the leftmost pixel of the physical screen.
 
 ### Window Width Characteristics
 
-- Width is specified in single-pixel units
-- Values below $0040 disable the window
-- A value of $03FF spans the full screen width
+- Width W is specified in dots from the start of the line, not of the picture; the window
+  contains the dots 0 to W
+- With a normal 256-pixel display, the picture starts at dot $0041: values up to $0040
+  cover no picture pixels. There is no value that disables a window
+- A value of $03FF spans the full line
 
 Only bits 1–0 of the MSB registers are stored.
 
@@ -149,7 +152,7 @@ Only bits 1–0 of the MSB registers are stored.
 When bit 0 is set, store-immediate CPU instructions (ST0, ST1, ST2)
 target VDC #2 instead of VDC #1.
 
-Reads always return $00.
+Reads return bit 0; the other bits read as 0.
 
 ---
 
@@ -165,7 +168,8 @@ Reads always return $00.
 
 ## 9. Power-On State
 
-On power-up, the VPC registers are initialized as follows:
+The hardware power-on values are not specified, so software must initialize the registers.
+Geargrafx uses these values:
 
 | Register | Value |
 |--------:|-------|
@@ -179,4 +183,4 @@ On power-up, the VPC registers are initialized as follows:
 | $000F | $00 |
 
 This configuration enables only VDC #1 output with default priority and
-disables both windows.
+ends both windows before the picture.

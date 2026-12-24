@@ -24,7 +24,7 @@ General characteristics:
 
 ## 2. VCE I/O Ports
 
-The HuC6260 is accessed through three 16-bit I/O ports located in hardware bank $FF.
+The HuC6260 is accessed through one 8-bit and two 16-bit I/O ports located in hardware bank $FF.
 
 | Address | R/W | Register |
 |--------|-----|----------|
@@ -35,7 +35,7 @@ The HuC6260 is accessed through three 16-bit I/O ports located in hardware bank 
 Low and high bytes are accessed as follows:
 
 - Even address: low byte
-- Even address + 1: high byte
+- Even address + 1: high byte ($0401 is unused, the Control Register has 8 bits)
 
 ---
 
@@ -43,19 +43,21 @@ Low and high bytes are accessed as follows:
 
 Write-only register.
 
-### Bit layout (16-bit write)
+### Bit layout (8-bit write)
 
-- Bits 15–2: unused
+- Bit 7: Monochrome output (1 = no color)
+- Bits 6–3: unused
+- Bit 2: Frame length (0 = 262 lines, 1 = 263 lines)
 - Bits 1–0: Color clock select
 
 ### Color Clock Select (Bits 1–0)
 
 | Bits | Color clock frequency |
 |-----|-----------------------|
-| 00  | ~5 MHz |
-| 01  | ~7 MHz |
-| 10  | ~10 MHz |
-| 11  | Reserved |
+| 00  | 5.37 MHz |
+| 01  | 7.16 MHz |
+| 10  | 10.74 MHz |
+| 11  | 10.74 MHz (do not use) |
 
 ---
 
@@ -123,7 +125,7 @@ Used to read or write color table RAM data.
 
 ### Bit layout (16-bit access)
 
-- Bits 15–9: unused
+- Bits 15–9: unused (read as 1)
 - Bits 8–6: Green
 - Bits 5–3: Red
 - Bits 2–0: Blue
