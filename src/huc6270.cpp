@@ -1155,6 +1155,9 @@ void HuC6270::TransferEvent()
         m_transfer_irq = m_transfer_sat ? HUC6270_STATUS_SAT_END : HUC6270_STATUS_VRAM_END;
         m_transfer_irq_clock = clock + k_huc6270_bus_clocks;
 
+        if (m_transfer_sat && (GetWordDots() == 8))
+            m_transfer_irq_clock += GetLatchOffset() - 2;
+
         bool release = !m_transfer_sat;
         StartTransfer((m_sat_transfer_pending > 0) ? m_sat_start_clock : clock);
 
