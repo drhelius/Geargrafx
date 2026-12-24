@@ -1484,6 +1484,8 @@ void GeargrafxCore::Reset()
     SelectADPCMClockSpeed();
 
     bool pce_japanese = (console_type == GG_CONSOLE_PCE) || (console_type == GG_CONSOLE_SGX);
+    if ((console_type == GG_CONSOLE_AUTO) && !is_cdrom)
+        pce_japanese = !m_media->HasRegionCheck();
     if (m_media->IsLaserActive())
         pce_japanese = m_media->GetSelectedLaserActiveRegion() != GG_LASERACTIVE_REGION_US;
     m_input->EnablePCEJap(pce_japanese);

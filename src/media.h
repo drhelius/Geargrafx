@@ -66,6 +66,7 @@ public:
     bool IsPacBiosValid(GG_LaserActive_Region region);
     void SetConsoleType(GG_Console_Type console_type);
     GG_Console_Type GetConsoleType();
+    bool HasRegionCheck();
     void SetCDROMType(GG_CDROM_Type cdrom_type);
     GG_CDROM_Type GetCDROMType();
     void SetLaserActiveRegion(GG_LaserActive_Region region);

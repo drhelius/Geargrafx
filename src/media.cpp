@@ -1024,6 +1024,23 @@ void Media::GatherMediaInfo()
     InitRomMAP();
 }
 
+bool Media::HasRegionCheck()
+{
+    static const u8 rejected[] = { 0x53, 0x04, 0x4C, 0x00, 0x40 };
+
+    if (!IsValidPointer(m_rom))
+        return false;
+
+    for (int i = 0; i + 11 <= m_rom_size; i++)
+    {
+        if ((m_rom[i] == 0x29) && (m_rom[i + 1] == 0x40) && (m_rom[i + 2] == 0xF0) && (m_rom[i + 4] == 0xA9) &&
+            (memcmp(m_rom + i + 6, rejected, sizeof(rejected)) == 0))
+            return true;
+    }
+
+    return false;
+}
+
 void Media::GatherMediaInfoFromDB()
 {
     m_card_ram_size = 0;
