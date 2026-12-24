@@ -831,7 +831,7 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
 
         m_fetch_start = ChangeClock(m_fetch_start, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
         m_fetch_end = ChangeClock(m_fetch_end, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + GetSlotOffset();
-        m_sat_start_clock = ChangeClock(m_sat_start_clock, -k_huc6270_bus_clocks, old_dot_clock, old_dot) - k_huc6270_bus_clocks;
+        m_sat_start_clock = ChangeClock(m_sat_start_clock, old_pixel - k_huc6270_bus_clocks, old_dot_clock, old_dot) + pixel - k_huc6270_bus_clocks;
         m_display_dot += GetDisplayShift() - GetDisplayShift(old_dot, old_dot_clock);
 
         if ((m_access == HuC6270_ACCESS_DONE) && (m_access_finish >= m_huc6280->GetClock() + 6))
