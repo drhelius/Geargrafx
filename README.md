@@ -188,6 +188,10 @@ Install with `npx skills add drhelius/geargrafx`. See the [skills README](skills
 
 To install the skills together with the MCP server in Claude Code, Codex or GitHub Copilot CLI, use the [Geargrafx plugin](MCP_README.md#plugin).
 
+## Hardware Accuracy
+
+Geargrafx passes all tests from [turbo-tests](https://github.com/drhelius/turbo-tests), a collection of hardware test ROMs for the PC Engine, TurboGrafx-16, and SuperGrafx.
+
 ## Build Instructions
 
 ### Windows
