@@ -125,7 +125,7 @@ void GeargrafxCore::Init(GG_Input_Pump_Fn input_pump_fn, GG_Pixel_Format pixel_f
     m_cdrom_audio = new CdRomAudio(m_cdrom_media, m_cdrom_pickup, m_laseractive);
     m_audio = new Audio(m_adpcm, m_cdrom_audio);
     m_scsi_controller = new ScsiController(m_cdrom_media, m_cdrom_audio, m_cdrom_pickup, m_random, m_laseractive);
-    m_cdrom = new CdRom(m_cdrom_audio, m_scsi_controller, this, m_laseractive);
+    m_cdrom = new CdRom(m_cdrom_audio, m_cdrom_pickup, m_scsi_controller, this, m_laseractive);
     m_memory = new Memory(m_huc6260, m_huc6202, m_huc6280, m_media, m_input, m_audio, m_cdrom, m_random, m_laseractive);
     m_load_detector = new LoadDetector();
 

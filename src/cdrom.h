@@ -26,6 +26,7 @@
 
 #define CDROM_IRQ_ADPCM_HALF        0x04
 #define CDROM_IRQ_ADPCM_END         0x08
+#define CDROM_IRQ_SUBCODE           0x10
 #define CDROM_IRQ_STATUS_AND_MSG_IN 0x20
 #define CDROM_IRQ_DATA_IN           0x40
 
@@ -33,6 +34,7 @@
 #define CDROM_FAST_FADE             2.5
 
 class CdRomAudio;
+class CdRomPickup;
 class ScsiController;
 class HuC6280;
 class Memory;
@@ -54,7 +56,7 @@ public:
     };
 
 public:
-    CdRom(CdRomAudio* cdrom_audio, ScsiController* scsi_controller, GeargrafxCore* core, LaserActive* laseractive);
+    CdRom(CdRomAudio* cdrom_audio, CdRomPickup* cdrom_pickup, ScsiController* scsi_controller, GeargrafxCore* core, LaserActive* laseractive);
     ~CdRom();
     void Init(HuC6280* huc6280, Memory* memory, Adpcm* adpcm);
     void Reset();
@@ -79,6 +81,10 @@ private:
     void AssertIRQ2();
     void ArmCdAudioSample();
     void LatchCdAudioSample();
+    void SetSubcodeIRQ();
+    void RunEvents();
+    void UpdateNextEvent();
+    u8 ReadSubcode();
     void WriteFader(u8 value);
 
 private:
@@ -86,6 +92,7 @@ private:
     TraceLogger* m_trace_logger;
     CdRom_State m_state;
     CdRomAudio* m_cdrom_audio;
+    CdRomPickup* m_cdrom_pickup;
     ScsiController* m_scsi_controller;
     Adpcm* m_adpcm;
     HuC6280* m_huc6280;
@@ -97,6 +104,11 @@ private:
     bool m_cdaudio_sample_toggle;
     s16 m_cdaudio_sample;
     u64 m_cdaudio_sample_clock;
+    u64 m_subcode_clock;
+    u64 m_next_event_clock;
+    u32 m_subcode_sector;
+    u32 m_subcode_generation;
+    u8 m_subcode_q[12];
     u8 m_fader;
     bool m_fader_enabled;
     bool m_fader_adpcm;
@@ -107,6 +119,8 @@ private:
 };
 
 static const u64 k_cdaudio_channel_rate = 176400;
+static const u64 k_subcode_clock_none = ~0ULL;
+static const u32 k_subcode_sector_none = ~0U;
 static const u8 k_super_cdrom_signature[4] = { 0x00, 0xAA, 0x55, 0x03 };
 
 #include "cdrom_inline.h"

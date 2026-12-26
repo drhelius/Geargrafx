@@ -382,6 +382,7 @@ void trace_logger_format_entry(const GG_Trace_Entry& entry,
                     else if (entry.cdrom.irq_type == CDROM_IRQ_ADPCM_END) irq_name = "ADPCM_END";
                     else if (entry.cdrom.irq_type == CDROM_IRQ_STATUS_AND_MSG_IN) irq_name = "STATUS_MESSAGE_IN";
                     else if (entry.cdrom.irq_type == CDROM_IRQ_DATA_IN) irq_name = "DATA_IN";
+                    else if (entry.cdrom.irq_type == CDROM_IRQ_SUBCODE) irq_name = "SUBCODE";
                     else
                     {
                         snprintf(unknown_irq, sizeof(unknown_irq), "UNKNOWN($%02X)", entry.cdrom.irq_type);

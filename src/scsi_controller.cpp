@@ -842,74 +842,24 @@ void ScsiController::CommandReadSubcodeQ()
     CdRomAudio::CdAudioState audio_state = m_cdrom_audio->GetSubcodeState();
     u32 current_lba = 0;
     u32 answer_cycles = m_cdrom_audio->ReadSubcodePosition(&current_lba);
-    current_lba = MIN(current_lba, m_cdrom_media->GetSectorCount() - 1);
-    s32 current_track = m_cdrom_media->FindTrackFromLBA(current_lba, true);
-    bool is_data_track = current_track >= 0 ? m_cdrom_media->GetTrackType(current_track) != GG_CDROM_AUDIO_TRACK : false;
-    u8 adr_control = is_data_track ? 0x41 : 0x01;
-    u8 index = 1;
-    u32 lba_offset = 0;
+    s32 lba = m_laseractive->IsActive() ? m_laseractive->GetHeadLba() : (s32)current_lba;
+    u8 q[10];
 
-    if (current_track >= 0)
-    {
-        u32 track_lba = m_cdrom_media->GetFirstSectorOfTrack(current_track);
-        lba_offset = (current_lba >= track_lba) ? (current_lba - track_lba) : (track_lba - current_lba);
-        index = m_cdrom_media->GetTrackIndexFromLBA(current_track, current_lba);
-
-        if (m_cdrom_media->IsPreEmphasisTrack(current_track))
-            adr_control |= 0x10;
-    }
-
-    GG_CdRomMSF relative;
-    GG_CdRomMSF absolute;
-
-    LbaToMsf(lba_offset, &relative);
-    LbaToMsf(current_lba + 150, &absolute);
+    m_cdrom_media->GetSubchannelQ(lba, q);
 
     const int buffer_size = 10;
     u8 buffer[buffer_size] = { };
 
     buffer[0] = (u8)audio_state;
-    buffer[1] = adr_control;
-    buffer[2] = DecToBcd(current_track + 1);
-    buffer[3] = DecToBcd(index);
-    buffer[4] = DecToBcd(relative.minutes);
-    buffer[5] = DecToBcd(relative.seconds);
-    buffer[6] = DecToBcd(relative.frames);
-    buffer[7] = DecToBcd(absolute.minutes);
-    buffer[8] = DecToBcd(absolute.seconds);
-    buffer[9] = DecToBcd(absolute.frames);
-
-    if (m_cdrom_media->IsMmi())
-    {
-        s32 lba = m_laseractive->IsActive() ? m_laseractive->GetHeadLba() : (s32)current_lba;
-        u8 captured_q[12];
-
-        if (m_cdrom_media->ReadSubchannelQ(lba, captured_q))
-        {
-            memcpy(buffer + 1, captured_q, 6);
-            memcpy(buffer + 7, captured_q + 7, 3);
-        }
-        else if (lba < 0)
-        {
-            LbaToMsf((u32)-(s64)lba, &relative);
-            LbaToMsf((u32)MAX((s64)lba + 150, 0LL), &absolute);
-            buffer[3] = 0;
-            buffer[4] = DecToBcd(relative.minutes);
-            buffer[5] = DecToBcd(relative.seconds);
-            buffer[6] = DecToBcd(relative.frames);
-            buffer[7] = DecToBcd(absolute.minutes);
-            buffer[8] = DecToBcd(absolute.seconds);
-            buffer[9] = DecToBcd(absolute.frames);
-        }
-    }
+    memcpy(buffer + 1, q, 6);
+    memcpy(buffer + 7, q + 7, 3);
 
     m_data_buffer.assign(buffer, buffer + buffer_size);
     m_data_buffer_offset = 0;
     TraceScsiEvent(TRACE_SCSI_RESPONSE, SCSI_CMD_READ_SUBCODE_Q, (u8)m_phase, 0, 0, buffer, buffer_size);
 
-    SCSI_DEBUG("SCSI CMD Read Subcode Q: audio state %d, track %d, relative %02X:%02X:%02X, absolute %02X:%02X:%02X",
-               audio_state, current_track + 1, relative.minutes, relative.seconds, relative.frames,
-               absolute.minutes, absolute.seconds, absolute.frames);
+    SCSI_DEBUG("SCSI CMD Read Subcode Q: audio state %d, track %02X, relative %02X:%02X:%02X, absolute %02X:%02X:%02X",
+               audio_state, q[1], q[3], q[4], q[5], q[7], q[8], q[9]);
 
     NextEvent(SCSI_EVENT_SET_DATA_IN_PHASE, answer_cycles);
 }

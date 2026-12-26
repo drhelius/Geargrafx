@@ -291,6 +291,63 @@ bool CdRomMedia::ReadSubchannelQ(s32 lba, u8* buffer)
     return IsValidPointer(m_current_image) && m_current_image->ReadSubchannelQ(lba, buffer);
 }
 
+void CdRomMedia::GetSubchannelQ(s32 lba, u8* buffer)
+{
+    u32 sector = MIN((u32)MAX(lba, 0), GetSectorCount() - 1);
+    s32 track = FindTrackFromLBA(sector, true);
+    u8 adr_control = 0x01;
+    u8 index = 1;
+    u32 offset = 0;
+
+    if (track >= 0)
+    {
+        u32 track_lba = GetFirstSectorOfTrack(track);
+        offset = (sector >= track_lba) ? (sector - track_lba) : (track_lba - sector);
+        index = GetTrackIndexFromLBA(track, sector);
+
+        if (GetTrackType(track) != GG_CDROM_AUDIO_TRACK)
+            adr_control |= 0x40;
+        if (IsPreEmphasisTrack(track))
+            adr_control |= 0x10;
+    }
+
+    GG_CdRomMSF relative;
+    GG_CdRomMSF absolute;
+
+    LbaToMsf(offset, &relative);
+    LbaToMsf(sector + 150, &absolute);
+
+    buffer[0] = adr_control;
+    buffer[1] = DecToBcd(track + 1);
+    buffer[2] = DecToBcd(index);
+    buffer[6] = 0;
+
+    if (IsMmi())
+    {
+        u8 captured_q[12];
+
+        if (ReadSubchannelQ(lba, captured_q))
+        {
+            memcpy(buffer, captured_q, 10);
+            return;
+        }
+
+        if (lba < 0)
+        {
+            LbaToMsf((u32)-(s64)lba, &relative);
+            LbaToMsf((u32)MAX((s64)lba + 150, 0LL), &absolute);
+            buffer[2] = 0;
+        }
+    }
+
+    buffer[3] = DecToBcd(relative.minutes);
+    buffer[4] = DecToBcd(relative.seconds);
+    buffer[5] = DecToBcd(relative.frames);
+    buffer[7] = DecToBcd(absolute.minutes);
+    buffer[8] = DecToBcd(absolute.seconds);
+    buffer[9] = DecToBcd(absolute.frames);
+}
+
 bool CdRomMedia::PreloadTrack(u32 track_number, u32 lba)
 {
     if (IsValidPointer(m_current_image))

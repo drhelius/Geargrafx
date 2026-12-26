@@ -42,6 +42,8 @@ INLINE const char* TrackTypeName(GG_CdRomTrackType type)
     return k_cdrom_track_type_name[type];
 }
 
+static const u32 k_cdrom_subcode_frames = 98;
+
 struct GG_CdRomMSF
 {
     u8 minutes;

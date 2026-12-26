@@ -37,8 +37,29 @@ INLINE void CdRom::Clock(u32 cycles)
 {
     m_scsi_controller->Clock(cycles);
 
-    if (unlikely(m_cdaudio_sample_clock != 0) && (m_core->GetMasterClockCycles() >= m_cdaudio_sample_clock))
+    if (unlikely(m_core->GetMasterClockCycles() >= m_next_event_clock))
+        RunEvents();
+}
+
+inline void CdRom::RunEvents()
+{
+    u64 now = m_core->GetMasterClockCycles();
+
+    if ((m_cdaudio_sample_clock != 0) && (now >= m_cdaudio_sample_clock))
         LatchCdAudioSample();
+
+    if (now >= m_subcode_clock)
+        SetSubcodeIRQ();
+
+    UpdateNextEvent();
+}
+
+inline void CdRom::UpdateNextEvent()
+{
+    m_next_event_clock = m_subcode_clock;
+
+    if (m_cdaudio_sample_clock != 0)
+        m_next_event_clock = MIN(m_next_event_clock, m_cdaudio_sample_clock);
 }
 
 INLINE void CdRom::SetIRQ(u8 value, u32 delay)
@@ -80,6 +101,7 @@ inline void CdRom::ArmCdAudioSample()
 
     u64 edge = ((m_core->GetMasterClockCycles() * k_cdaudio_channel_rate) / GG_MASTER_CLOCK_RATE) + 1;
     m_cdaudio_sample_clock = ((edge * GG_MASTER_CLOCK_RATE) + k_cdaudio_channel_rate - 1) / k_cdaudio_channel_rate;
+    UpdateNextEvent();
 }
 
 inline void CdRom::LatchCdAudioSample()
@@ -89,6 +111,15 @@ inline void CdRom::LatchCdAudioSample()
     m_cdaudio_sample_clock = 0;
     m_cdaudio_sample_toggle = IS_SET_BIT(edge, 0);
     m_cdaudio_sample = m_cdaudio_sample_toggle ? m_cdrom_audio->GetRightSample() : m_cdrom_audio->GetLeftSample();
+}
+
+inline void CdRom::SetSubcodeIRQ()
+{
+    u32 delay = (m_subcode_clock == 0) ? 0 : (u32)(m_core->GetMasterClockCycles() - m_subcode_clock);
+    m_subcode_clock = k_subcode_clock_none;
+
+    if (!m_laseractive->IsActive())
+        SetIRQ(CDROM_IRQ_SUBCODE, delay);
 }
 
 INLINE CdRom::CdRom_State* CdRom::GetState()

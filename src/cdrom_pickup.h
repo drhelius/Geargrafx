@@ -38,6 +38,7 @@ public:
     void FollowData(u32 lba, double sectors_left);
     void Hold(double sector);
     u32 ReadPosition(u32* lba);
+    u32 ReadSubcode(u32* sector, u32* index);
     bool IsMoving();
     void SaveState(std::ostream& stream);
     void LoadState(std::istream& stream);

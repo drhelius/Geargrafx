@@ -18,6 +18,8 @@
  */
 
 #include "cdrom.h"
+#include "cdrom_pickup.h"
+#include "cdrom_media.h"
 #include "scsi_controller.h"
 #include "huc6280.h"
 #include "memory.h"
@@ -26,10 +28,11 @@
 #include "media.h"
 #include "laseractive.h"
 
-CdRom::CdRom(CdRomAudio* cdrom_audio, ScsiController* scsi_controller, GeargrafxCore* core, LaserActive* laseractive)
+CdRom::CdRom(CdRomAudio* cdrom_audio, CdRomPickup* cdrom_pickup, ScsiController* scsi_controller, GeargrafxCore* core, LaserActive* laseractive)
 {
     m_core = core;
     m_cdrom_audio = cdrom_audio;
+    m_cdrom_pickup = cdrom_pickup;
     m_scsi_controller = scsi_controller;
     m_laseractive = laseractive;
     InitPointer(m_trace_logger);
@@ -43,6 +46,11 @@ CdRom::CdRom(CdRomAudio* cdrom_audio, ScsiController* scsi_controller, Geargrafx
     m_cdaudio_sample_toggle = true;
     m_cdaudio_sample = 0;
     m_cdaudio_sample_clock = 0;
+    m_subcode_clock = 0;
+    m_next_event_clock = 0;
+    m_subcode_sector = k_subcode_sector_none;
+    m_subcode_generation = 0;
+    memset(m_subcode_q, 0, sizeof(m_subcode_q));
     m_fader = 0;
     m_fader_enabled = false;
     m_fader_adpcm = false;
@@ -119,6 +127,11 @@ void CdRom::Reset()
     m_cdaudio_sample_toggle = true;
     m_cdaudio_sample = 0;
     m_cdaudio_sample_clock = 0;
+    m_subcode_clock = 0;
+    m_next_event_clock = 0;
+    m_subcode_sector = k_subcode_sector_none;
+    m_subcode_generation = 0;
+    memset(m_subcode_q, 0, sizeof(m_subcode_q));
     m_fader = 0;
     m_fader_enabled = false;
     m_fader_adpcm = false;
@@ -173,7 +186,7 @@ u8 CdRom::ReadRegister(u16 address)
             //Debug("CDROM Read BRAM Lock %02X", reg);
             m_bram_enabled = false;
             m_memory->UpdateBackupRam(m_bram_enabled);
-            return m_active_irqs | 0x10 | (m_cdaudio_sample_toggle ? 0x00 : 0x02);
+            return m_active_irqs | (m_laseractive->IsActive() ? CDROM_IRQ_SUBCODE : 0x00) | (m_cdaudio_sample_toggle ? 0x00 : 0x02);
         }
         case 0x04:
             // Reset
@@ -188,9 +201,11 @@ u8 CdRom::ReadRegister(u16 address)
             //Debug("CDROM Read Audio Sample MSB %02X", reg);
             return (u8)((m_cdaudio_sample >> 8) & 0xFF);
         case 0x07:
-            // Is BRAM Locked?
-            //Debug("CDROM Read Is BRAM Locked? %02X", reg);
-            return m_bram_enabled ? 0x80 : 0x00;
+            // Subcode
+            //Debug("CDROM Read Subcode %02X", reg);
+            if (m_laseractive->IsActive())
+                return m_bram_enabled ? 0x80 : 0x00;
+            return ReadSubcode();
         case 0x08:
         {
             // SCSI get data
@@ -297,6 +312,8 @@ void CdRom::WriteRegister(u16 address, u8 value)
             {
                 m_scsi_controller->SetSignal(ScsiController::SCSI_SIGNAL_RST);
                 m_active_irqs &= 0x8F;
+                m_subcode_clock = 0;
+                UpdateNextEvent();
                 AssertIRQ2();
             }
             else
@@ -336,6 +353,50 @@ void CdRom::WriteRegister(u16 address, u8 value)
     }
 }
 
+u8 CdRom::ReadSubcode()
+{
+    CdRomMedia* media = m_core->GetCDROMMedia();
+    ClearIRQ(CDROM_IRQ_SUBCODE);
+
+    if (!media->IsReady())
+    {
+        m_subcode_clock = k_subcode_clock_none;
+        UpdateNextEvent();
+        return 0x00;
+    }
+
+    u32 sector = 0;
+    u32 index = 0;
+    m_subcode_clock = m_core->GetMasterClockCycles() + m_cdrom_pickup->ReadSubcode(&sector, &index);
+    UpdateNextEvent();
+
+    if (m_cdrom_pickup->IsMoving())
+        return 0x00;
+
+    if (index < 2)
+        return (index == 0) ? 0x1F : 0xFD;
+
+    if ((sector != m_subcode_sector) || (media->GetMediaGeneration() != m_subcode_generation))
+    {
+        media->GetSubchannelQ((s32)sector, m_subcode_q);
+        u16 crc = 0;
+
+        for (int i = 0; i < 80; i++)
+        {
+            bool bit = IS_SET_BIT(m_subcode_q[i >> 3], 7 - (i & 7)) != IS_SET_BIT(crc, 15);
+            crc = (u16)((crc << 1) ^ (bit ? 0x1021 : 0x0000));
+        }
+
+        m_subcode_q[10] = (u8)(~crc >> 8);
+        m_subcode_q[11] = (u8)~crc;
+        m_subcode_sector = sector;
+        m_subcode_generation = media->GetMediaGeneration();
+    }
+
+    index -= 2;
+    return IS_SET_BIT(m_subcode_q[index >> 3], 7 - (index & 7)) ? 0x40 : 0x00;
+}
+
 void CdRom::SaveState(std::ostream& stream)
 {
     using namespace std;
@@ -347,6 +408,7 @@ void CdRom::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample_toggle), sizeof(m_cdaudio_sample_toggle));
     stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample), sizeof(m_cdaudio_sample));
     stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample_clock), sizeof(m_cdaudio_sample_clock));
+    stream.write(reinterpret_cast<const char*> (&m_subcode_clock), sizeof(m_subcode_clock));
     stream.write(reinterpret_cast<const char*> (&m_fader), sizeof(m_fader));
     stream.write(reinterpret_cast<const char*> (&m_fader_enabled), sizeof(m_fader_enabled));
     stream.write(reinterpret_cast<const char*> (&m_fader_adpcm), sizeof(m_fader_adpcm));
@@ -367,7 +429,15 @@ void CdRom::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_cdaudio_sample), sizeof(m_cdaudio_sample));
     stream.read(reinterpret_cast<char*> (&m_cdaudio_sample_clock), sizeof(m_cdaudio_sample_clock));
     if (version < 46)
+    {
         m_cdaudio_sample_clock = 0;
+        m_subcode_clock = 0;
+    }
+    else
+        stream.read(reinterpret_cast<char*> (&m_subcode_clock), sizeof(m_subcode_clock));
+
+    m_subcode_sector = k_subcode_sector_none;
+    UpdateNextEvent();
 
     stream.read(reinterpret_cast<char*> (&m_fader), sizeof(m_fader));
     stream.read(reinterpret_cast<char*> (&m_fader_enabled), sizeof(m_fader_enabled));

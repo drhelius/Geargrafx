@@ -207,6 +207,18 @@ u32 CdRomPickup::ReadPosition(u32* lba)
     return (u32)((double)(clock - now) + ((frame - position) * k_pickup_sector_cycles));
 }
 
+u32 CdRomPickup::ReadSubcode(u32* sector, u32* index)
+{
+    u64 now = GetClock();
+    double position = (now < m_clock) ? ((double)now / k_pickup_sector_cycles) : Position(now);
+    double whole = floor(position);
+    double frame = (position - whole) * k_cdrom_subcode_frames;
+
+    *sector = (u32)MAX(whole + 1.0, 0.0);
+    *index = MIN((u32)frame, k_cdrom_subcode_frames - 1);
+    return (u32)(((double)(*index + 1) - frame) * k_pickup_sector_cycles / k_cdrom_subcode_frames) + 1;
+}
+
 bool CdRomPickup::IsMoving()
 {
     return GetClock() < m_clock;

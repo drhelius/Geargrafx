@@ -69,6 +69,7 @@ public:
     bool ReadSector(u32 lba, u8* buffer);
     bool ReadSamples(u32 lba, u32 offset, s16* buffer, u32 count);
     bool ReadSubchannelQ(s32 lba, u8* buffer);
+    void GetSubchannelQ(s32 lba, u8* buffer);
     u32 SectorTransferCycles();
     u32 GetFirstSectorOfTrack(u8 track);
     s32 GetTrackFromLBA(u32 lba);
