@@ -697,6 +697,7 @@ void HuC6270::LineEvent()
 
             if (!m_burst_mode)
                 m_latched_cr = HUC6270_VAR_CR;
+            m_latched_mwr = (m_latched_mwr & ~0x0080) | (m_register[HUC6270_REG_MWR] & 0x0080);
             m_bg_scroll_y_reload = m_bg_scroll_y_update_pending;
             break;
         case HuC6270_EVENT_CLEAR:
