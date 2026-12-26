@@ -1929,15 +1929,15 @@ json DebugAdapter::GetADPCMStatus()
     // State
     status["playing"] = *adpcm_state->PLAYING;
 
-    ss << std::setw(4) << *adpcm_state->READ_ADDRESS;
+    ss << std::setw(4) << (*adpcm_state->READ_POINTER >> 1);
     status["read_address"] = ss.str();
     ss.str("");
 
-    ss << std::setw(4) << *adpcm_state->WRITE_ADDRESS;
+    ss << std::setw(4) << (*adpcm_state->WRITE_POINTER >> 1);
     status["write_address"] = ss.str();
     ss.str("");
 
-    status["length"] = *adpcm_state->LENGTH;
+    status["length"] = (*adpcm_state->LENGTH >> 1);
 
     float frequency = (float)((adpcm->GetClockSpeed() / (16 - (*adpcm_state->SAMPLE_RATE & 0x0F))) / 1000.0);
     status["frequency_khz"] = frequency;

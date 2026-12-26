@@ -40,8 +40,8 @@ Adpcm::Adpcm()
     m_state.PLAYING = &m_playing;
     m_state.SAMPLE_RATE = &m_sample_rate;
     m_state.ADDRESS = &m_address;
-    m_state.READ_ADDRESS = &m_read_address;
-    m_state.WRITE_ADDRESS = &m_write_address;
+    m_state.READ_POINTER = &m_read_pointer;
+    m_state.WRITE_POINTER = &m_write_pointer;
     m_state.LENGTH = &m_length;
     m_state.FRAME_SAMPLES = &m_frame_samples;
     m_state.BUFFER = m_buffer;
@@ -58,14 +58,13 @@ void Adpcm::Init(GeargrafxCore* core, CdRom* cdrom, ScsiController* scsi_control
     m_cdrom = cdrom;
     m_scsi_controller = scsi_controller;
     ComputeDeltaLUT();
-    ComputeLatencyLUTs();
     Reset();
 }
 
 void Adpcm::SetClockSpeed(float clock_speed)
 {
     m_clock_speed = clock_speed;
-    m_cycles_per_sample = CalculateCyclesPerSample(m_sample_rate & 0x0F);
+    m_cycles_per_slot = CalculateCyclesPerSlot();
 }
 
 float Adpcm::GetClockSpeed() const
@@ -87,30 +86,19 @@ void Adpcm::LogAdpcmEvent(u8 event, u16 reg, u8 value, u16 address)
     e.adpcm.reg = (u8)(reg & 0xFF);
     e.adpcm.value = value;
     e.adpcm.address = address;
-    e.adpcm.length = m_length;
+    e.adpcm.length = m_length >> 1;
     e.adpcm.clock_speed = m_clock_speed;
     bool playing = m_playing;
-    bool play_pending = m_play_pending;
+    bool play_pending = IS_SET_BIT(m_control, 5) && !m_playing && !(IS_SET_BIT(m_control, 6) && m_end_irq);
     bool half_irq = m_half_irq;
     bool end_irq = m_end_irq;
-    if (event == TRACE_ADPCM_READ_COMPLETE)
-        e.adpcm.address = (u16)(m_read_address - 1);
-    else if (event == TRACE_ADPCM_WRITE_COMPLETE)
-        e.adpcm.address = (u16)(m_write_address - 1);
-    else if (event == TRACE_ADPCM_PLAY_START)
+    if (event == TRACE_ADPCM_PLAY_START)
     {
-        if (IS_SET_BIT(m_control, 7) &&
-            (!IS_SET_BIT(m_control, 5) || m_playing))
-            return;
         playing = true;
         play_pending = false;
     }
     else if (event == TRACE_ADPCM_PLAY_STOP)
     {
-        bool active = IS_SET_BIT(m_control, 7) ?
-            (!IS_SET_BIT(m_control, 5) && m_playing) : (m_playing || m_play_pending);
-        if (!active)
-            return;
         playing = false;
         play_pending = false;
     }
@@ -143,25 +131,29 @@ void Adpcm::Reset()
 {
     m_read_value = 0;
     m_write_value = 0;
+    m_read_state = ADPCM_READ_IDLE;
+    m_write_state = ADPCM_WRITE_IDLE;
     m_read_cycles = 0;
     m_write_cycles = 0;
-    m_read_address = 0;
-    m_write_address = 0;
+    m_read_pointer = 0;
+    m_write_pointer = 0;
     m_address = 0;
-    m_sample_rate = 0xF;
-    m_cycles_per_sample = CalculateCyclesPerSample(m_sample_rate);
+    m_sample_rate = 0;
+    m_cycles_per_slot = CalculateCyclesPerSlot();
+    m_slot_cycles = 0;
+    m_prescaler = 0;
+    m_divider = k_adpcm_slots_per_period;
     m_control = 0;
     m_dma = 0;
-    m_dma_cycles = 0;
+    m_dma_idle_slots = 0;
     m_end_irq = false;
     m_half_irq = false;
     m_playing = false;
-    m_play_pending = false;
-    m_nibble_toggle = false;
+    m_running = false;
+    m_stopped_periods = 2;
     m_length = 0;
     m_sample = 2048;
     m_step_index = 0;
-    m_adpcm_cycle_counter = 0;
     m_buffer_index = 0;
     m_frame_samples = 0;
     m_filter_state = 0.0f;
@@ -203,36 +195,6 @@ void Adpcm::ComputeDeltaLUT()
     }
 }
 
-void Adpcm::ComputeLatencyLUTs()
-{
-    for(int i = 0; i < 36; ++i)
-    {
-        m_read_latency[i] = ComputeLatency(i, true);
-        m_write_latency[i] = ComputeLatency(i, false);
-    }
-}
-
-u8 Adpcm::ComputeLatency(int offset, bool read)
-{
-    for(int d = 1; d <= 36; d++)
-    {
-        int slot = ((offset + d) / 9) & 0x03;  // 0=refresh, 1=write, 2=write, 3=read
-
-        if(read)
-        {
-            if(slot == 3)
-                return d;
-        }
-        else
-        {
-            if(slot == 1 || slot == 2)
-                return d;
-        }
-    }
-
-    return 36;
-}
-
 void Adpcm::SaveState(std::ostream& stream)
 {
     using namespace std;
@@ -240,25 +202,28 @@ void Adpcm::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (m_adpcm_ram), sizeof(m_adpcm_ram));
     stream.write(reinterpret_cast<const char*> (&m_read_value), sizeof(m_read_value));
     stream.write(reinterpret_cast<const char*> (&m_write_value), sizeof(m_write_value));
+    stream.write(reinterpret_cast<const char*> (&m_read_state), sizeof(m_read_state));
+    stream.write(reinterpret_cast<const char*> (&m_write_state), sizeof(m_write_state));
     stream.write(reinterpret_cast<const char*> (&m_read_cycles), sizeof(m_read_cycles));
     stream.write(reinterpret_cast<const char*> (&m_write_cycles), sizeof(m_write_cycles));
-    stream.write(reinterpret_cast<const char*> (&m_read_address), sizeof(m_read_address));
-    stream.write(reinterpret_cast<const char*> (&m_write_address), sizeof(m_write_address));
+    stream.write(reinterpret_cast<const char*> (&m_read_pointer), sizeof(m_read_pointer));
+    stream.write(reinterpret_cast<const char*> (&m_write_pointer), sizeof(m_write_pointer));
     stream.write(reinterpret_cast<const char*> (&m_address), sizeof(m_address));
     stream.write(reinterpret_cast<const char*> (&m_sample_rate), sizeof(m_sample_rate));
-    stream.write(reinterpret_cast<const char*> (&m_cycles_per_sample), sizeof(m_cycles_per_sample));
+    stream.write(reinterpret_cast<const char*> (&m_slot_cycles), sizeof(m_slot_cycles));
+    stream.write(reinterpret_cast<const char*> (&m_prescaler), sizeof(m_prescaler));
+    stream.write(reinterpret_cast<const char*> (&m_divider), sizeof(m_divider));
     stream.write(reinterpret_cast<const char*> (&m_control), sizeof(m_control));
     stream.write(reinterpret_cast<const char*> (&m_dma), sizeof(m_dma));
-    stream.write(reinterpret_cast<const char*> (&m_dma_cycles), sizeof(m_dma_cycles));
+    stream.write(reinterpret_cast<const char*> (&m_dma_idle_slots), sizeof(m_dma_idle_slots));
     stream.write(reinterpret_cast<const char*> (&m_end_irq), sizeof(m_end_irq));
     stream.write(reinterpret_cast<const char*> (&m_half_irq), sizeof(m_half_irq));
     stream.write(reinterpret_cast<const char*> (&m_playing), sizeof(m_playing));
-    stream.write(reinterpret_cast<const char*> (&m_play_pending), sizeof(m_play_pending));
-    stream.write(reinterpret_cast<const char*> (&m_nibble_toggle), sizeof(m_nibble_toggle));
+    stream.write(reinterpret_cast<const char*> (&m_running), sizeof(m_running));
+    stream.write(reinterpret_cast<const char*> (&m_stopped_periods), sizeof(m_stopped_periods));
     stream.write(reinterpret_cast<const char*> (&m_length), sizeof(m_length));
     stream.write(reinterpret_cast<const char*> (&m_sample), sizeof(m_sample));
     stream.write(reinterpret_cast<const char*> (&m_step_index), sizeof(m_step_index));
-    stream.write(reinterpret_cast<const char*> (&m_adpcm_cycle_counter), sizeof(m_adpcm_cycle_counter));
     stream.write(reinterpret_cast<const char*> (&m_frame_samples), sizeof(m_frame_samples));
     stream.write(reinterpret_cast<const char*> (&m_filter_state), sizeof(m_filter_state));
     stream.write(reinterpret_cast<const char*> (&m_dc_prev_x), sizeof(m_dc_prev_x));
@@ -271,40 +236,45 @@ void Adpcm::LoadState(std::istream& stream, int version)
     using namespace std;
 
     stream.read(reinterpret_cast<char*> (m_adpcm_ram), sizeof(m_adpcm_ram));
-    stream.read(reinterpret_cast<char*> (&m_read_value), sizeof(m_read_value));
-    stream.read(reinterpret_cast<char*> (&m_write_value), sizeof(m_write_value));
-    stream.read(reinterpret_cast<char*> (&m_read_cycles), sizeof(m_read_cycles));
-    stream.read(reinterpret_cast<char*> (&m_write_cycles), sizeof(m_write_cycles));
-    stream.read(reinterpret_cast<char*> (&m_read_address), sizeof(m_read_address));
-    stream.read(reinterpret_cast<char*> (&m_write_address), sizeof(m_write_address));
-    stream.read(reinterpret_cast<char*> (&m_address), sizeof(m_address));
-
-    if (version < 42)
+    if (version >= 46)
     {
-        u32 samples_left = 0;
-        stream.read(reinterpret_cast<char*> (&samples_left), sizeof(samples_left));
+        stream.read(reinterpret_cast<char*> (&m_read_value), sizeof(m_read_value));
+        stream.read(reinterpret_cast<char*> (&m_write_value), sizeof(m_write_value));
+        stream.read(reinterpret_cast<char*> (&m_read_state), sizeof(m_read_state));
+        stream.read(reinterpret_cast<char*> (&m_write_state), sizeof(m_write_state));
+        stream.read(reinterpret_cast<char*> (&m_read_cycles), sizeof(m_read_cycles));
+        stream.read(reinterpret_cast<char*> (&m_write_cycles), sizeof(m_write_cycles));
+        stream.read(reinterpret_cast<char*> (&m_read_pointer), sizeof(m_read_pointer));
+        stream.read(reinterpret_cast<char*> (&m_write_pointer), sizeof(m_write_pointer));
+        stream.read(reinterpret_cast<char*> (&m_address), sizeof(m_address));
+        stream.read(reinterpret_cast<char*> (&m_sample_rate), sizeof(m_sample_rate));
+        stream.read(reinterpret_cast<char*> (&m_slot_cycles), sizeof(m_slot_cycles));
+        stream.read(reinterpret_cast<char*> (&m_prescaler), sizeof(m_prescaler));
+        stream.read(reinterpret_cast<char*> (&m_divider), sizeof(m_divider));
+        stream.read(reinterpret_cast<char*> (&m_control), sizeof(m_control));
+        stream.read(reinterpret_cast<char*> (&m_dma), sizeof(m_dma));
+        stream.read(reinterpret_cast<char*> (&m_dma_idle_slots), sizeof(m_dma_idle_slots));
+        stream.read(reinterpret_cast<char*> (&m_end_irq), sizeof(m_end_irq));
+        stream.read(reinterpret_cast<char*> (&m_half_irq), sizeof(m_half_irq));
+        stream.read(reinterpret_cast<char*> (&m_playing), sizeof(m_playing));
+        stream.read(reinterpret_cast<char*> (&m_running), sizeof(m_running));
+        stream.read(reinterpret_cast<char*> (&m_stopped_periods), sizeof(m_stopped_periods));
+        stream.read(reinterpret_cast<char*> (&m_length), sizeof(m_length));
+        stream.read(reinterpret_cast<char*> (&m_sample), sizeof(m_sample));
+        stream.read(reinterpret_cast<char*> (&m_step_index), sizeof(m_step_index));
     }
+    else
+        LoadOldState(stream, version);
 
-    stream.read(reinterpret_cast<char*> (&m_sample_rate), sizeof(m_sample_rate));
-    stream.read(reinterpret_cast<char*> (&m_cycles_per_sample), sizeof(m_cycles_per_sample));
-    stream.read(reinterpret_cast<char*> (&m_control), sizeof(m_control));
-    stream.read(reinterpret_cast<char*> (&m_dma), sizeof(m_dma));
-    stream.read(reinterpret_cast<char*> (&m_dma_cycles), sizeof(m_dma_cycles));
-    stream.read(reinterpret_cast<char*> (&m_end_irq), sizeof(m_end_irq));
-    stream.read(reinterpret_cast<char*> (&m_half_irq), sizeof(m_half_irq));
-    stream.read(reinterpret_cast<char*> (&m_playing), sizeof(m_playing));
-    stream.read(reinterpret_cast<char*> (&m_play_pending), sizeof(m_play_pending));
-    stream.read(reinterpret_cast<char*> (&m_nibble_toggle), sizeof(m_nibble_toggle));
-    stream.read(reinterpret_cast<char*> (&m_length), sizeof(m_length));
-    stream.read(reinterpret_cast<char*> (&m_sample), sizeof(m_sample));
-    stream.read(reinterpret_cast<char*> (&m_step_index), sizeof(m_step_index));
+    m_read_state = MIN(m_read_state, (u8)ADPCM_READ_END);
+    m_write_state = MIN(m_write_state, (u8)ADPCM_WRITE_DMA);
+    m_read_pointer &= k_adpcm_pointer_mask;
+    m_write_pointer &= k_adpcm_pointer_mask;
+    m_length &= k_adpcm_length_mask;
+    m_slot_cycles = CLAMP(m_slot_cycles, 0, m_cycles_per_slot);
+    m_prescaler &= 0x0F;
+    m_divider = CLAMP(m_divider, 1, k_adpcm_slots_per_period);
     m_step_index = MIN(m_step_index, 48);
-    stream.read(reinterpret_cast<char*> (&m_adpcm_cycle_counter), sizeof(m_adpcm_cycle_counter));
-
-    m_cycles_per_sample = CalculateCyclesPerSample(m_sample_rate & 0x0F);
-
-    if (version < 37)
-        m_adpcm_cycle_counter *= 65536;
 
     if (version < 32)
     {
@@ -341,4 +311,62 @@ void Adpcm::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_dc_prev_x), sizeof(m_dc_prev_x));
     stream.read(reinterpret_cast<char*> (&m_dc_prev_y), sizeof(m_dc_prev_y));
     stream.read(reinterpret_cast<char*> (&m_gain_smooth), sizeof(m_gain_smooth));
+}
+
+void Adpcm::LoadOldState(std::istream& stream, int version)
+{
+    using namespace std;
+
+    s32 read_cycles = 0;
+    s32 write_cycles = 0;
+    u16 read_address = 0;
+    u16 write_address = 0;
+    s32 cycles_per_sample = 0;
+    s32 dma_cycles = 0;
+    bool play_pending = false;
+    bool nibble_toggle = false;
+    s32 cycle_counter = 0;
+
+    stream.read(reinterpret_cast<char*> (&m_read_value), sizeof(m_read_value));
+    stream.read(reinterpret_cast<char*> (&m_write_value), sizeof(m_write_value));
+    stream.read(reinterpret_cast<char*> (&read_cycles), sizeof(read_cycles));
+    stream.read(reinterpret_cast<char*> (&write_cycles), sizeof(write_cycles));
+    stream.read(reinterpret_cast<char*> (&read_address), sizeof(read_address));
+    stream.read(reinterpret_cast<char*> (&write_address), sizeof(write_address));
+    stream.read(reinterpret_cast<char*> (&m_address), sizeof(m_address));
+
+    if (version < 42)
+    {
+        u32 samples_left = 0;
+        stream.read(reinterpret_cast<char*> (&samples_left), sizeof(samples_left));
+    }
+
+    stream.read(reinterpret_cast<char*> (&m_sample_rate), sizeof(m_sample_rate));
+    stream.read(reinterpret_cast<char*> (&cycles_per_sample), sizeof(cycles_per_sample));
+    stream.read(reinterpret_cast<char*> (&m_control), sizeof(m_control));
+    stream.read(reinterpret_cast<char*> (&m_dma), sizeof(m_dma));
+    stream.read(reinterpret_cast<char*> (&dma_cycles), sizeof(dma_cycles));
+    stream.read(reinterpret_cast<char*> (&m_end_irq), sizeof(m_end_irq));
+    stream.read(reinterpret_cast<char*> (&m_half_irq), sizeof(m_half_irq));
+    stream.read(reinterpret_cast<char*> (&m_playing), sizeof(m_playing));
+    stream.read(reinterpret_cast<char*> (&play_pending), sizeof(play_pending));
+    stream.read(reinterpret_cast<char*> (&nibble_toggle), sizeof(nibble_toggle));
+    stream.read(reinterpret_cast<char*> (&m_length), sizeof(m_length));
+    stream.read(reinterpret_cast<char*> (&m_sample), sizeof(m_sample));
+    stream.read(reinterpret_cast<char*> (&m_step_index), sizeof(m_step_index));
+    stream.read(reinterpret_cast<char*> (&cycle_counter), sizeof(cycle_counter));
+
+    m_read_pointer = (read_address << 1) | (nibble_toggle ? 1 : 0);
+    m_write_pointer = write_address << 1;
+    m_length = (m_length << 1) - ((nibble_toggle && (m_length > 0)) ? 1 : 0);
+    m_read_state = (read_cycles > 0) ? ADPCM_READ_HIGH : ADPCM_READ_IDLE;
+    m_write_state = (write_cycles > 0) ? ADPCM_WRITE_CPU : ADPCM_WRITE_IDLE;
+    m_read_cycles = 0;
+    m_write_cycles = 0;
+    m_slot_cycles = 0;
+    m_prescaler = 0;
+    m_divider = k_adpcm_slots_per_period;
+    m_dma_idle_slots = 0;
+    m_running = m_playing || play_pending;
+    m_stopped_periods = m_playing ? 0 : 2;
 }

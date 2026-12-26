@@ -141,6 +141,7 @@ public:
     void ClearSignal(u16 signals);
     bool IsSignalSet(ScsiSignal signal);
     void AutoAck();
+    u8 TransferData();
     void StartSelection();
     void StartStatus(ScsiStatus status, u8 length = 1);
     void StartCheckCondition(ScsiSense sense);

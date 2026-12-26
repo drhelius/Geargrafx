@@ -202,6 +202,16 @@ INLINE void ScsiController::AutoAck()
     }
 }
 
+INLINE u8 ScsiController::TransferData()
+{
+    u8 value = ReadData();
+    SetSignal(SCSI_SIGNAL_ACK);
+    UpdateScsi();
+    ClearSignal(SCSI_SIGNAL_ACK);
+    UpdateScsi();
+    return value;
+}
+
 INLINE bool ScsiController::IsDataReady()
 {
     return ((m_data_buffer.size() > 0) && (m_data_buffer_offset < m_data_buffer.size()));

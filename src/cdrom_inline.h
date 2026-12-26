@@ -38,7 +38,7 @@ INLINE void CdRom::Clock(u32 cycles)
     m_scsi_controller->Clock(cycles);
 }
 
-INLINE void CdRom::SetIRQ(u8 value)
+INLINE void CdRom::SetIRQ(u8 value, u32 delay)
 {
     if (m_active_irqs & value)
         return;
@@ -47,7 +47,9 @@ INLINE void CdRom::SetIRQ(u8 value)
 
     TraceCdRomEvent(TRACE_CDROM_IRQ_SET, value);
 
+    m_huc6280->SetEventDelay(delay);
     AssertIRQ2();
+    m_huc6280->SetEventDelay(0);
 }
 
 INLINE void CdRom::ClearIRQ(u8 value)
@@ -92,6 +94,11 @@ INLINE CdRom::CdRom_State* CdRom::GetState()
 INLINE bool CdRom::IsFaderEnabled(bool adpcm)
 {
     return (m_fader_enabled && (m_fader_adpcm == adpcm));
+}
+
+INLINE bool CdRom::IsAdpcmPointerTest()
+{
+    return IS_SET_BIT(m_fader, 7);
 }
 
 INLINE double CdRom::GetFaderValue()

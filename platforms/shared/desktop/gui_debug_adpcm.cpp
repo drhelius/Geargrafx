@@ -124,13 +124,13 @@ void gui_debug_window_adpcm(void)
     ImGui::TextColored(*adpcm_state->PLAYING ? green : gray, "%s", *adpcm_state->PLAYING ? "YES " : "NO");
 
     ImGui::TextColored(violet, "READ ADDR "); ImGui::SameLine();
-    ImGui::TextColored(white, "$%04X", *adpcm_state->READ_ADDRESS);
+    ImGui::TextColored(white, "$%04X", (*adpcm_state->READ_POINTER >> 1));
 
     ImGui::TextColored(violet, "WRITE ADDR"); ImGui::SameLine();
-    ImGui::TextColored(white, "$%04X", *adpcm_state->WRITE_ADDRESS);
+    ImGui::TextColored(white, "$%04X", (*adpcm_state->WRITE_POINTER >> 1));
 
     ImGui::TextColored(violet, "LENGTH"); ImGui::SameLine();
-    ImGui::TextColored(white, "%d", *adpcm_state->LENGTH);
+    ImGui::TextColored(white, "%d", (*adpcm_state->LENGTH >> 1));
 
     float frequency = (float)((emu_get_core()->GetAdpcm()->GetClockSpeed() / (16 - (*adpcm_state->SAMPLE_RATE & 0x0F))) / 1000.0);
     ImGui::TextColored(violet, "FREQUENCY"); ImGui::SameLine();

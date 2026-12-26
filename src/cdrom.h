@@ -61,9 +61,10 @@ public:
     void Clock(u32 cycles);
     u8 ReadRegister(u16 address);
     void WriteRegister(u16 address, u8 value);
-    void SetIRQ(u8 value);
+    void SetIRQ(u8 value, u32 delay = 0);
     void ClearIRQ(u8 value);
     bool IsFaderEnabled(bool adpcm);
+    bool IsAdpcmPointerTest();
     double GetFaderValue();
     CdRom_State* GetState();
     void SetTraceLogger(TraceLogger* trace_logger);

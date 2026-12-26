@@ -32,6 +32,21 @@ class TraceLogger;
 class Adpcm
 {
 public:
+    enum Adpcm_Read_State
+    {
+        ADPCM_READ_IDLE,
+        ADPCM_READ_HIGH,
+        ADPCM_READ_LOW,
+        ADPCM_READ_END
+    };
+
+    enum Adpcm_Write_State
+    {
+        ADPCM_WRITE_IDLE,
+        ADPCM_WRITE_CPU,
+        ADPCM_WRITE_DMA
+    };
+
     struct Adpcm_State
     {
         u8* CONTROL;
@@ -41,8 +56,8 @@ public:
         bool* PLAYING;
         u8* SAMPLE_RATE;
         u16* ADDRESS;
-        u16* READ_ADDRESS;
-        u16* WRITE_ADDRESS;
+        u32* READ_POINTER;
+        u32* WRITE_POINTER;
         u32* LENGTH;
         s32* FRAME_SAMPLES;
         s16* BUFFER;
@@ -69,21 +84,25 @@ public:
     float GetClockSpeed() const;
 
 private:
+    void LoadOldState(std::istream& stream, int version);
     void ComputeDeltaLUT();
-    void ComputeLatencyLUTs();
-    u8 ComputeLatency(int offset, bool read);
-    u32 CalculateCyclesPerSample(u8 sample_rate);
-    u32 NextSlotCycles(bool read);
-    void UpdateReadWriteEvents(u32 cycles);
-    void UpdateDMA(u32 cycles);
-    void RunAdpcm(u32 cycles);
+    s32 CalculateCyclesPerSlot();
+    void ResetCounters();
+    void RunSlot();
+    void RunPeriod();
+    void UpdateRead();
+    void UpdateWrite();
+    void UpdateDMA();
+    void UpdateLength(bool write);
+    u8 ReadNibble();
+    void WriteNibble(u8 value);
+    u32 NextPointer(u32 pointer);
+    void DecodeNibble(u8 nibble);
     void WriteControl(u8 value);
     void SetEndIRQ(bool asserted);
     void SetHalfIRQ(bool asserted);
     void TraceAdpcmEvent(u8 event, u16 reg = 0, u8 value = 0, u16 address = 0);
     void LogAdpcmEvent(u8 event, u16 reg, u8 value, u16 address);
-    bool CheckReset();
-    void CheckLength();
 
 private:
     GeargrafxCore* m_core;
@@ -93,30 +112,32 @@ private:
     Adpcm_State m_state;
     s16 m_step_delta[49 * 8] = {};
     u8 m_adpcm_ram[0x10000] = {};
-    u8 m_read_latency[36] = {};
-    u8 m_write_latency[36] = {};
     u8 m_read_value;
     u8 m_write_value;
+    u8 m_read_state;
+    u8 m_write_state;
     s32 m_read_cycles;
     s32 m_write_cycles;
-    u16 m_read_address;
-    u16 m_write_address;
+    u32 m_read_pointer;
+    u32 m_write_pointer;
     u16 m_address;
     float m_clock_speed;
     u8 m_sample_rate;
-    s32 m_cycles_per_sample;
+    s32 m_cycles_per_slot;
+    s32 m_slot_cycles;
+    u8 m_prescaler;
+    u8 m_divider;
     u8 m_control;
     u8 m_dma;
-    s32 m_dma_cycles;
+    u8 m_dma_idle_slots;
     bool m_end_irq;
     bool m_half_irq;
     bool m_playing;
-    bool m_play_pending;
-    bool m_nibble_toggle;
+    bool m_running;
+    u8 m_stopped_periods;
     u32 m_length;
     s16 m_sample;
     u8 m_step_index;
-    s32 m_adpcm_cycle_counter;
     s32 m_buffer_index;
     s32 m_frame_samples;
     s16 m_buffer[GG_AUDIO_BUFFER_SIZE] = {};
@@ -126,6 +147,14 @@ private:
     float m_gain_smooth;
 };
 
+static const u32 k_adpcm_pointer_mask = 0x1FFFF;
+static const u32 k_adpcm_length_mask = 0x3FFFF;
+static const s32 k_adpcm_slots_per_period = 18;
+static const u8 k_adpcm_dma_idle_slots = 14;
+static const s32 k_adpcm_read_cycles = 9;
+static const s32 k_adpcm_read_end_cycles = 7;
+static const s32 k_adpcm_read_busy_cycles = 2;
+static const s32 k_adpcm_write_cycles = 26;
 static const s16 k_adpcm_index_shift[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
 
 #include "adpcm_inline.h"
