@@ -201,6 +201,8 @@ void Memory::Reset()
 
 void Memory::ReloadMemoryMap()
 {
+    bool arcade_card = m_media->IsCDROM() && m_media->IsArcadeCard();
+
     // 0x00 - 0x7F
     for (int i = 0x00; i <= 0x7F; i++)
     {
@@ -209,6 +211,12 @@ void Memory::ReloadMemoryMap()
         {
             m_memory_map_write[i] = true;
             m_memory_map[i] = &m_card_ram[((i - m_card_ram_start) * 0x2000) % m_card_ram_size];
+        }
+        // Unused
+        else if (arcade_card && (i >= 0x20))
+        {
+            m_memory_map_write[i] = false;
+            m_memory_map[i] = m_unused_memory;
         }
         // ROM
         else
@@ -656,6 +664,9 @@ Memory::MemoryBankType Memory::GetBankType(u8 bank)
 
         if (bank >= 0x40 && m_media->IsLaserActive())
             return (bank >= 0x68 && m_memory_map_write[bank]) ? MEMORY_BANK_TYPE_CARD_RAM : MEMORY_BANK_TYPE_UNUSED;
+
+        if (bank >= 0x20 && !card_ram && m_media->IsArcadeCard())
+            return MEMORY_BANK_TYPE_UNUSED;
 
         return card_ram ? MEMORY_BANK_TYPE_CARD_RAM : MEMORY_BANK_TYPE_BIOS;
     }
