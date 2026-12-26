@@ -27,11 +27,7 @@ These MCP Bundles (`.mcpb`) package Geargrafx with its MCP server configuration 
       <td><a href="https://github.com/drhelius/Geargrafx/releases/download/1.9.0/Geargrafx-1.9.0-mcpb-windows-arm64.mcpb">Geargrafx-1.9.0-mcpb-windows-arm64.mcpb</a></td>
     </tr>
     <tr>
-      <td rowspan="2"><strong>macOS</strong></td>
-      <td>x64</td>
-      <td><a href="https://github.com/drhelius/Geargrafx/releases/download/1.9.0/Geargrafx-1.9.0-mcpb-macos-x64.mcpb">Geargrafx-1.9.0-mcpb-macos-x64.mcpb</a></td>
-    </tr>
-    <tr>
+      <td><strong>macOS</strong></td>
       <td>ARM64</td>
       <td><a href="https://github.com/drhelius/Geargrafx/releases/download/1.9.0/Geargrafx-1.9.0-mcpb-macos-arm64.mcpb">Geargrafx-1.9.0-mcpb-macos-arm64.mcpb</a></td>
     </tr>
