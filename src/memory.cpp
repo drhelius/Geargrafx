@@ -452,7 +452,7 @@ void Memory::EndBlockRead(u16 address)
     }
 }
 
-void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left)
+void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left, s32 paired_read)
 {
     u16 offset = address & 0x1FFF;
 
@@ -508,7 +508,10 @@ void Memory::WriteHardware(u16 address, u8 value, u32 cycles_left)
             if (m_media->IsCDROMHardwareEnabled())
             {
                 if (IsValidPointer(m_current_mapper) && (offset >= 0x1A00))
-                    m_current_mapper->WriteHardware(offset, value);
+                {
+                    if ((paired_read < 0) || !IsArcadeCardWriteLost(address, paired_read))
+                        m_current_mapper->WriteHardware(offset, value);
+                }
                 else
                     m_cdrom->WriteRegister(offset, value);
             }

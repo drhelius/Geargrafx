@@ -201,7 +201,7 @@ INLINE void Memory::ApplyRamCheats()
     }
 }
 
-INLINE void Memory::Write(u16 address, u8 value, u32 cycles_left)
+INLINE void Memory::Write(u16 address, u8 value, u32 cycles_left, s32 paired_read)
 {
 #if defined(GG_TESTING)
     m_test_memory[address] = value;
@@ -219,7 +219,8 @@ INLINE void Memory::Write(u16 address, u8 value, u32 cycles_left)
 
     if (IsValidPointer(m_current_mapper) && bank < 0x80)
     {
-        m_current_mapper->Write(bank, offset, value);
+        if ((paired_read < 0) || !IsArcadeCardWriteLost(address, paired_read))
+            m_current_mapper->Write(bank, offset, value);
     }
     else if (bank == 0xF7)
     {
@@ -232,7 +233,20 @@ INLINE void Memory::Write(u16 address, u8 value, u32 cycles_left)
             m_memory_map[bank][offset] = value;
     }
     else
-        WriteHardware(address, value, cycles_left);
+        WriteHardware(address, value, cycles_left, paired_read);
+}
+
+INLINE bool Memory::IsArcadeCardData(u16 address)
+{
+    u8 bank = m_mpr[address >> 13];
+
+    return (bank == 0xFF) ? ((address & 0x1FCE) == 0x1A00) : ((bank >= 0x40) && (bank <= 0x43));
+}
+
+INLINE bool Memory::IsArcadeCardWriteLost(u16 address, s32 paired_read)
+{
+    return IsArcadeCardData(address) && (m_current_mapper == m_arcade_card_mapper) && m_huc6280->IsHighSpeed() &&
+        IsArcadeCardData((u16)paired_read);
 }
 
 INLINE void Memory::SetMpr(u8 index, u8 value)

@@ -132,6 +132,7 @@ public:
     void AddAccessCycle();
     void WaitForVdc(u32 clocks);
     u32 GetCycleClocks() const;
+    bool IsHighSpeed() const;
     u32 GetWriteClocks() const;
     u32 GetAcknowledgeClocks(bool is_sgx) const;
     u64 GetClock() const;

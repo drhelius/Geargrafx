@@ -154,6 +154,11 @@ INLINE u32 HuC6280::GetCycleClocks() const
     return k_huc6280_speed_divisor[m_speed];
 }
 
+INLINE bool HuC6280::IsHighSpeed() const
+{
+    return m_speed != 0;
+}
+
 INLINE u32 HuC6280::GetWriteClocks() const
 {
     return m_speed ? 2 : 4;

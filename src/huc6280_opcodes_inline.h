@@ -125,7 +125,7 @@ INLINE void HuC6280::OPCodes_ASL_Memory(u16 address)
 {
     u8 value = m_memory->Read(address, false, 2);
     u8 result = static_cast<u8>(value << 1);
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
     if ((value & 0x80) != 0)
         SetFlag(FLAG_CARRY);
@@ -226,7 +226,7 @@ INLINE void HuC6280::OPCodes_DEC_Mem(u16 address)
 {
     u8 value = m_memory->Read(address, false, 2);
     u8 result = value - 1;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
 }
 
@@ -261,7 +261,7 @@ INLINE void HuC6280::OPCodes_INC_Mem(u16 address)
 {
     u8 value = m_memory->Read(address, false, 2);
     u8 result = value + 1;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
 }
 
@@ -293,7 +293,7 @@ INLINE void HuC6280::OPCodes_LSR_Memory(u16 address)
 {
     u8 value = m_memory->Read(address, false, 2);
     u8 result = value >> 1;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
     if ((value & 0x01) != 0)
         SetFlag(FLAG_CARRY);
@@ -326,7 +326,7 @@ INLINE void HuC6280::OPCodes_ORA(u8 value)
 INLINE void HuC6280::OPCodes_RMB(u8 bit, u16 address)
 {
     u8 result = UNSET_BIT(m_memory->Read(address, false, 2), bit);
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
 }
 
 INLINE void HuC6280::OPCodes_ROL_Accumulator()
@@ -347,7 +347,7 @@ INLINE void HuC6280::OPCodes_ROL_Memory(u16 address)
     u8 value = m_memory->Read(address, false, 2);
     u8 result = static_cast<u8>(value << 1);
     result |= IsSetFlag(FLAG_CARRY) ? 0x01 : 0x00;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
     if ((value & 0x80) != 0)
         SetFlag(FLAG_CARRY);
@@ -373,7 +373,7 @@ INLINE void HuC6280::OPCodes_ROR_Memory(u16 address)
     u8 value = m_memory->Read(address, false, 2);
     u8 result = value >> 1;
     result |= IsSetFlag(FLAG_CARRY) ? 0x80 : 0x00;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     SetOrClearZNFlags(result);
     if ((value & 0x01) != 0)
         SetFlag(FLAG_CARRY);
@@ -421,7 +421,7 @@ INLINE void HuC6280::OPCodes_SBC(u8 value)
 INLINE void HuC6280::OPCodes_SMB(u8 bit, u16 address)
 {
     u8 result = SET_BIT(m_memory->Read(address, false, 2), bit);
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
 }
 
 INLINE void HuC6280::OPCodes_Store(EightBitRegister* reg, u16 address)
@@ -473,7 +473,7 @@ INLINE void HuC6280::OPCodes_TRB(u16 address)
     u8 value = m_memory->Read(address, false, 2);
 #if defined(GG_TESTING)
     u8 result = ~m_A.GetValue() & value;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     ClearFlag(FLAG_ZERO);
     u8 flags = m_P.GetValue();
     flags |= (m_zn_flags_lut[m_A.GetValue() & value] & FLAG_ZERO);
@@ -486,7 +486,7 @@ INLINE void HuC6280::OPCodes_TRB(u16 address)
     if (value == 0)
         flags |= FLAG_ZERO;
     m_P.SetValue(flags);
-    m_memory->Write(address, value);
+    m_memory->Write(address, value, 0, address);
 #endif
 }
 
@@ -495,7 +495,7 @@ INLINE void HuC6280::OPCodes_TSB(u16 address)
     u8 value = m_memory->Read(address, false, 2);
 #if defined(GG_TESTING)
     u8 result = m_A.GetValue() | value;
-    m_memory->Write(address, result);
+    m_memory->Write(address, result, 0, address);
     ClearFlag(FLAG_ZERO);
     u8 flags = m_P.GetValue();
     flags |= (m_zn_flags_lut[m_A.GetValue() & value] & FLAG_ZERO);
@@ -508,7 +508,7 @@ INLINE void HuC6280::OPCodes_TSB(u16 address)
     if (value == 0)
         flags |= FLAG_ZERO;
     m_P.SetValue(flags);
-    m_memory->Write(address, value);
+    m_memory->Write(address, value, 0, address);
 #endif
 }
 
@@ -539,7 +539,7 @@ INLINE void HuC6280::OPCodes_TAI()
     if (m_transfer_state == 2)
     {
         m_cycles += 6;
-        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3);
+        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3, m_transfer_source);
         m_transfer_source += (m_transfer_count & 1) ? -1 : 1;
         m_transfer_dest++;
         m_transfer_count++;
@@ -569,7 +569,7 @@ INLINE void HuC6280::OPCodes_TDD()
     if (m_transfer_state == 2)
     {
         m_cycles += 6;
-        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3);
+        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3, m_transfer_source);
         m_transfer_source--;
         m_transfer_dest--;
         m_transfer_length--;
@@ -598,7 +598,7 @@ INLINE void HuC6280::OPCodes_TIA()
     if (m_transfer_state == 2)
     {
         m_cycles += 6;
-        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3);
+        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3, m_transfer_source);
         m_transfer_source++;
         m_transfer_dest += (m_transfer_count & 1) ? -1 : 1;
         m_transfer_count++;
@@ -628,7 +628,7 @@ INLINE void HuC6280::OPCodes_TII()
     if (m_transfer_state == 2)
     {
         m_cycles += 6;
-        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3);
+        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3, m_transfer_source);
         m_transfer_source++;
         m_transfer_dest++;
         m_transfer_length--;
@@ -657,7 +657,7 @@ INLINE void HuC6280::OPCodes_TIN()
     if (m_transfer_state == 2)
     {
         m_cycles += 6;
-        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3);
+        m_memory->Write(m_transfer_dest, m_memory->Read(m_transfer_source, true, 5), 3, m_transfer_source);
         m_transfer_source++;
         m_transfer_length--;
 

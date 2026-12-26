@@ -65,7 +65,7 @@ public:
     bool CanPoke(u16 address, u8 bank);
     bool TryPoke(u16 address, u8 value);
     bool TryPoke(u16 address, u8 bank, u8 value);
-    void Write(u16 address, u8 value, u32 cycles_left = 0);
+    void Write(u16 address, u8 value, u32 cycles_left = 0, s32 paired_read = -1);
     void EndBlockRead(u16 address);
     bool CanAddRamCheats(int count);
     void AddRamCheat(const GG_Cheat& cheat);
@@ -114,7 +114,9 @@ public:
 
 private:
     NO_INLINE u8 ReadHardware(u16 address, bool block_transfer, u32 cycles_left);
-    NO_INLINE void WriteHardware(u16 address, u8 value, u32 cycles_left);
+    NO_INLINE void WriteHardware(u16 address, u8 value, u32 cycles_left, s32 paired_read);
+    bool IsArcadeCardData(u16 address);
+    bool IsArcadeCardWriteLost(u16 address, s32 paired_read);
     u8 ReadVideo(u16 offset, u32 cycles_left);
     void WriteVideo(u16 offset, u8 value, u32 cycles_left);
     void ReloadMemoryMap();
