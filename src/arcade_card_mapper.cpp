@@ -56,7 +56,7 @@ void ArcadeCardMapper::Write(u8 bank, u16 address, u8 value)
 
 u8 ArcadeCardMapper::ReadHardware(u16 address)
 {
-    if ((address >= 0x1A00) && (address < 0x1A80))
+    if ((address >= 0x1A00) && (address < 0x1A40))
     {
         u8 port = (address >> 4) & 0x03;
         u8 reg = address & 0x0F;
@@ -73,7 +73,7 @@ u8 ArcadeCardMapper::ReadHardware(u16 address)
 
 void ArcadeCardMapper::WriteHardware(u16 address, u8 value)
 {
-    if ((address >= 0x1A00) && (address < 0x1A80))
+    if ((address >= 0x1A00) && (address < 0x1A40))
     {
         u8 port = (address >> 4) & 0x03;
         u8 reg = address & 0x0F;

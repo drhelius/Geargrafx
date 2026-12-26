@@ -47,7 +47,14 @@ INLINE void ArcadeCardMapper::Increment(u8 port)
     if(m_ports[port].auto_increment)
     {
         if(m_ports[port].increment_base)
-            m_ports[port].base = (m_ports[port].base + m_ports[port].increment) & 0xFFFFFF;
+        {
+            u32 real_increment = m_ports[port].increment;
+
+            if (IS_SET_BIT(m_ports[port].control, 2) && IS_SET_BIT(real_increment, 15))
+                real_increment += 0xFF0000;
+
+            m_ports[port].base = (m_ports[port].base + real_increment) & 0xFFFFFF;
+        }
         else
             m_ports[port].offset = (m_ports[port].offset + m_ports[port].increment) & 0xFFFF;
     }
@@ -57,7 +64,7 @@ INLINE void ArcadeCardMapper::AddOffset(u8 port)
 {
     u32 real_offset = m_ports[port].offset;
 
-    if (m_ports[port].signed_offset)
+    if (m_ports[port].signed_offset && IS_SET_BIT(real_offset, 15))
         real_offset += 0xFF0000;
 
     m_ports[port].base = (m_ports[port].base + real_offset) & 0xFFFFFF;
@@ -71,7 +78,7 @@ INLINE u32 ArcadeCardMapper::EffectiveAddress(u8 port)
     {
         u32 real_offset = m_ports[port].offset;
 
-        if (m_ports[port].signed_offset)
+        if (m_ports[port].signed_offset && IS_SET_BIT(real_offset, 15))
             real_offset += 0xFF0000;
 
         address += real_offset;
