@@ -35,6 +35,7 @@
     <ClCompile Include="..\..\src\cdrom_image.cpp" />
     <ClCompile Include="..\..\src\media.cpp" />
     <ClCompile Include="..\..\src\cdrom_audio.cpp" />
+    <ClCompile Include="..\..\src\cdrom_pickup.cpp" />
     <ClCompile Include="..\..\src\cdrom_media.cpp" />
     <ClCompile Include="..\..\src\cdrom.cpp" />
     <ClCompile Include="..\..\src\cdrom_drive.cpp" />
@@ -213,6 +214,7 @@
     <ClInclude Include="..\..\src\cdrom_physical_image.h" />
     <ClInclude Include="..\..\src\cdrom_audio_inline.h" />
     <ClInclude Include="..\..\src\cdrom_audio.h" />
+    <ClInclude Include="..\..\src\cdrom_pickup.h" />
     <ClInclude Include="..\..\src\cdrom_common.h" />
     <ClInclude Include="..\..\src\memory_stream.h" />
     <ClInclude Include="..\..\src\random.h" />

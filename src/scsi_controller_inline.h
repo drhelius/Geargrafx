@@ -25,6 +25,7 @@
 #include "cdrom_common.h"
 #include "huc6280.h"
 #include "trace_logger.h"
+#include "laseractive.h"
 
 INLINE void ScsiController::TraceScsiEvent(u8 event, u8 command, u8 phase, u8 status,
     u32 param, const u8* data, u8 size)
@@ -69,10 +70,7 @@ INLINE void ScsiController::UpdateSectorLoading(u32 cycles)
     {
         m_next_load_cycles -= cycles;
         if (m_next_load_cycles <= 0)
-        {
-            m_next_load_cycles = 0;
             LoadSector();
-        }
     }
 }
 
@@ -93,16 +91,12 @@ INLINE void ScsiController::UpdateIRQs()
 {
     if(IsSignalSet(SCSI_SIGNAL_BSY) && IsSignalSet(SCSI_SIGNAL_IO) && IsSignalSet(SCSI_SIGNAL_REQ))
     {
-        if(IsSignalSet(SCSI_SIGNAL_CD))
-            m_cdrom->SetIRQ(CDROM_IRQ_STATUS_AND_MSG_IN);
-        else
-            m_cdrom->SetIRQ(CDROM_IRQ_DATA_IN);
+        bool cd = IsSignalSet(SCSI_SIGNAL_CD);
+        m_cdrom->SetIRQ(cd ? CDROM_IRQ_STATUS_AND_MSG_IN : CDROM_IRQ_DATA_IN);
+        m_cdrom->ClearIRQ(cd ? CDROM_IRQ_DATA_IN : CDROM_IRQ_STATUS_AND_MSG_IN);
     }
     else
-    {
-        m_cdrom->ClearIRQ(CDROM_IRQ_STATUS_AND_MSG_IN);
-        m_cdrom->ClearIRQ(CDROM_IRQ_DATA_IN);
-    }
+        m_cdrom->ClearIRQ(CDROM_IRQ_STATUS_AND_MSG_IN | CDROM_IRQ_DATA_IN);
 }
 
 INLINE u8 ScsiController::ReadData()
@@ -155,6 +149,11 @@ INLINE bool ScsiController::IsSignalSet(ScsiSignal signal)
 
 INLINE void ScsiController::NextEvent(ScsiEvent event, u32 cycles)
 {
+    bool selection = (m_next_event == SCSI_EVENT_SET_COMMAND_PHASE) && !m_laseractive->IsActive();
+
+    if (selection && (event != SCSI_EVENT_NONE) && (event != SCSI_EVENT_SET_COMMAND_PHASE))
+        return;
+
     m_next_event = event;
     m_next_event_cycles = cycles;
 }
@@ -164,6 +163,8 @@ INLINE void ScsiController::RunEvent()
     switch (m_next_event)
     {
         case SCSI_EVENT_SET_COMMAND_PHASE:
+            if ((m_phase == SCSI_PHASE_COMMAND) && !m_laseractive->IsActive())
+                m_phase = SCSI_PHASE_BUS_FREE;
             SetPhase(SCSI_PHASE_COMMAND);
             break;
         case SCSI_EVENT_SET_REQ_SIGNAL:

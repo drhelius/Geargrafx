@@ -172,6 +172,9 @@
     <ClCompile Include="..\..\src\cdrom_audio.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\cdrom_pickup.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\cdrom_media.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -589,6 +592,9 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\cdrom_audio.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\cdrom_pickup.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\cdrom_inline.h">

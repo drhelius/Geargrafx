@@ -29,6 +29,7 @@
 class CdRom;
 class CdRomMedia;
 class CdRomAudio;
+class CdRomPickup;
 class Random;
 class TraceLogger;
 class LaserActive;
@@ -106,6 +107,13 @@ public:
         SCSI_STATUS_QUEUE_FULL = 0x28
     };
 
+    enum ScsiAudioWait
+    {
+        SCSI_AUDIO_WAIT_NONE,
+        SCSI_AUDIO_WAIT_SEEK,
+        SCSI_AUDIO_WAIT_LOOP
+    };
+
     enum ScsiSense
     {
         SCSI_SENSE_NONE = 0x0000,
@@ -129,7 +137,7 @@ public:
     };
 
 public:
-    ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio, Random* random, LaserActive* laseractive);
+    ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio, CdRomPickup* cdrom_pickup, Random* random, LaserActive* laseractive);
     ~ScsiController();
     void Init(CdRom* cdrom);
     void Reset(bool keep_rst_signal = false);
@@ -144,8 +152,12 @@ public:
     u8 TransferData();
     void StartSelection();
     void StartStatus(ScsiStatus status, u8 length = 1);
+    void StartStatus(ScsiStatus status, u8 length, u8 data);
     void StartCheckCondition(ScsiSense sense);
     void AudioSeekCompleted();
+    void NotifyAudioEnd();
+    void NotifyAudioLoop();
+    void LoadOldAudioState(bool seeking, bool loop);
     bool IsDataReady();
     bool IsBusy();
     u32 GetAccessCount();
@@ -180,6 +192,9 @@ private:
     void CommandReadTOC();
     u8 CommandLength(ScsiCommand command);
     u32 ReadCycles(u32 cycles);
+    u32 BusCycles(u32 cycles, u32 laseractive_cycles);
+    bool IsReading();
+    void CheckSectorByte();
     void LoadSector();
     bool AudioLBA(u32* lba);
     void TraceScsiEvent(u8 event, u8 command = 0, u8 phase = 0, u8 status = 0,
@@ -195,6 +210,7 @@ private:
     CdRom* m_cdrom;
     CdRomMedia* m_cdrom_media;
     CdRomAudio* m_cdrom_audio;
+    CdRomPickup* m_cdrom_pickup;
     Random* m_random;
     TraceLogger* m_trace_logger;
     ScsiBus m_bus;
@@ -205,8 +221,11 @@ private:
     u32 m_load_sector;
     u32 m_load_sector_count;
     s32 m_auto_ack_cycles;
-    u32 m_initial_read_phase_cycles;
+    u8 m_audio_wait;
+    u64 m_sector_start_clock;
+    bool m_sector_late;
     int m_reset_value;
+    u32 m_initial_read_phase_cycles;
     u16 m_sense;
     u32 m_read_speed;
     u32 m_access_count;

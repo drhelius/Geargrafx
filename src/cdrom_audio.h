@@ -26,6 +26,7 @@
 
 class CdRom;
 class CdRomMedia;
+class CdRomPickup;
 class ScsiController;
 class TraceLogger;
 class LaserActive;
@@ -63,7 +64,7 @@ public:
     };
 
 public:
-    CdRomAudio(CdRomMedia* cdrom_media, LaserActive* laseractive);
+    CdRomAudio(CdRomMedia* cdrom_media, CdRomPickup* cdrom_pickup, LaserActive* laseractive);
     ~CdRomAudio();
     void Init(CdRom* cdrom, ScsiController* scsi_controller);
     void Reset();
@@ -72,13 +73,14 @@ public:
     int EndFrame(s16* sample_buffer);
     CdAudioState GetCurrentState();
     CdAudioState GetSubcodeState();
-    u32 GetSubcodeLBA();
+    u32 ReadSubcodePosition(u32* lba);
     CdRomAudio_State* GetState();
     bool IsSeeking();
     void StartAudio(u32 lba, bool pause);
     void StopAudio();
     void PauseAudio();
     void SetIdle();
+    void CancelLoop();
     void SetStopLBA(u32 lba, CdAudioStopEvent event);
     s16 GetLeftSample();
     s16 GetRightSample();
@@ -97,6 +99,7 @@ private:
 private:
     CdRom* m_cdrom;
     CdRomMedia* m_cdrom_media;
+    CdRomPickup* m_cdrom_pickup;
     ScsiController* m_scsi_controller;
     TraceLogger* m_trace_logger;
     CdRomAudio_State m_state;
@@ -107,7 +110,7 @@ private:
     u32 m_start_lba;
     u32 m_stop_lba;
     u32 m_current_lba;
-    u32 m_seek_start_lba;
+    u64 m_idle_clock;
     u32 m_current_sample;
     CdAudioStopEvent m_stop_event;
     s32 m_seek_cycles;
@@ -120,10 +123,9 @@ private:
     bool m_sector_cache_attempted;
     bool m_sector_cache_valid;
     LaserActive* m_laseractive;
-
-    // DShadof measured delay between seek completion status and audible CD-DA playback.
-    static const u32 k_playback_delay_us = 224000;
 };
+
+static const u64 k_cdrom_audio_idle_cycles = GG_MASTER_CLOCK_RATE / 40;
 
 #include "cdrom_audio_inline.h"
 

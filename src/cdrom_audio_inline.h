@@ -23,6 +23,7 @@
 #include "cdrom_audio.h"
 #include "cdrom.h"
 #include "cdrom_media.h"
+#include "cdrom_pickup.h"
 #include "scsi_controller.h"
 #include "trace_logger.h"
 #include "laseractive.h"
@@ -37,7 +38,6 @@ INLINE void CdRomAudio::Clock(u32 cycles)
         {
             remaining_cycles -= (u32)m_seek_cycles;
             m_seek_cycles = 0;
-            m_seek_start_lba = m_current_lba;
             TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_SEEK_END, m_current_lba);
 
             m_scsi_controller->AudioSeekCompleted();
@@ -57,6 +57,7 @@ INLINE void CdRomAudio::Clock(u32 cycles)
         if (remaining_cycles >= (u32)m_playback_delay_cycles)
         {
             m_playback_delay_cycles = 0;
+            m_cdrom_pickup->Follow(m_current_lba);
             TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_PLAYBACK_START, m_current_lba);
         }
         else
@@ -109,22 +110,25 @@ INLINE CdRomAudio::CdAudioState CdRomAudio::GetSubcodeState()
 {
     if (!m_laseractive->IsActive())
     {
-        if ((m_current_state == CD_AUDIO_STATE_PLAYING) && (m_seek_cycles > 0))
-            return CD_AUDIO_STATE_PAUSED;
+        if (m_cdrom_pickup->IsMoving())
+            return CD_AUDIO_STATE_STOPPED;
+        if ((m_current_state == CD_AUDIO_STATE_IDLE) &&
+            ((m_cdrom->GetMasterClockCycles() - m_idle_clock) < k_cdrom_audio_idle_cycles))
+            return CD_AUDIO_STATE_STOPPED;
         return m_current_state;
     }
     return GetCurrentState();
 }
 
-INLINE u32 CdRomAudio::GetSubcodeLBA()
+INLINE u32 CdRomAudio::ReadSubcodePosition(u32* lba)
 {
-    if (!m_laseractive->IsActive())
+    if (m_laseractive->IsActive())
     {
-        if ((m_current_state == CD_AUDIO_STATE_PLAYING) && (m_seek_cycles > 0))
-            return m_seek_start_lba;
-        return m_cdrom_media->GetCurrentSector();
+        *lba = (u32)MAX(m_laseractive->GetHeadLba(), 0);
+        return 3000;
     }
-    return (u32)MAX(m_laseractive->GetHeadLba(), 0);
+
+    return m_cdrom_pickup->ReadPosition(lba);
 }
 
 INLINE CdRomAudio::CdRomAudio_State* CdRomAudio::GetState()
@@ -144,28 +148,17 @@ INLINE void CdRomAudio::StartAudio(u32 lba, bool pause)
     if (track < 0)
         return;
 
-    u32 current_lba = m_cdrom_media->GetCurrentSector();
-    m_seek_start_lba = current_lba;
-    m_playback_delay_cycles = 0;
+    u32 seek_cycles = 0;
+    u32 playback_cycles = 0;
 
-    u32 seek_time = m_cdrom_media->SeekTime(current_lba, lba);
-    u32 total_seek_cycles = TimeToCycles(seek_time * 1000);
-    u32 playback_delay_cycles = TimeToCycles(k_playback_delay_us);
+    if (!m_laseractive->IsActive())
+        playback_cycles = m_cdrom_pickup->SeekAudio(lba, &seek_cycles);
 
-    if (total_seek_cycles > playback_delay_cycles)
-    {
-        m_seek_cycles = (s32)(total_seek_cycles - playback_delay_cycles);
-        if (!pause)
-            m_playback_delay_cycles = (s32)playback_delay_cycles;
-    }
-    else
-        m_seek_cycles = (s32)total_seek_cycles;
+    m_seek_cycles = (s32)seek_cycles;
+    m_playback_delay_cycles = pause ? 0 : (s32)(playback_cycles - seek_cycles);
 
     m_start_lba = lba;
     m_current_lba = lba;
-
-    if (m_seek_cycles == 0)
-        m_seek_start_lba = m_current_lba;
 
     m_current_sample = 0;
     m_stop_lba = m_cdrom_media->GetSectorCount() - 1;
@@ -174,10 +167,10 @@ INLINE void CdRomAudio::StartAudio(u32 lba, bool pause)
 
     m_cdrom_media->SetCurrentSector(m_current_lba);
     InvalidateSectorCache();
-    TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_START, m_start_lba, total_seek_cycles);
+    TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_START, m_start_lba, seek_cycles);
 
-    Debug("CD AUDIO: Start audio at LBA %d, track %d, current lba %d, seek cycles %d, playback delay cycles %d",
-          lba, track, current_lba, m_seek_cycles, m_playback_delay_cycles);
+    Debug("CD AUDIO: Start audio at LBA %d, track %d, seek cycles %d, playback delay cycles %d",
+          lba, track, m_seek_cycles, m_playback_delay_cycles);
 
     if (lba >= m_cdrom_media->GetFirstSectorOfTrack(track))
         m_cdrom_media->PreloadTrack((u32)track, lba);
@@ -197,15 +190,20 @@ INLINE void CdRomAudio::StopAudio()
     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_STATE, m_current_lba);
     if (m_laseractive->IsActive())
         m_laseractive->NotifyAudioStop(false);
+    else
+        m_seek_cycles = 0;
 }
 
 INLINE void CdRomAudio::PauseAudio()
 {
     m_playback_delay_cycles = 0;
     m_current_state = CD_AUDIO_STATE_IDLE;
+    m_idle_clock = m_cdrom->GetMasterClockCycles();
     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_STATE, m_current_lba);
     if (m_laseractive->IsActive())
         m_laseractive->NotifyAudioStop(true);
+    else
+        m_cdrom_pickup->Hold(m_current_lba);
 }
 
 INLINE void CdRomAudio::SetIdle()
@@ -214,6 +212,12 @@ INLINE void CdRomAudio::SetIdle()
     m_playback_delay_cycles = 0;
     m_current_state = CD_AUDIO_STATE_STOPPED;
     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_STATE, m_current_lba);
+}
+
+INLINE void CdRomAudio::CancelLoop()
+{
+    if (!m_laseractive->IsActive())
+        m_stop_event = CD_AUDIO_STOP_EVENT_STOP;
 }
 
 INLINE void CdRomAudio::SetStopLBA(u32 lba, CdAudioStopEvent event)
@@ -242,7 +246,10 @@ INLINE void CdRomAudio::SetStopLBA(u32 lba, CdAudioStopEvent event)
     if (m_laseractive->IsActive())
         m_laseractive->SetAudioEnd(lba);
     else if (m_current_state == CD_AUDIO_STATE_PAUSED)
-        m_playback_delay_cycles = (s32)TimeToCycles(k_playback_delay_us);
+    {
+        m_seek_cycles = 0;
+        m_playback_delay_cycles = (s32)m_cdrom_pickup->CyclesToHeldAudio();
+    }
 
     m_current_state = CD_AUDIO_STATE_PLAYING;
 
@@ -252,6 +259,7 @@ INLINE void CdRomAudio::SetStopLBA(u32 lba, CdAudioStopEvent event)
 INLINE void CdRomAudio::GenerateSamples()
 {
     s16 buffer[2] = { };
+    u32 seek_cycles = 0;
     u32 media_generation = m_cdrom_media->GetMediaGeneration();
 
     if (m_sector_cache_generation != media_generation)
@@ -315,16 +323,21 @@ INLINE void CdRomAudio::GenerateSamples()
             {
                 case CD_AUDIO_STOP_EVENT_STOP:
                     m_current_state = CD_AUDIO_STATE_STOPPED;
+                    m_cdrom_pickup->Hold(m_current_lba);
                     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_BOUNDARY, m_stop_lba, m_current_lba);
                     break;
                 case CD_AUDIO_STOP_EVENT_LOOP:
                     m_current_lba = m_start_lba;
+                    m_cdrom_pickup->Follow((double)m_stop_lba + 1.0);
+                    m_playback_delay_cycles = (s32)m_cdrom_pickup->SeekAudio(m_start_lba, &seek_cycles);
+                    m_scsi_controller->NotifyAudioLoop();
                     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_BOUNDARY, m_stop_lba, m_current_lba);
                     break;
                 case CD_AUDIO_STOP_EVENT_IRQ:
                     m_current_state = CD_AUDIO_STATE_STOPPED;
+                    m_cdrom_pickup->Hold(m_current_lba);
                     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_BOUNDARY, m_stop_lba, m_current_lba);
-                    m_scsi_controller->StartStatus(ScsiController::SCSI_STATUS_GOOD);
+                    m_scsi_controller->NotifyAudioEnd();
                     break;
                 default:
                     Error("Unknown CD audio stop event");

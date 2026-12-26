@@ -36,6 +36,7 @@ class Media;
 class CdRom;
 class CdRomMedia;
 class CdRomAudio;
+class CdRomPickup;
 class Adpcm;
 class ScsiController;
 class Random;
@@ -163,6 +164,7 @@ private:
     CdRom* m_cdrom;
     CdRomMedia* m_cdrom_media;
     CdRomAudio* m_cdrom_audio;
+    CdRomPickup* m_cdrom_pickup;
     Adpcm* m_adpcm;
     ScsiController* m_scsi_controller;
     Random* m_random;

@@ -19,12 +19,14 @@
 
 #include "cdrom_audio.h"
 #include "cdrom_media.h"
+#include "cdrom_pickup.h"
 #include "trace_logger.h"
 #include "laseractive.h"
 
-CdRomAudio::CdRomAudio(CdRomMedia* cdrom_media, LaserActive* laseractive)
+CdRomAudio::CdRomAudio(CdRomMedia* cdrom_media, CdRomPickup* cdrom_pickup, LaserActive* laseractive)
 {
     m_cdrom_media = cdrom_media;
+    m_cdrom_pickup = cdrom_pickup;
     m_laseractive = laseractive;
     InitPointer(m_cdrom);
     InitPointer(m_scsi_controller);
@@ -35,7 +37,7 @@ CdRomAudio::CdRomAudio(CdRomMedia* cdrom_media, LaserActive* laseractive)
     m_start_lba = 0;
     m_stop_lba = 0;
     m_current_lba = 0;
-    m_seek_start_lba = 0;
+    m_idle_clock = 0;
     m_current_sample = 0;
     m_stop_event = CD_AUDIO_STOP_EVENT_STOP;
     m_seek_cycles = 0;
@@ -120,7 +122,7 @@ void CdRomAudio::Reset()
     m_start_lba = 0;
     m_stop_lba = 0;
     m_current_lba = 0;
-    m_seek_start_lba = 0;
+    m_idle_clock = 0;
     m_current_sample = 0;
     m_stop_event = CD_AUDIO_STOP_EVENT_STOP;
     m_seek_cycles = 0;
@@ -155,13 +157,14 @@ void CdRomAudio::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_start_lba), sizeof(m_start_lba));
     stream.write(reinterpret_cast<const char*> (&m_stop_lba), sizeof(m_stop_lba));
     stream.write(reinterpret_cast<const char*> (&m_current_lba), sizeof(m_current_lba));
-    stream.write(reinterpret_cast<const char*> (&m_seek_start_lba), sizeof(m_seek_start_lba));
+    stream.write(reinterpret_cast<const char*> (&m_idle_clock), sizeof(m_idle_clock));
     stream.write(reinterpret_cast<const char*> (&m_current_sample), sizeof(m_current_sample));
     stream.write(reinterpret_cast<const char*> (&m_stop_event), sizeof(m_stop_event));
     stream.write(reinterpret_cast<const char*> (&m_seek_cycles), sizeof(m_seek_cycles));
     stream.write(reinterpret_cast<const char*> (&m_playback_delay_cycles), sizeof(m_playback_delay_cycles));
     stream.write(reinterpret_cast<const char*> (&m_left_sample), sizeof(m_left_sample));
     stream.write(reinterpret_cast<const char*> (&m_right_sample), sizeof(m_right_sample));
+    m_cdrom_pickup->SaveState(stream);
 }
 
 void CdRomAudio::LoadState(std::istream& stream, int version)
@@ -203,10 +206,17 @@ void CdRomAudio::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_stop_lba), sizeof(m_stop_lba));
     stream.read(reinterpret_cast<char*> (&m_current_lba), sizeof(m_current_lba));
 
-    if (version >= 32)
-        stream.read(reinterpret_cast<char*> (&m_seek_start_lba), sizeof(m_seek_start_lba));
+    if (version >= 46)
+        stream.read(reinterpret_cast<char*> (&m_idle_clock), sizeof(m_idle_clock));
     else
-        m_seek_start_lba = m_current_lba;
+    {
+        if (version >= 32)
+        {
+            u32 seek_start_lba = 0;
+            stream.read(reinterpret_cast<char*> (&seek_start_lba), sizeof(seek_start_lba));
+        }
+        m_idle_clock = 0;
+    }
 
     stream.read(reinterpret_cast<char*> (&m_current_sample), sizeof(m_current_sample));
     if (m_current_sample >= (2352 / 4))
@@ -221,6 +231,21 @@ void CdRomAudio::LoadState(std::istream& stream, int version)
 
     stream.read(reinterpret_cast<char*> (&m_left_sample), sizeof(m_left_sample));
     stream.read(reinterpret_cast<char*> (&m_right_sample), sizeof(m_right_sample));
+
+    if (version >= 46)
+        m_cdrom_pickup->LoadState(stream);
+    else
+    {
+        if (m_current_state == CD_AUDIO_STATE_PLAYING)
+            m_cdrom_pickup->Follow((double)m_current_lba + ((double)m_current_sample / (2352.0 / 4.0)));
+        else
+        {
+            m_cdrom_pickup->Follow(m_cdrom_media->GetCurrentSector());
+            m_cdrom_pickup->Hold(m_cdrom_media->GetCurrentSector());
+        }
+
+        m_scsi_controller->LoadOldAudioState(m_seek_cycles > 0, m_stop_event == CD_AUDIO_STOP_EVENT_LOOP);
+    }
 
     InvalidateSectorCache();
     SyncMediaCurrentSector();

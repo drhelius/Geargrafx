@@ -18,6 +18,7 @@ SOURCES_CXX :=  $(DEPS_DIR)/qon/qon.cpp \
                 $(SOURCE_DIR)/audio.cpp \
                 $(SOURCE_DIR)/arcade_card_mapper.cpp \
                 $(SOURCE_DIR)/cdrom_audio.cpp \
+                $(SOURCE_DIR)/cdrom_pickup.cpp \
                 $(SOURCE_DIR)/cdrom_chd_file_adapter.cpp \
                 $(SOURCE_DIR)/cdrom_chd_image.cpp \
                 $(SOURCE_DIR)/cdrom_cuebin_image.cpp \

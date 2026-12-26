@@ -23,6 +23,7 @@
 #include "cdrom.h"
 #include "cdrom_media.h"
 #include "cdrom_audio.h"
+#include "cdrom_pickup.h"
 #include "huc6280.h"
 #include "random.h"
 #include "trace_logger.h"
@@ -31,15 +32,24 @@
 static const u32 k_scsi_command_buffer_capacity = 16;
 static const u32 k_scsi_data_buffer_capacity = 2048;
 static const u32 k_scsi_response_byte_cycles = 900;
-static const u32 k_scsi_phase_change_cycles = 1500;
+static const u32 k_scsi_message_cycles = 1300;
+static const u32 k_scsi_bus_free_cycles = 1750;
+static const u32 k_scsi_ready_status_cycles = 4400;
+static const u32 k_scsi_audio_status_cycles = 14000;
+static const u32 k_scsi_read_status_cycles = 18500;
+static const u32 k_scsi_sector_margin_cycles = 29200;
+static const u32 k_scsi_sector_bytes = 2352;
 static const u32 k_scsi_initial_read_phase_max_cycles = GG_MASTER_CLOCK_RATE / 60;
+static const u32 k_scsi_laseractive_phase_cycles = 1500;
+static const u32 k_scsi_laseractive_ready_cycles = 450000;
 static const u8 k_scsi_command_buffer_padding[k_scsi_command_buffer_capacity] = {};
 static const u8 k_scsi_data_buffer_padding[k_scsi_data_buffer_capacity] = {};
 
-ScsiController::ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio, Random* random, LaserActive* laseractive)
+ScsiController::ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio, CdRomPickup* cdrom_pickup, Random* random, LaserActive* laseractive)
 {
     m_cdrom_media = cdrom_media;
     m_cdrom_audio = cdrom_audio;
+    m_cdrom_pickup = cdrom_pickup;
     m_random = random;
     m_laseractive = laseractive;
     InitPointer(m_trace_logger);
@@ -52,8 +62,11 @@ ScsiController::ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio,
     m_load_sector = 0;
     m_load_sector_count = 0;
     m_auto_ack_cycles = 0;
-    m_initial_read_phase_cycles = 0;
+    m_audio_wait = SCSI_AUDIO_WAIT_NONE;
+    m_sector_start_clock = 0;
+    m_sector_late = false;
     m_reset_value = -1;
+    m_initial_read_phase_cycles = 0;
     m_sense = SCSI_SENSE_NONE;
     m_read_speed = 1;
     m_access_count = 0;
@@ -202,6 +215,9 @@ void ScsiController::Reset(bool keep_rst_signal)
     m_load_sector_count = 0;
     m_auto_ack_cycles = 0;
     m_sense = SCSI_SENSE_NONE;
+    m_audio_wait = SCSI_AUDIO_WAIT_NONE;
+    m_sector_start_clock = 0;
+    m_sector_late = false;
     if (!keep_rst_signal)
     {
         if (m_reset_value < 0)
@@ -218,6 +234,16 @@ void ScsiController::Reset(bool keep_rst_signal)
     UpdateIRQs();
     m_cdrom_audio->StopAudio();
     m_cdrom_media->SetCurrentSector(0);
+
+    if (keep_rst_signal)
+    {
+        u32 seek_cycles = 0;
+        if (!m_laseractive->IsActive())
+            m_cdrom_pickup->SeekAudio(0, &seek_cycles);
+    }
+    else
+        m_cdrom_pickup->Reset((double)m_initial_read_phase_cycles / (double)(k_scsi_initial_read_phase_max_cycles + 1));
+
     Debug("SCSI Reset");
 }
 
@@ -230,24 +256,68 @@ void ScsiController::StartSelection()
 {
     SCSI_DEBUG("SCSI Start selection");
 
-    if (m_phase != SCSI_PHASE_DATA_IN)
+    if (m_laseractive->IsActive() ? (m_phase != SCSI_PHASE_DATA_IN) : !IsReading())
+    {
+        if (m_audio_wait == SCSI_AUDIO_WAIT_SEEK)
+            m_audio_wait = SCSI_AUDIO_WAIT_NONE;
         NextEvent(SCSI_EVENT_SET_COMMAND_PHASE, 75000);
+    }
     else
     {
         Debug("SCSI Start selection when already in data in phase");
         TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_SELECTION_DURING_DATA_IN, SCSI_CMD_READ, (u32)m_phase);
-        StartStatus(SCSI_STATUS_GOOD, 8);
-        NextEvent(SCSI_EVENT_SET_COMMAND_PHASE, 900000);
+
+        if (m_laseractive->IsActive())
+        {
+            StartStatus(SCSI_STATUS_GOOD, 8);
+            NextEvent(SCSI_EVENT_SET_COMMAND_PHASE, 900000);
+            return;
+        }
+
+        m_load_sector_count = 0;
+        m_next_load_cycles = 0;
+        m_cdrom_pickup->Hold(m_load_sector);
+        NextEvent(SCSI_EVENT_NONE, 0);
+        StartStatus(SCSI_STATUS_GOOD);
     }
 }
 
+bool ScsiController::IsReading()
+{
+    if (m_load_sector_count > 0)
+        return true;
+
+    bool last_byte = (m_data_buffer_offset == k_scsi_data_buffer_capacity) && IsSignalSet(SCSI_SIGNAL_REQ);
+    return (m_phase == SCSI_PHASE_DATA_IN) && ((m_data_buffer.size() == k_scsi_data_buffer_capacity) || last_byte);
+}
+
+void ScsiController::CheckSectorByte()
+{
+    if ((m_load_sector_count == 0) || (m_data_buffer_offset == 0) || m_sector_late)
+        return;
+
+    if ((m_read_speed > 1) || m_laseractive->IsActive())
+        return;
+
+    u32 byte_cycles = ((m_data_buffer_offset - 1) * m_cdrom_media->SectorTransferCycles()) / k_scsi_sector_bytes;
+    u64 deadline = m_sector_start_clock + k_scsi_sector_margin_cycles + byte_cycles;
+
+    if (m_cdrom->GetMasterClockCycles() > deadline)
+        m_sector_late = true;
+}
+
 void ScsiController::StartStatus(ScsiStatus status, u8 length)
+{
+    StartStatus(status, length, (u8)status);
+}
+
+void ScsiController::StartStatus(ScsiStatus status, u8 length, u8 data)
 {
     SCSI_DEBUG("SCSI Start status %02X", status);
     TraceScsiEvent(TRACE_SCSI_STATUS, 0, (u8)m_phase, (u8)status, length);
     m_data_buffer.assign(length, (u8)status);
     m_data_buffer_offset = 0;
-    m_bus.db = (u8)status;
+    m_bus.db = data;
     SetPhase(SCSI_PHASE_STATUS);
 }
 
@@ -259,10 +329,35 @@ void ScsiController::StartCheckCondition(ScsiSense sense)
 
 void ScsiController::AudioSeekCompleted()
 {
-    if (m_phase == SCSI_PHASE_BUSY)
-        StartStatus(SCSI_STATUS_GOOD);
+    if (m_laseractive->IsActive() ? (m_phase != SCSI_PHASE_BUSY) : (m_audio_wait != SCSI_AUDIO_WAIT_SEEK))
+        return;
+
+    m_audio_wait = SCSI_AUDIO_WAIT_NONE;
+    StartStatus(SCSI_STATUS_GOOD);
 }
 
+void ScsiController::NotifyAudioEnd()
+{
+    if ((m_next_event == SCSI_EVENT_SET_COMMAND_PHASE) || (m_phase == SCSI_PHASE_STATUS) || (m_phase == SCSI_PHASE_MESSAGE_IN))
+        return;
+
+    bool pending = (m_phase == SCSI_PHASE_DATA_IN) && IsSignalSet(SCSI_SIGNAL_REQ);
+
+    NextEvent(SCSI_EVENT_NONE, 0);
+    m_command_buffer.clear();
+    StartStatus(SCSI_STATUS_GOOD, pending ? 2 : 1, pending ? m_bus.db : 0x00);
+}
+
+void ScsiController::NotifyAudioLoop()
+{
+    if ((m_audio_wait != SCSI_AUDIO_WAIT_LOOP) || (m_next_event == SCSI_EVENT_SET_COMMAND_PHASE))
+        return;
+
+    m_bus.db = 0;
+    SetPhase(SCSI_PHASE_DATA_IN);
+    ClearSignal(SCSI_SIGNAL_REQ);
+    NextEvent(SCSI_EVENT_SET_RESPONSE_REQ_SIGNAL, k_scsi_message_cycles);
+}
 
 void ScsiController::SetPhase(ScsiPhase phase)
 {
@@ -283,6 +378,11 @@ void ScsiController::SetPhase(ScsiPhase phase)
             break;
         case SCSI_PHASE_COMMAND:
             m_next_load_cycles = 0;
+            m_load_sector_count = 0;
+            if (m_audio_wait == SCSI_AUDIO_WAIT_LOOP)
+                m_cdrom_audio->CancelLoop();
+            m_audio_wait = SCSI_AUDIO_WAIT_NONE;
+            m_command_buffer.clear();
             m_data_buffer.clear();
             SetSignal(SCSI_SIGNAL_BSY | SCSI_SIGNAL_CD | SCSI_SIGNAL_REQ);
             break;
@@ -390,7 +490,10 @@ void ScsiController::UpdateCommandPhase()
 void ScsiController::UpdateDataInPhase()
 {
     if (IsSignalSet(SCSI_SIGNAL_REQ) && IsSignalSet(SCSI_SIGNAL_ACK))
+    {
         ClearSignal(SCSI_SIGNAL_REQ);
+        CheckSectorByte();
+    }
     else if (!IsSignalSet(SCSI_SIGNAL_REQ) && !IsSignalSet(SCSI_SIGNAL_ACK))
     {
         if (m_data_buffer.size() > 0)
@@ -419,10 +522,11 @@ void ScsiController::UpdateDataInPhase()
         }
         else
         {
-            if (m_load_sector_count == 0)
+            if ((m_load_sector_count == 0) && (m_audio_wait != SCSI_AUDIO_WAIT_LOOP))
             {
                 SCSI_DEBUG("SCSI Data in phase completed %02X, %d. No more sectors.", m_bus.signals, m_data_buffer_offset);
-                NextEvent(SCSI_EVENT_SET_GOOD_STATUS, 3000);
+                bool short_response = m_data_buffer_offset < k_scsi_data_buffer_capacity;
+                NextEvent(SCSI_EVENT_SET_GOOD_STATUS, short_response ? 3000 : BusCycles(k_scsi_read_status_cycles, 3000));
             }
         }
     }
@@ -443,10 +547,10 @@ void ScsiController::UpdateStatusPhase()
             {
                 SCSI_DEBUG("SCSI Status phase completed");
                 m_data_buffer.clear();
-                NextEvent(SCSI_EVENT_SET_MESSAGE_IN_PHASE, k_scsi_phase_change_cycles);
+                NextEvent(SCSI_EVENT_SET_MESSAGE_IN_PHASE, BusCycles(k_scsi_message_cycles, k_scsi_laseractive_phase_cycles));
             }
             else
-                NextEvent(SCSI_EVENT_SET_RESPONSE_REQ_SIGNAL, k_scsi_phase_change_cycles);
+                NextEvent(SCSI_EVENT_SET_RESPONSE_REQ_SIGNAL, BusCycles(k_scsi_message_cycles, k_scsi_laseractive_phase_cycles));
         }
     }
 }
@@ -458,7 +562,7 @@ void ScsiController::UpdateMessageInPhase()
     else if (!IsSignalSet(SCSI_SIGNAL_REQ) && !IsSignalSet(SCSI_SIGNAL_ACK))
     {
         SCSI_DEBUG("SCSI Message in phase completed");
-        NextEvent(SCSI_EVENT_SET_BUS_FREE_PHASE, k_scsi_phase_change_cycles);
+        NextEvent(SCSI_EVENT_SET_BUS_FREE_PHASE, BusCycles(k_scsi_bus_free_cycles, k_scsi_laseractive_phase_cycles));
     }
 }
 
@@ -514,7 +618,7 @@ void ScsiController::CommandTestUnitReady()
         return;
     }
 
-    NextEvent(SCSI_EVENT_SET_GOOD_STATUS, 450000);
+    NextEvent(SCSI_EVENT_SET_GOOD_STATUS, BusCycles(k_scsi_ready_status_cycles, k_scsi_laseractive_ready_cycles));
 }
 
 void ScsiController::CommandRequestSense()
@@ -568,27 +672,27 @@ void ScsiController::CommandRead()
         return;
     }
 
-    u32 current_lba = m_cdrom_media->GetCurrentSector();
-    u32 seek_time = m_cdrom_media->SeekTime(current_lba, lba);
-    u32 seek_cycles = ReadCycles(TimeToCycles(seek_time * 1000));
-    u32 transfer_cycles = ReadCycles(m_cdrom_media->SectorTransferCycles());
     if (m_laseractive->IsActive())
-        seek_cycles = m_laseractive->NotifyScsiReadStart(lba);
-
-    if (m_initial_read_phase_cycles > 0)
     {
-        seek_cycles += m_initial_read_phase_cycles;
-        m_initial_read_phase_cycles = 0;
+        m_next_load_cycles = m_laseractive->NotifyScsiReadStart(lba) + m_initial_read_phase_cycles + m_cdrom_media->SectorTransferCycles();
+        SetPhase(SCSI_PHASE_DATA_IN);
+    }
+    else
+    {
+        u32 acquired_cycles = 0;
+        m_next_load_cycles = ReadCycles(m_cdrom_pickup->SeekData(lba, &acquired_cycles));
+        SetPhase(SCSI_PHASE_BUSY);
+        NextEvent(SCSI_EVENT_SET_DATA_IN_PHASE, ReadCycles(acquired_cycles));
     }
 
-    m_next_load_cycles = seek_cycles + transfer_cycles;
+    m_initial_read_phase_cycles = 0;
+    m_sector_late = false;
     m_load_sector = lba;
     m_load_sector_count = count;
     m_access_count++;
 
-    SCSI_DEBUG("SCSI CMD Read: current lba %d, target lba %d, count %d, seek cycles %d, transfer cycles %d", current_lba, lba, count, seek_cycles, transfer_cycles);
+    SCSI_DEBUG("SCSI CMD Read: target lba %d, count %d, cycles %d", lba, count, m_next_load_cycles);
 
-    SetPhase(SCSI_PHASE_DATA_IN);
     m_cdrom_audio->SetIdle();
 }
 
@@ -623,7 +727,10 @@ void ScsiController::CommandAudioStartPosition()
     if ((mode == 0) && !m_cdrom_audio->IsSeeking())
         StartStatus(SCSI_STATUS_GOOD);
     else
+    {
         SetPhase(SCSI_PHASE_BUSY);
+        m_audio_wait = SCSI_AUDIO_WAIT_SEEK;
+    }
 }
 
 void ScsiController::CommandAudioStopPosition()
@@ -657,6 +764,8 @@ void ScsiController::CommandAudioStopPosition()
     {
         case 0:
             m_cdrom_audio->StopAudio();
+            if (!m_laseractive->IsActive())
+                m_cdrom_pickup->Hold(m_cdrom_media->GetCurrentSector());
             break;
         case 1:
             m_cdrom_audio->SetStopLBA(stop_lba, CdRomAudio::CD_AUDIO_STOP_EVENT_LOOP);
@@ -674,10 +783,18 @@ void ScsiController::CommandAudioStopPosition()
             break;
     }
 
-    if((mode == 1) || (mode == 2))
-        SetPhase(SCSI_PHASE_BUSY);
-    else
+    if (m_laseractive->IsActive() && (mode != 1) && (mode != 2))
+    {
         StartStatus(SCSI_STATUS_GOOD);
+        return;
+    }
+
+    SetPhase(SCSI_PHASE_BUSY);
+
+    if (mode == 1)
+        m_audio_wait = SCSI_AUDIO_WAIT_LOOP;
+    else if (mode != 2)
+        NextEvent(SCSI_EVENT_SET_GOOD_STATUS, k_scsi_audio_status_cycles);
 }
 
 void ScsiController::CommandAudioPause()
@@ -700,7 +817,14 @@ void ScsiController::CommandAudioPause()
 
     m_cdrom_audio->PauseAudio();
 
-    StartStatus(SCSI_STATUS_GOOD);
+    if (m_laseractive->IsActive())
+    {
+        StartStatus(SCSI_STATUS_GOOD);
+        return;
+    }
+
+    SetPhase(SCSI_PHASE_BUSY);
+    NextEvent(SCSI_EVENT_SET_GOOD_STATUS, k_scsi_audio_status_cycles);
 }
 
 void ScsiController::CommandReadSubcodeQ()
@@ -716,7 +840,9 @@ void ScsiController::CommandReadSubcodeQ()
     }
 
     CdRomAudio::CdAudioState audio_state = m_cdrom_audio->GetSubcodeState();
-    u32 current_lba = m_cdrom_audio->GetSubcodeLBA();
+    u32 current_lba = 0;
+    u32 answer_cycles = m_cdrom_audio->ReadSubcodePosition(&current_lba);
+    current_lba = MIN(current_lba, m_cdrom_media->GetSectorCount() - 1);
     s32 current_track = m_cdrom_media->FindTrackFromLBA(current_lba, true);
     bool is_data_track = current_track >= 0 ? m_cdrom_media->GetTrackType(current_track) != GG_CDROM_AUDIO_TRACK : false;
     u8 adr_control = is_data_track ? 0x41 : 0x01;
@@ -785,7 +911,7 @@ void ScsiController::CommandReadSubcodeQ()
                audio_state, current_track + 1, relative.minutes, relative.seconds, relative.frames,
                absolute.minutes, absolute.seconds, absolute.frames);
 
-    NextEvent(SCSI_EVENT_SET_DATA_IN_PHASE, 3000);
+    NextEvent(SCSI_EVENT_SET_DATA_IN_PHASE, answer_cycles);
 }
 
 void ScsiController::CommandReadTOC()
@@ -868,6 +994,11 @@ void ScsiController::CommandReadTOC()
     }
 }
 
+u32 ScsiController::BusCycles(u32 cycles, u32 laseractive_cycles)
+{
+    return m_laseractive->IsActive() ? laseractive_cycles : cycles;
+}
+
 u32 ScsiController::ReadCycles(u32 cycles)
 {
     return m_laseractive->IsActive() ? cycles : cycles / m_read_speed;
@@ -875,7 +1006,16 @@ u32 ScsiController::ReadCycles(u32 cycles)
 
 void ScsiController::LoadSector()
 {
-    if (m_data_buffer.empty())
+    bool late = !m_data_buffer.empty();
+
+    if (!m_laseractive->IsActive())
+    {
+        late |= (m_phase == SCSI_PHASE_DATA_IN) && IsSignalSet(SCSI_SIGNAL_REQ);
+        late |= m_sector_late;
+        m_sector_late = false;
+    }
+
+    if (!late)
     {
         if (m_load_sector >= m_cdrom_media->GetSectorCount())
         {
@@ -883,10 +1023,13 @@ void ScsiController::LoadSector()
             TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_READ_PAST_END, SCSI_CMD_READ, m_load_sector);
             m_load_sector_count = 0;
             m_next_load_cycles = 0;
+            if (!m_laseractive->IsActive())
+                m_cdrom_pickup->Hold(m_load_sector);
             StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
             return;
         }
 
+        m_sector_start_clock = m_cdrom->GetMasterClockCycles();
         m_data_buffer.resize(k_scsi_data_buffer_capacity);
         m_data_buffer_offset = 0;
         if (!m_cdrom_media->ReadSector(m_load_sector, m_data_buffer.data()))
@@ -897,6 +1040,8 @@ void ScsiController::LoadSector()
             m_data_buffer_offset = 0;
             m_load_sector_count = 0;
             m_next_load_cycles = 0;
+            if (!m_laseractive->IsActive())
+                m_cdrom_pickup->Hold(m_load_sector);
             StartCheckCondition(SCSI_SENSE_READ_ERROR);
             return;
         }
@@ -908,13 +1053,26 @@ void ScsiController::LoadSector()
         m_load_sector_count--;
         m_access_count++;
 
-        if (m_laseractive->IsActive())
-            m_laseractive->NotifyScsiSectorRead(m_load_sector - 1, m_load_sector_count == 0);
+        s32 transfer_cycles = (s32)ReadCycles(m_cdrom_media->SectorTransferCycles());
 
-        if (m_load_sector_count == 0)
-            m_next_load_cycles = 0;
+        if (m_laseractive->IsActive())
+        {
+            m_laseractive->NotifyScsiSectorRead(m_load_sector - 1, m_load_sector_count == 0);
+            m_next_load_cycles = (m_load_sector_count == 0) ? 0 : transfer_cycles;
+        }
         else
-            m_next_load_cycles = ReadCycles(m_cdrom_media->SectorTransferCycles());
+        {
+            if (m_read_speed > 1)
+                m_cdrom_pickup->FollowData(m_load_sector, 1.0);
+
+            if (m_load_sector_count == 0)
+            {
+                m_next_load_cycles = 0;
+                m_cdrom_pickup->Hold(m_load_sector);
+            }
+            else
+                m_next_load_cycles += transfer_cycles;
+        }
 
         SCSI_DEBUG("SCSI Sectors left: %d, next:%d, cycles: %d", m_load_sector_count, m_load_sector, m_next_load_cycles);
 
@@ -929,8 +1087,29 @@ void ScsiController::LoadSector()
         TraceScsiEvent(TRACE_SCSI_SECTOR_RETRY, SCSI_CMD_READ, (u8)m_phase,
             (u8)m_load_sector_count, (m_load_sector << 11) | m_data_buffer_offset);
 
-        m_next_load_cycles = TimeToCycles(290000);
+        if (m_laseractive->IsActive())
+            m_next_load_cycles = TimeToCycles(290000);
+        else
+        {
+            u32 acquired_cycles = 0;
+            m_next_load_cycles = m_cdrom_pickup->SeekData(m_load_sector, &acquired_cycles);
+            m_sector_start_clock = m_cdrom->GetMasterClockCycles() + m_next_load_cycles - m_cdrom_media->SectorTransferCycles();
+        }
     }
+}
+
+void ScsiController::LoadOldAudioState(bool seeking, bool loop)
+{
+    if (m_laseractive->IsActive())
+        return;
+
+    if (m_load_sector_count > 0)
+    {
+        double sectors = (double)MAX(m_next_load_cycles, 0) / (double)m_cdrom_media->SectorTransferCycles();
+        m_cdrom_pickup->FollowData(m_load_sector, sectors);
+    }
+    else if (m_phase == SCSI_PHASE_BUSY)
+        m_audio_wait = seeking ? SCSI_AUDIO_WAIT_SEEK : (loop ? SCSI_AUDIO_WAIT_LOOP : SCSI_AUDIO_WAIT_NONE);
 }
 
 bool ScsiController::AudioLBA(u32* lba)
@@ -1010,6 +1189,9 @@ void ScsiController::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&current_sector), sizeof(current_sector));
     stream.write(reinterpret_cast<const char*> (&m_initial_read_phase_cycles), sizeof(m_initial_read_phase_cycles));
     stream.write(reinterpret_cast<const char*> (&m_sense), sizeof(m_sense));
+    stream.write(reinterpret_cast<const char*> (&m_audio_wait), sizeof(m_audio_wait));
+    stream.write(reinterpret_cast<const char*> (&m_sector_start_clock), sizeof(m_sector_start_clock));
+    stream.write(reinterpret_cast<const char*> (&m_sector_late), sizeof(m_sector_late));
 }
 
 void ScsiController::LoadState(std::istream& stream, int version)
@@ -1113,9 +1295,19 @@ void ScsiController::LoadState(std::istream& stream, int version)
         m_initial_read_phase_cycles = 0;
 
     if (version >= 46)
+    {
         stream.read(reinterpret_cast<char*> (&m_sense), sizeof(m_sense));
+        stream.read(reinterpret_cast<char*> (&m_audio_wait), sizeof(m_audio_wait));
+        stream.read(reinterpret_cast<char*> (&m_sector_start_clock), sizeof(m_sector_start_clock));
+        stream.read(reinterpret_cast<char*> (&m_sector_late), sizeof(m_sector_late));
+    }
     else
+    {
         m_sense = SCSI_SENSE_NONE;
+        m_audio_wait = SCSI_AUDIO_WAIT_NONE;
+        m_sector_start_clock = m_cdrom->GetMasterClockCycles();
+        m_sector_late = false;
+    }
 
     if (stream.fail())
         return;
