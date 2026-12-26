@@ -32,7 +32,7 @@ public:
     ~CdRomPickup();
     void Reset(double angle);
     u32 SeekData(u32 lba, u32* acquired_cycles);
-    u32 SeekAudio(u32 lba);
+    u32 SeekAudio(u32 lba, bool play);
     u32 PlayAudio();
     void FollowAudio(double sector);
     void FollowData(u32 lba, double sectors_left);

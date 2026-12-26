@@ -238,7 +238,7 @@ void ScsiController::Reset(bool keep_rst_signal)
     if (keep_rst_signal)
     {
         if (!m_laseractive->IsActive())
-            m_cdrom_pickup->SeekAudio(0);
+            m_cdrom_pickup->SeekAudio(0, false);
     }
     else
         m_cdrom_pickup->Reset((double)m_initial_read_phase_cycles / (double)(k_scsi_initial_read_phase_max_cycles + 1));

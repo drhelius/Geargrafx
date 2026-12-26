@@ -36,6 +36,7 @@ static const double k_pickup_first_frame = 15.0;
 static const double k_pickup_last_frame = 6.0;
 static const double k_pickup_audio_delay = 0.00235 * k_pickup_sectors_per_second;
 static const double k_pickup_audio_window_end = 4.92 - k_pickup_audio_delay;
+static const double k_pickup_play_sectors = 5.0;    // From the delays in https://github.com/pce-devel/PCECD_seek
 static const double k_pickup_data_window_end = 10.0;
 static const double k_pickup_jump_sectors = 1.2 - k_pickup_audio_delay;
 static const double k_pickup_data_sectors = 2.0;
@@ -100,16 +101,20 @@ u32 CdRomPickup::SeekData(u32 lba, u32* acquired_cycles)
     return (u32)ready;
 }
 
-u32 CdRomPickup::SeekAudio(u32 lba)
+u32 CdRomPickup::SeekAudio(u32 lba, bool play)
 {
     u64 now = GetClock();
     double sector = (double)lba;
+    double target = sector;
     double position = Position(now);
     double status_delay = k_pickup_status_delay;
 
     if (IsMoving() || (position < (sector - k_pickup_first_frame)) || (position > (sector - k_pickup_last_frame)))
     {
-        Land(sector, sector - k_pickup_audio_window_end, LandingTime(sector));
+        if (play)
+            target -= k_pickup_play_sectors;
+
+        Land(sector, target - k_pickup_audio_window_end, LandingTime(sector));
         status_delay += k_pickup_sector_cycles;
         position = m_position;
     }
@@ -120,15 +125,15 @@ u32 CdRomPickup::SeekAudio(u32 lba)
     }
 
     m_origin = sector;
-    m_window_end = sector - k_pickup_audio_window_end;
+    m_window_end = target - k_pickup_audio_window_end;
     m_hold = true;
 
     double turn = SectorsPerTurn(sector);
-    double first_frame = ceil(MAX(m_window_end - turn + k_pickup_jump_sectors, sector - k_pickup_first_frame));
+    double first_frame = ceil(MAX(m_window_end - turn + k_pickup_jump_sectors, target - k_pickup_first_frame));
     double frame = MAX(ceil(position), first_frame);
     double wait = frame - position;
 
-    if (frame > (sector - k_pickup_last_frame))
+    if (frame > (target - k_pickup_last_frame))
         wait = turn - (position - first_frame);
 
     return (u32)((double)(m_clock - now) + (wait * k_pickup_sector_cycles) + status_delay);

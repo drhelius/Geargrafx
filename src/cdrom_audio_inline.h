@@ -158,7 +158,7 @@ INLINE void CdRomAudio::StartAudio(u32 lba, bool pause)
     u32 seek_cycles = 0;
 
     if (!m_laseractive->IsActive())
-        seek_cycles = m_cdrom_pickup->SeekAudio(lba);
+        seek_cycles = m_cdrom_pickup->SeekAudio(lba, !pause);
 
     m_seek_cycles = (s32)seek_cycles;
     m_playback_delay_cycles = 0;
@@ -331,7 +331,7 @@ INLINE void CdRomAudio::GenerateSamples()
                     break;
                 case CD_AUDIO_STOP_EVENT_LOOP:
                     m_current_lba = m_start_lba;
-                    m_seek_cycles = (s32)m_cdrom_pickup->SeekAudio(m_start_lba);
+                    m_seek_cycles = (s32)m_cdrom_pickup->SeekAudio(m_start_lba, false);
                     m_scsi_controller->NotifyAudioLoop();
                     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_BOUNDARY, m_stop_lba, m_current_lba);
                     break;
