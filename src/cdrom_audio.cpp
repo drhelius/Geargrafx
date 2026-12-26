@@ -237,10 +237,16 @@ void CdRomAudio::LoadState(std::istream& stream, int version)
     else
     {
         if (m_current_state == CD_AUDIO_STATE_PLAYING)
-            m_cdrom_pickup->Follow((double)m_current_lba + ((double)m_current_sample / (2352.0 / 4.0)));
+        {
+            double delay = (double)m_playback_delay_cycles / (double)m_cdrom_media->SectorTransferCycles();
+            m_cdrom_pickup->FollowAudio((double)m_current_lba + ((double)m_current_sample / (2352.0 / 4.0)) - delay);
+
+            if (m_seek_cycles > 0)
+                m_cdrom_pickup->Hold(m_current_lba);
+        }
         else
         {
-            m_cdrom_pickup->Follow(m_cdrom_media->GetCurrentSector());
+            m_cdrom_pickup->FollowAudio(m_cdrom_media->GetCurrentSector());
             m_cdrom_pickup->Hold(m_cdrom_media->GetCurrentSector());
         }
 

@@ -32,9 +32,9 @@ public:
     ~CdRomPickup();
     void Reset(double angle);
     u32 SeekData(u32 lba, u32* acquired_cycles);
-    u32 SeekAudio(u32 lba, u32* acquired_cycles);
-    u32 CyclesToHeldAudio();
-    void Follow(double sector);
+    u32 SeekAudio(u32 lba);
+    u32 PlayAudio();
+    void FollowAudio(double sector);
     void FollowData(u32 lba, double sectors_left);
     void Hold(double sector);
     u32 ReadPosition(u32* lba);
@@ -51,6 +51,7 @@ private:
     double Position(u64 clock);
     double Angle(u64 clock);
     double LandingTime(double sector);
+    void Follow(double sector);
     void Land(double sector, double window_end, double landing_time);
 
 private:

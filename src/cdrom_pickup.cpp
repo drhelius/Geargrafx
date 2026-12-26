@@ -34,14 +34,15 @@ static const double k_pickup_frame_cycles = (double)GG_MASTER_CLOCK_RATE / 60.0;
 
 static const double k_pickup_first_frame = 15.0;
 static const double k_pickup_last_frame = 6.0;
-static const double k_pickup_audio_window_end = 4.92;
+static const double k_pickup_audio_delay = 0.00235 * k_pickup_sectors_per_second;
+static const double k_pickup_audio_window_end = 4.92 - k_pickup_audio_delay;
 static const double k_pickup_data_window_end = 10.0;
-static const double k_pickup_jump_sectors = 1.2;
+static const double k_pickup_jump_sectors = 1.2 - k_pickup_audio_delay;
 static const double k_pickup_data_sectors = 2.0;
 
 static const double k_pickup_status_delay = 0.0043 * GG_MASTER_CLOCK_RATE;
 static const double k_pickup_data_phase_delay = 0.00375 * GG_MASTER_CLOCK_RATE;
-static const double k_pickup_subcode_delay = 0.0036 * GG_MASTER_CLOCK_RATE;
+static const double k_pickup_subcode_delay = 0.00595 * GG_MASTER_CLOCK_RATE;
 
 static const u64 k_pickup_max_landing_cycles = 10 * (u64)GG_MASTER_CLOCK_RATE;
 static const double k_pickup_max_sector = 500000.0;
@@ -88,6 +89,7 @@ u32 CdRomPickup::SeekData(u32 lba, u32* acquired_cycles)
 
     Land(end, end - k_pickup_data_window_end, LandingTime(lba));
     m_origin = (double)lba;
+    m_window_end = m_position;
     m_hold = false;
 
     double ready = (double)(m_clock - now) + ((end - m_position) * k_pickup_sector_cycles);
@@ -98,7 +100,7 @@ u32 CdRomPickup::SeekData(u32 lba, u32* acquired_cycles)
     return (u32)ready;
 }
 
-u32 CdRomPickup::SeekAudio(u32 lba, u32* acquired_cycles)
+u32 CdRomPickup::SeekAudio(u32 lba)
 {
     u64 now = GetClock();
     double sector = (double)lba;
@@ -127,21 +129,23 @@ u32 CdRomPickup::SeekAudio(u32 lba, u32* acquired_cycles)
     double wait = frame - position;
 
     if (frame > (sector - k_pickup_last_frame))
-    {
-        frame = first_frame;
-        wait = turn - (position - frame);
-    }
+        wait = turn - (position - first_frame);
 
-    double acquired = (double)(m_clock - now) + (wait * k_pickup_sector_cycles);
-    *acquired_cycles = (u32)(acquired + status_delay);
-    return (u32)(acquired + ((sector - frame) * k_pickup_sector_cycles));
+    return (u32)((double)(m_clock - now) + (wait * k_pickup_sector_cycles) + status_delay);
 }
 
-u32 CdRomPickup::CyclesToHeldAudio()
+u32 CdRomPickup::PlayAudio()
 {
     u64 now = GetClock();
     u64 clock = MAX(now, m_clock);
-    return (u32)((double)(clock - now) + ((m_origin - Position(clock)) * k_pickup_sector_cycles));
+    double position = Position(clock);
+
+    m_clock = MAX(m_clock, now - MIN(now, (u64)k_pickup_subcode_delay));
+    m_position = position - ((double)(clock - m_clock) / k_pickup_sector_cycles);
+    m_hold = false;
+
+    double sectors = MAX(m_origin + k_pickup_audio_delay - position, 0.0);
+    return (u32)((double)(clock - now) + (sectors * k_pickup_sector_cycles));
 }
 
 void CdRomPickup::Follow(double sector)
@@ -152,6 +156,11 @@ void CdRomPickup::Follow(double sector)
     m_start_position = sector;
     m_origin = sector;
     m_hold = false;
+}
+
+void CdRomPickup::FollowAudio(double sector)
+{
+    Follow(sector + k_pickup_audio_delay);
 }
 
 void CdRomPickup::FollowData(u32 lba, double sectors_left)
@@ -182,13 +191,13 @@ u32 CdRomPickup::ReadPosition(u32* lba)
     double position = Position(clock);
     double frame = ceil(position);
 
-    if (m_hold && (clock >= m_clock))
+    if ((position < m_origin) && (clock >= m_clock))
     {
         double first = FirstFrame();
 
         if (frame < first)
             frame = first;
-        else if (frame > m_window_end)
+        else if (m_hold && (frame > m_window_end))
         {
             frame = first;
             position -= SectorsPerTurn(m_window_end);
@@ -210,7 +219,7 @@ bool CdRomPickup::ReadSubcode(u32* sector, u32* index, u32* cycles)
     *index = MIN((u32)frame, k_cdrom_subcode_frames - 1);
     *cycles = (u32)(((double)(*index + 1) - frame) * k_pickup_sector_cycles / k_cdrom_subcode_frames) + 1;
 
-    return (now >= m_clock) && (!m_hold || ((whole + 1.0) >= FirstFrame()));
+    return (now >= m_clock) && ((position >= m_origin) || ((whole + 1.0) >= FirstFrame()));
 }
 
 bool CdRomPickup::IsMoving()
