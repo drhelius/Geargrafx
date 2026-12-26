@@ -338,6 +338,19 @@ s32 CdRomMedia::FindTrackFromLBA(u32 lba, bool include_lead_in)
     return -1;
 }
 
+u8 CdRomMedia::GetTrackIndexFromLBA(u8 track, u32 lba)
+{
+    if (IsValidPointer(m_current_image))
+        return m_current_image->GetTrackIndexFromLBA(track, lba);
+
+    return 1;
+}
+
+bool CdRomMedia::IsPreEmphasisTrack(u8 track)
+{
+    return (track < GetTrackCount()) && GetTracks()[track].pre_emphasis;
+}
+
 bool CdRomMedia::IsCdRomUriPath(const char* path)
 {
     return IsValidPointer(path) && (strncmp(path, "cdrom://", 8) == 0);

@@ -193,6 +193,8 @@ void CdRomImage::InitTrack(Track& track)
     track.has_lead_in = false;
     track.lead_in_lba = 0;
     track.lead_in_stored = false;
+    track.pre_emphasis = false;
+    track.extra_indexes.clear();
     track.file_offset = 0;
 }
 
@@ -211,4 +213,18 @@ s32 CdRomImage::FindTrackFromLBA(u32 lba, bool include_lead_in)
     }
 
     return -1;
+}
+
+u8 CdRomImage::GetTrackIndexFromLBA(u8 track, u32 lba)
+{
+    if ((track >= m_toc.tracks.size()) || (lba < m_toc.tracks[track].start_lba))
+        return 0;
+
+    const std::vector<u32>& extra_indexes = m_toc.tracks[track].extra_indexes;
+    u8 index = 1;
+
+    for (size_t i = 0; (i < extra_indexes.size()) && (lba >= extra_indexes[i]); i++)
+        index++;
+
+    return index;
 }

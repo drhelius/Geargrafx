@@ -88,6 +88,8 @@ private:
         bool has_pregap;
         uint32_t pregap_length;
         uint32_t index1_lba;
+        bool pre_emphasis;
+        std::vector<u32> extra_indexes;
     };
 
     struct ParsedCueFile

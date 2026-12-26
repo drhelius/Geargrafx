@@ -40,6 +40,8 @@ public:
         bool has_lead_in;
         u32 lead_in_lba;
         bool lead_in_stored;
+        bool pre_emphasis;
+        std::vector<u32> extra_indexes;
         u64 file_offset;
     };
 
@@ -73,6 +75,7 @@ public:
     bool IsAudioSector(u32 lba, bool include_lead_in = false);
     bool IsPlayableAudioSector(u32 lba);
     s32 FindTrackFromLBA(u32 lba, bool include_lead_in = false);
+    u8 GetTrackIndexFromLBA(u8 track, u32 lba);
 
 protected:
     void GatherPaths(const char* path);

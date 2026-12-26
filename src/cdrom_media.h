@@ -74,6 +74,8 @@ public:
     u32 GetFirstSectorOfTrack(u8 track);
     s32 GetTrackFromLBA(u32 lba);
     s32 FindTrackFromLBA(u32 lba, bool include_lead_in = false);
+    u8 GetTrackIndexFromLBA(u8 track, u32 lba);
+    bool IsPreEmphasisTrack(u8 track);
     bool PreloadTrack(u32 track_number, u32 lba);
     bool IsMmi() const;
     bool IsLaserDisc() const;

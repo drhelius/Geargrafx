@@ -518,6 +518,8 @@ void CdRomCueBinImage::InitParsedCueTrack(ParsedCueTrack& track)
     track.has_pregap = false;
     track.pregap_length = 0;
     track.index1_lba = 0;
+    track.pre_emphasis = false;
+    track.extra_indexes.clear();
 }
 
 void CdRomCueBinImage::InitParsedCueFile(ParsedCueFile& cue_file)
@@ -1074,6 +1076,17 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
                 return false;
             }
         }
+        else if (lowercase_line.find("flags") == 0)
+        {
+            string flag;
+            istringstream flags_stream(lowercase_line.substr(5));
+
+            while (flags_stream >> flag)
+            {
+                if (flag == "pre")
+                    current_parsed_track.pre_emphasis = true;
+            }
+        }
         else if (lowercase_line.find("pregap") == 0)
         {
             int m = 0, s = 0, f = 0;
@@ -1135,6 +1148,8 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
                 current_parsed_track.index1_lba = MsfToLba(&msf);
                 Debug("Track %d starts (INDEX 01) at %02d:%02d:%02d", current_parsed_track.number, m, s, f);
             }
+            else if (index_number == (int)current_parsed_track.extra_indexes.size() + 2)
+                current_parsed_track.extra_indexes.push_back(MsfToLba(&msf));
         }
     }
 
@@ -1209,6 +1224,14 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
             track.start_lba = index1_lba + total_pregap_length + start_sector;
 
             LbaToMsf(track.start_lba, &track.start_msf);
+
+            track.pre_emphasis = p.pre_emphasis;
+
+            for (size_t k = 0; k < p.extra_indexes.size(); k++)
+            {
+                if (p.extra_indexes[k] > p.index1_lba)
+                    track.extra_indexes.push_back(track.start_lba + p.extra_indexes[k] - p.index1_lba);
+            }
 
             if (p.has_pregap)
             {
