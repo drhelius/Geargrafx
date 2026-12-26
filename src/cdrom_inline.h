@@ -36,6 +36,9 @@ INLINE void CdRom::TraceCdRomEvent(u8 event, u8 value)
 INLINE void CdRom::Clock(u32 cycles)
 {
     m_scsi_controller->Clock(cycles);
+
+    if (unlikely(m_cdaudio_sample_clock != 0) && (m_core->GetMasterClockCycles() >= m_cdaudio_sample_clock))
+        LatchCdAudioSample();
 }
 
 INLINE void CdRom::SetIRQ(u8 value, u32 delay)
@@ -70,20 +73,22 @@ INLINE void CdRom::AssertIRQ2()
     m_huc6280->AssertIRQ2(asserted);
 }
 
-INLINE void CdRom::LatchCdAudioSample()
+inline void CdRom::ArmCdAudioSample()
 {
-    u64 current_clock = m_core->GetMasterClockCycles();
+    if (m_cdaudio_sample_clock != 0)
+        return;
 
-    if (current_clock - m_cdaudio_sample_last_clock >= 700)
-    {
-        m_cdaudio_sample_last_clock = current_clock;
-        m_cdaudio_sample_toggle = !m_cdaudio_sample_toggle;
+    u64 edge = ((m_core->GetMasterClockCycles() * k_cdaudio_channel_rate) / GG_MASTER_CLOCK_RATE) + 1;
+    m_cdaudio_sample_clock = ((edge * GG_MASTER_CLOCK_RATE) + k_cdaudio_channel_rate - 1) / k_cdaudio_channel_rate;
+}
 
-        if (m_cdaudio_sample_toggle)
-            m_cdaudio_sample = m_cdrom_audio->GetRightSample();
-        else
-            m_cdaudio_sample = m_cdrom_audio->GetLeftSample();
-    }
+inline void CdRom::LatchCdAudioSample()
+{
+    u64 edge = (m_cdaudio_sample_clock * k_cdaudio_channel_rate) / GG_MASTER_CLOCK_RATE;
+
+    m_cdaudio_sample_clock = 0;
+    m_cdaudio_sample_toggle = IS_SET_BIT(edge, 0);
+    m_cdaudio_sample = m_cdaudio_sample_toggle ? m_cdrom_audio->GetRightSample() : m_cdrom_audio->GetLeftSample();
 }
 
 INLINE CdRom::CdRom_State* CdRom::GetState()
@@ -99,6 +104,11 @@ INLINE bool CdRom::IsFaderEnabled(bool adpcm)
 INLINE bool CdRom::IsAdpcmPointerTest()
 {
     return IS_SET_BIT(m_fader, 7);
+}
+
+INLINE u64 CdRom::GetMasterClockCycles()
+{
+    return m_core->GetMasterClockCycles();
 }
 
 INLINE double CdRom::GetFaderValue()

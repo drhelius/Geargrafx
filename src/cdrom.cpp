@@ -40,9 +40,9 @@ CdRom::CdRom(CdRomAudio* cdrom_audio, ScsiController* scsi_controller, Geargrafx
     m_bram_enabled = false;
     m_active_irqs = 0;
     m_enabled_irqs = 0;
-    m_cdaudio_sample_toggle = false;
+    m_cdaudio_sample_toggle = true;
     m_cdaudio_sample = 0;
-    m_cdaudio_sample_last_clock = 0;
+    m_cdaudio_sample_clock = 0;
     m_fader = 0;
     m_fader_enabled = false;
     m_fader_adpcm = false;
@@ -116,9 +116,9 @@ void CdRom::Reset()
     m_bram_enabled = true;
     m_active_irqs = 0;
     m_enabled_irqs = 0;
-    m_cdaudio_sample_toggle = false;
+    m_cdaudio_sample_toggle = true;
     m_cdaudio_sample = 0;
-    m_cdaudio_sample_last_clock = 0;
+    m_cdaudio_sample_clock = 0;
     m_fader = 0;
     m_fader_enabled = false;
     m_fader_adpcm = false;
@@ -307,7 +307,7 @@ void CdRom::WriteRegister(u16 address, u8 value)
             break;
         case 0x05:
             // Audio Sample
-            LatchCdAudioSample();
+            ArmCdAudioSample();
             break;
         case 0x07:
             // Is BRAM control
@@ -346,7 +346,7 @@ void CdRom::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_enabled_irqs), sizeof(m_enabled_irqs));
     stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample_toggle), sizeof(m_cdaudio_sample_toggle));
     stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample), sizeof(m_cdaudio_sample));
-    stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample_last_clock), sizeof(m_cdaudio_sample_last_clock));
+    stream.write(reinterpret_cast<const char*> (&m_cdaudio_sample_clock), sizeof(m_cdaudio_sample_clock));
     stream.write(reinterpret_cast<const char*> (&m_fader), sizeof(m_fader));
     stream.write(reinterpret_cast<const char*> (&m_fader_enabled), sizeof(m_fader_enabled));
     stream.write(reinterpret_cast<const char*> (&m_fader_adpcm), sizeof(m_fader_adpcm));
@@ -365,9 +365,9 @@ void CdRom::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_enabled_irqs), sizeof(m_enabled_irqs));
     stream.read(reinterpret_cast<char*> (&m_cdaudio_sample_toggle), sizeof(m_cdaudio_sample_toggle));
     stream.read(reinterpret_cast<char*> (&m_cdaudio_sample), sizeof(m_cdaudio_sample));
-    stream.read(reinterpret_cast<char*> (&m_cdaudio_sample_last_clock), sizeof(m_cdaudio_sample_last_clock));
-    if (version < 27)
-        m_cdaudio_sample_last_clock = 0;
+    stream.read(reinterpret_cast<char*> (&m_cdaudio_sample_clock), sizeof(m_cdaudio_sample_clock));
+    if (version < 46)
+        m_cdaudio_sample_clock = 0;
 
     stream.read(reinterpret_cast<char*> (&m_fader), sizeof(m_fader));
     stream.read(reinterpret_cast<char*> (&m_fader_enabled), sizeof(m_fader_enabled));

@@ -66,6 +66,7 @@ public:
     bool IsFaderEnabled(bool adpcm);
     bool IsAdpcmPointerTest();
     double GetFaderValue();
+    u64 GetMasterClockCycles();
     CdRom_State* GetState();
     void SetTraceLogger(TraceLogger* trace_logger);
     void NotifyMediaEjected();
@@ -76,6 +77,7 @@ private:
     void TraceCdRomEvent(u8 event, u8 value = 0);
     void LogCdRomEvent(u8 event, u8 value);
     void AssertIRQ2();
+    void ArmCdAudioSample();
     void LatchCdAudioSample();
     void WriteFader(u8 value);
 
@@ -94,7 +96,7 @@ private:
     u8 m_enabled_irqs;
     bool m_cdaudio_sample_toggle;
     s16 m_cdaudio_sample;
-    u64 m_cdaudio_sample_last_clock;
+    u64 m_cdaudio_sample_clock;
     u8 m_fader;
     bool m_fader_enabled;
     bool m_fader_adpcm;
@@ -104,6 +106,7 @@ private:
     LaserActive* m_laseractive;
 };
 
+static const u64 k_cdaudio_channel_rate = 176400;
 static const u8 k_super_cdrom_signature[4] = { 0x00, 0xAA, 0x55, 0x03 };
 
 #include "cdrom_inline.h"
