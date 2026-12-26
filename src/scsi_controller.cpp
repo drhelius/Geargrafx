@@ -37,8 +37,8 @@ static const u32 k_scsi_bus_free_cycles = 1750;
 static const u32 k_scsi_ready_status_cycles = 4400;
 static const u32 k_scsi_audio_status_cycles = 14000;
 static const u32 k_scsi_read_status_cycles = 18500;
-static const u32 k_scsi_sector_margin_cycles = 29200;
-static const u32 k_scsi_sector_bytes = 2352;
+static const u32 k_scsi_sector_margin_cycles = 28400;
+static const u32 k_scsi_buffer_free_offset = 2046;
 static const u32 k_scsi_initial_read_phase_max_cycles = GG_MASTER_CLOCK_RATE / 60;
 static const u32 k_scsi_laseractive_phase_cycles = 1500;
 static const u32 k_scsi_laseractive_ready_cycles = 450000;
@@ -293,14 +293,13 @@ bool ScsiController::IsReading()
 
 void ScsiController::CheckSectorByte()
 {
-    if ((m_load_sector_count == 0) || (m_data_buffer_offset == 0) || m_sector_late)
+    if ((m_data_buffer_offset != k_scsi_buffer_free_offset) || (m_load_sector_count == 0))
         return;
 
     if ((m_read_speed > 1) || m_laseractive->IsActive())
         return;
 
-    u32 byte_cycles = ((m_data_buffer_offset - 1) * m_cdrom_media->SectorTransferCycles()) / k_scsi_sector_bytes;
-    u64 deadline = m_sector_start_clock + k_scsi_sector_margin_cycles + byte_cycles;
+    u64 deadline = m_sector_start_clock + m_cdrom_media->SectorTransferCycles() - k_scsi_sector_margin_cycles;
 
     if (m_cdrom->GetMasterClockCycles() > deadline)
         m_sector_late = true;
