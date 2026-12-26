@@ -176,6 +176,7 @@ INLINE void ScsiController::RunEvent()
             SetPhase(SCSI_PHASE_DATA_IN);
             break;
         case SCSI_EVENT_SET_MESSAGE_IN_PHASE:
+            m_bus.db = 0;
             SetPhase(SCSI_PHASE_MESSAGE_IN);
             break;
         case SCSI_EVENT_SET_BUS_FREE_PHASE:

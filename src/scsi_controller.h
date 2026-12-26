@@ -106,6 +106,16 @@ public:
         SCSI_STATUS_QUEUE_FULL = 0x28
     };
 
+    enum ScsiSense
+    {
+        SCSI_SENSE_NONE = 0x0000,
+        SCSI_SENSE_NO_DISC = 0x020B,
+        SCSI_SENSE_READ_ERROR = 0x0311,
+        SCSI_SENSE_INVALID_COMMAND = 0x0520,
+        SCSI_SENSE_INVALID_ADDRESS = 0x0521,
+        SCSI_SENSE_COMMAND_SEQUENCE = 0x052C
+    };
+
     struct Scsi_State
     {
         u8* DB;
@@ -133,6 +143,7 @@ public:
     void AutoAck();
     void StartSelection();
     void StartStatus(ScsiStatus status, u8 length = 1);
+    void StartCheckCondition(ScsiSense sense);
     void AudioSeekCompleted();
     bool IsDataReady();
     bool IsBusy();
@@ -169,7 +180,7 @@ private:
     u8 CommandLength(ScsiCommand command);
     u32 ReadCycles(u32 cycles);
     void LoadSector();
-    u32 AudioLBA();
+    bool AudioLBA(u32* lba);
     void TraceScsiEvent(u8 event, u8 command = 0, u8 phase = 0, u8 status = 0,
         u32 param = 0, const u8* data = NULL, u8 size = 0);
     void LogScsiEvent(u8 event, u8 command, u8 phase, u8 status,
@@ -195,6 +206,7 @@ private:
     s32 m_auto_ack_cycles;
     u32 m_initial_read_phase_cycles;
     int m_reset_value;
+    u16 m_sense;
     u32 m_read_speed;
     u32 m_access_count;
     std::vector<u8> m_command_buffer;

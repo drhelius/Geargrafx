@@ -66,6 +66,11 @@ INLINE u8 DecToBcd(u8 val)
     return ((val / 10) << 4) | (val % 10);
 }
 
+INLINE bool IsBcd(u8 value)
+{
+    return ((value & 0x0F) < 0x0A) && (value < 0xA0);
+}
+
 INLINE u8 BcdToDec(u8 bcd)
 {
     return ((bcd >> 4) * 10) + (bcd & 0x0F);

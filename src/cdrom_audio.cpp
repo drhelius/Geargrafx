@@ -116,7 +116,7 @@ void CdRomAudio::Reset()
 {
     m_buffer_index = 0;
     m_frame_samples = 0;
-    m_current_state = CD_AUDIO_STATE_IDLE;
+    m_current_state = CD_AUDIO_STATE_STOPPED;
     m_start_lba = 0;
     m_stop_lba = 0;
     m_current_lba = 0;
@@ -245,8 +245,8 @@ void CdRomAudio::SyncMediaCurrentSector()
         u32 current_sector = MIN(m_current_lba, sector_count - 1);
         m_cdrom_media->SetCurrentSector(current_sector);
 
-        s32 track = m_cdrom_media->GetTrackFromLBA(current_sector);
-        if (track >= 0)
+        s32 track = m_cdrom_media->FindTrackFromLBA(current_sector, true);
+        if ((track >= 0) && (current_sector >= m_cdrom_media->GetFirstSectorOfTrack(track)))
             m_cdrom_media->PreloadTrack((u32)track, current_sector);
     }
 }

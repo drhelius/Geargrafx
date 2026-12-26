@@ -54,6 +54,7 @@ ScsiController::ScsiController(CdRomMedia* cdrom_media, CdRomAudio* cdrom_audio,
     m_auto_ack_cycles = 0;
     m_initial_read_phase_cycles = 0;
     m_reset_value = -1;
+    m_sense = SCSI_SENSE_NONE;
     m_read_speed = 1;
     m_access_count = 0;
     m_command_buffer.clear();
@@ -200,6 +201,7 @@ void ScsiController::Reset(bool keep_rst_signal)
     m_load_sector = 0;
     m_load_sector_count = 0;
     m_auto_ack_cycles = 0;
+    m_sense = SCSI_SENSE_NONE;
     if (!keep_rst_signal)
     {
         if (m_reset_value < 0)
@@ -247,6 +249,12 @@ void ScsiController::StartStatus(ScsiStatus status, u8 length)
     m_data_buffer_offset = 0;
     m_bus.db = (u8)status;
     SetPhase(SCSI_PHASE_STATUS);
+}
+
+void ScsiController::StartCheckCondition(ScsiSense sense)
+{
+    m_sense = sense;
+    StartStatus(SCSI_STATUS_CHECK_CONDITION);
 }
 
 void ScsiController::AudioSeekCompleted()
@@ -364,7 +372,7 @@ void ScsiController::UpdateCommandPhase()
         {
             Debug("SCSI Unknown command %02X", opcode);
             TraceScsiProblemEvent(TRACE_SCSI_ERROR, TRACE_SCSI_PROBLEM_UNKNOWN_COMMAND, opcode, 0);
-            StartStatus(SCSI_STATUS_GOOD);
+            StartCheckCondition(SCSI_SENSE_INVALID_COMMAND);
             m_command_buffer.clear();
         }
         else if (m_command_buffer.size() >= length)
@@ -459,6 +467,9 @@ void ScsiController::ExecuteCommand()
     ScsiCommand command = (ScsiCommand)m_command_buffer[0];
     TraceScsiEvent(TRACE_SCSI_COMMAND, m_command_buffer[0], (u8)m_phase);
 
+    if (command != SCSI_CMD_REQUEST_SENSE)
+        m_sense = SCSI_SENSE_NONE;
+
     switch(command)
     {
         case SCSI_CMD_TEST_UNIT_READY:
@@ -497,6 +508,12 @@ void ScsiController::CommandTestUnitReady()
     SCSI_DEBUG("SCSI CMD Test Unit Ready");
     SCSI_DEBUG("******");
 
+    if (!m_cdrom_media->IsReady() && !m_laseractive->IsActive())
+    {
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
+        return;
+    }
+
     NextEvent(SCSI_EVENT_SET_GOOD_STATUS, 450000);
 }
 
@@ -506,7 +523,24 @@ void ScsiController::CommandRequestSense()
     SCSI_DEBUG("SCSI CMD Request Sense");
     SCSI_DEBUG("******");
 
-    NextEvent(SCSI_EVENT_SET_GOOD_STATUS, TimeToCycles(21000));
+    const int buffer_size = 10;
+    u8 buffer[buffer_size] = { 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00 };
+    u8 length = m_command_buffer[4];
+
+    if (length == 0)
+        length = 4;
+    if (length > buffer_size)
+        length = buffer_size;
+
+    buffer[2] = (u8)(m_sense >> 8);
+    buffer[9] = (u8)(m_sense & 0xFF);
+    m_sense = SCSI_SENSE_NONE;
+
+    m_data_buffer.assign(buffer, buffer + length);
+    m_data_buffer_offset = 0;
+    TraceScsiEvent(TRACE_SCSI_RESPONSE, SCSI_CMD_REQUEST_SENSE, (u8)m_phase, 0, 0, buffer, length);
+
+    NextEvent(SCSI_EVENT_SET_DATA_IN_PHASE, 3000);
 }
 
 void ScsiController::CommandRead()
@@ -514,6 +548,12 @@ void ScsiController::CommandRead()
     SCSI_DEBUG("******");
     SCSI_DEBUG("SCSI CMD Read");
     SCSI_DEBUG("******");
+
+    if (!m_cdrom_media->IsReady())
+    {
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
+        return;
+    }
 
     u32 lba = ((m_command_buffer[1] & 0x1F) << 16) | (m_command_buffer[2] << 8) | m_command_buffer[3];
     u16 count = m_command_buffer[4];
@@ -524,7 +564,7 @@ void ScsiController::CommandRead()
     {
         Debug("SCSI CMD Read: Invalid sector");
         TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_INVALID_READ_REQUEST, SCSI_CMD_READ, lba, count);
-        StartStatus(SCSI_STATUS_GOOD);
+        StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
         return;
     }
 
@@ -558,25 +598,25 @@ void ScsiController::CommandAudioStartPosition()
     SCSI_DEBUG("SCSI CMD Audio Start Position");
     SCSI_DEBUG("******");
 
-    u32 start_lba = AudioLBA();
-    if (start_lba >= m_cdrom_media->GetSectorCount())
+    if (!m_cdrom_media->IsReady())
+    {
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
+        return;
+    }
+
+    u32 start_lba = 0;
+    if (!AudioLBA(&start_lba) || (start_lba >= m_cdrom_media->GetSectorCount()))
     {
         Debug("SCSI CMD Audio Start Position: Invalid start LBA %d", start_lba);
         TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_INVALID_AUDIO_START_LBA,
                      SCSI_CMD_AUDIO_START_POSITION, start_lba);
-        StartStatus(SCSI_STATUS_GOOD);
+        StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
         return;
     }
 
     u8 mode = m_command_buffer[1];
 
     SCSI_DEBUG("SCSI CMD Audio Start Position: start LBA %d, mode %02X", start_lba, mode);
-
-    if (!m_cdrom_media->IsReady())
-    {
-        StartStatus(SCSI_STATUS_CHECK_CONDITION);
-        return;
-    }
 
     m_cdrom_audio->StartAudio(start_lba, mode == 0);
 
@@ -592,14 +632,24 @@ void ScsiController::CommandAudioStopPosition()
     SCSI_DEBUG("SCSI CMD Audio Stop Position");
     SCSI_DEBUG("******");
 
-    u32 stop_lba = AudioLBA();
+    u32 stop_lba = 0;
+    AudioLBA(&stop_lba);
     u8 mode = m_command_buffer[1];
 
     SCSI_DEBUG("SCSI CMD Audio Stop Position: stop LBA %d, mode %02X", stop_lba, mode);
 
     if (!m_cdrom_media->IsReady())
     {
-        StartStatus(SCSI_STATUS_CHECK_CONDITION);
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
+        return;
+    }
+
+    CdRomAudio::CdAudioState audio_state = m_cdrom_audio->GetCurrentState();
+
+    if (!m_laseractive->IsActive() && (audio_state != CdRomAudio::CD_AUDIO_STATE_PLAYING) &&
+        (audio_state != CdRomAudio::CD_AUDIO_STATE_PAUSED))
+    {
+        StartCheckCondition(SCSI_SENSE_COMMAND_SEQUENCE);
         return;
     }
 
@@ -638,7 +688,13 @@ void ScsiController::CommandAudioPause()
 
     if (!m_cdrom_media->IsReady())
     {
-        StartStatus(SCSI_STATUS_CHECK_CONDITION);
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
+        return;
+    }
+
+    if (!m_laseractive->IsActive() && (m_cdrom_audio->GetCurrentState() != CdRomAudio::CD_AUDIO_STATE_PLAYING))
+    {
+        StartCheckCondition(SCSI_SENSE_COMMAND_SEQUENCE);
         return;
     }
 
@@ -655,18 +711,27 @@ void ScsiController::CommandReadSubcodeQ()
 
     if (!m_cdrom_media->IsReady())
     {
-        StartStatus(SCSI_STATUS_CHECK_CONDITION);
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
         return;
     }
 
     CdRomAudio::CdAudioState audio_state = m_cdrom_audio->GetSubcodeState();
-    u32 current_lba = (m_cdrom_audio->GetCurrentState() == CdRomAudio::CD_AUDIO_STATE_IDLE) ?
-        m_cdrom_media->GetCurrentSector() : m_cdrom_audio->GetSubcodeLBA();
-    s32 current_track = m_cdrom_media->GetTrackFromLBA(current_lba);
+    u32 current_lba = m_cdrom_audio->GetSubcodeLBA();
+    s32 current_track = m_cdrom_media->FindTrackFromLBA(current_lba, true);
     bool is_data_track = current_track >= 0 ? m_cdrom_media->GetTrackType(current_track) != GG_CDROM_AUDIO_TRACK : false;
     u8 adr_control = is_data_track ? 0x41 : 0x01;
+    u8 index = 1;
+    u32 lba_offset = 0;
 
-    u32 lba_offset = current_track >= 0 ? current_lba - m_cdrom_media->GetFirstSectorOfTrack(current_track) : 0;
+    if (current_track >= 0)
+    {
+        u32 track_lba = m_cdrom_media->GetFirstSectorOfTrack(current_track);
+        lba_offset = (current_lba >= track_lba) ? (current_lba - track_lba) : (track_lba - current_lba);
+        index = m_cdrom_media->GetTrackIndexFromLBA(current_track, current_lba);
+
+        if (m_cdrom_media->IsPreEmphasisTrack(current_track))
+            adr_control |= 0x10;
+    }
 
     GG_CdRomMSF relative;
     GG_CdRomMSF absolute;
@@ -680,7 +745,7 @@ void ScsiController::CommandReadSubcodeQ()
     buffer[0] = (u8)audio_state;
     buffer[1] = adr_control;
     buffer[2] = DecToBcd(current_track + 1);
-    buffer[3] = 1;
+    buffer[3] = DecToBcd(index);
     buffer[4] = DecToBcd(relative.minutes);
     buffer[5] = DecToBcd(relative.seconds);
     buffer[6] = DecToBcd(relative.frames);
@@ -727,7 +792,7 @@ void ScsiController::CommandReadTOC()
 {
     if (!m_cdrom_media->IsReady())
     {
-        StartStatus(SCSI_STATUS_CHECK_CONDITION);
+        StartCheckCondition(SCSI_SENSE_NO_DISC);
         return;
     }
 
@@ -771,26 +836,15 @@ void ScsiController::CommandReadTOC()
         {
             u8 track = BcdToDec(m_command_buffer[2]);
 
-            if (track == 0)
-                track = 1;
+            if (!IsBcd(m_command_buffer[2]) || (track == 0) || (track > m_cdrom_media->GetTrackCount()))
+            {
+                StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
+                return;
+            }
 
-            u8 type = 0x04;
-            u8 track_count = m_cdrom_media->GetTrackCount();
+            u8 type = (m_cdrom_media->GetTrackType(track - 1) == GG_CDROM_AUDIO_TRACK) ? 0x00 : 0x04;
             GG_CdRomMSF start_msf = { 0, 0, 0 };
-            if (track > track_count)
-            {
-                start_msf = m_cdrom_media->GetCdRomLength();
-                type = 0x00;
-            }
-            else
-            {
-                if (m_cdrom_media->GetTrackType(track - 1) == GG_CDROM_AUDIO_TRACK)
-                    type = 0x00;
-
-                u32 first_sector = m_cdrom_media->GetFirstSectorOfTrack(track - 1);
-                u32 start_lba = first_sector + 150;
-                LbaToMsf(start_lba, &start_msf);
-            }
+            LbaToMsf(m_cdrom_media->GetFirstSectorOfTrack(track - 1) + 150, &start_msf);
 
             u8 buffer[buffer_size] = { 0x00, 0x00, 0x00, 0x00 };
             buffer[0] = DecToBcd(start_msf.minutes);
@@ -809,6 +863,7 @@ void ScsiController::CommandReadTOC()
             Debug("SCSI CMD Read TOC: Unknown mode %02X", mode);
             TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_UNKNOWN_TOC_MODE,
                          SCSI_CMD_READ_TOC, mode);
+            StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
             break;
     }
 }
@@ -828,7 +883,7 @@ void ScsiController::LoadSector()
             TraceScsiProblemEvent(TRACE_SCSI_WARNING, TRACE_SCSI_PROBLEM_READ_PAST_END, SCSI_CMD_READ, m_load_sector);
             m_load_sector_count = 0;
             m_next_load_cycles = 0;
-            StartStatus(SCSI_STATUS_CHECK_CONDITION);
+            StartCheckCondition(SCSI_SENSE_INVALID_ADDRESS);
             return;
         }
 
@@ -842,7 +897,7 @@ void ScsiController::LoadSector()
             m_data_buffer_offset = 0;
             m_load_sector_count = 0;
             m_next_load_cycles = 0;
-            StartStatus(SCSI_STATUS_CHECK_CONDITION);
+            StartCheckCondition(SCSI_SENSE_READ_ERROR);
             return;
         }
 
@@ -878,38 +933,38 @@ void ScsiController::LoadSector()
     }
 }
 
-u32 ScsiController::AudioLBA()
+bool ScsiController::AudioLBA(u32* lba)
 {
     u8 mode = m_command_buffer[9] & 0xC0;
 
     switch (mode)
     {
         case 0x00:
-            return m_command_buffer[3] << 16 | m_command_buffer[4] << 8 | m_command_buffer[5];
+            *lba = m_command_buffer[3] << 16 | m_command_buffer[4] << 8 | m_command_buffer[5];
+            return true;
         case 0x40:
         {
             GG_CdRomMSF position;
             position.minutes = BcdToDec(m_command_buffer[2]);
             position.seconds = BcdToDec(m_command_buffer[3]);
             position.frames = BcdToDec(m_command_buffer[4]);
-            u32 lba = MsfToLba(&position);
-            return lba - 150;
+            *lba = MsfToLba(&position) - 150;
+            return true;
         }
         case 0x80:
         {
-            int track = BcdToDec(m_command_buffer[2]) - 1;
-            if (track >= 0)
-                return m_cdrom_media->GetFirstSectorOfTrack(track);
-            else
-                return 0;
+            u8 track = BcdToDec(m_command_buffer[2]);
+            if (!IsBcd(m_command_buffer[2]) || (track == 0) || (track > (m_cdrom_media->GetTrackCount() + 1)))
+                return false;
+            *lba = m_cdrom_media->GetFirstSectorOfTrack(track - 1);
+            return true;
         }
         default:
         {
             Debug("SCSI CMD Audio LBA: Unknown mode %02X", mode);
             TraceScsiProblemEvent(TRACE_SCSI_ERROR, TRACE_SCSI_PROBLEM_UNKNOWN_AUDIO_LBA_MODE,
                          0, mode);
-            assert(false);
-            return 0;
+            return false;
         }
     }
 }
@@ -954,6 +1009,7 @@ void ScsiController::SaveState(std::ostream& stream)
     u32 current_sector = m_cdrom_media->GetCurrentSector();
     stream.write(reinterpret_cast<const char*> (&current_sector), sizeof(current_sector));
     stream.write(reinterpret_cast<const char*> (&m_initial_read_phase_cycles), sizeof(m_initial_read_phase_cycles));
+    stream.write(reinterpret_cast<const char*> (&m_sense), sizeof(m_sense));
 }
 
 void ScsiController::LoadState(std::istream& stream, int version)
@@ -1055,6 +1111,11 @@ void ScsiController::LoadState(std::istream& stream, int version)
     }
     else
         m_initial_read_phase_cycles = 0;
+
+    if (version >= 46)
+        stream.read(reinterpret_cast<char*> (&m_sense), sizeof(m_sense));
+    else
+        m_sense = SCSI_SENSE_NONE;
 
     if (stream.fail())
         return;
