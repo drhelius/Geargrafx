@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="316" viewBox="0 0 1000 316" role="img"><title>Following a coordinate through two frames</title>
+<rect x="0" y="0" width="1000" height="316" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="65.0" y="142" width="433.44" height="46" rx="0" fill="#dcebf7" stroke="none" stroke-width="2"/>
+<rect x="498.44" y="142" width="131.04000000000002" height="46" rx="0" fill="#ffe5cf" stroke="none" stroke-width="2"/>
+<rect x="629.48" y="142" width="319.19999999999993" height="46" rx="0" fill="#d6efe6" stroke="none" stroke-width="2"/>
+<text x="256.52" y="172" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Picture</text>
+<text x="579.0799999999999" y="172" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Blank</text>
+<text x="794.12" y="172" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Next picture</text>
+<path d="M65.0 85 L65.0 189" stroke="#22649c" stroke-width="3" fill="none"/>
+<text x="72.0" y="66" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#22649c" font-weight="700" text-anchor="start">Line 120</text>
+<text x="72.0" y="93" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="400" text-anchor="start">Read and write</text>
+<path d="M498.44 85 L498.44 189" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="491.44" y="66" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#ba481e" font-weight="700" text-anchor="end">Line 249</text>
+<text x="491.44" y="93" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="400" text-anchor="end">Start sprite load</text>
+<path d="M508.52 235 L508.52 142" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="501.52" y="248" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#ba481e" font-weight="700" text-anchor="end">Line 252</text>
+<text x="501.52" y="275" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="400" text-anchor="end">List ready</text>
+<path d="M545.48 235 L545.48 142" stroke="#19354a" stroke-width="3" fill="none"/>
+<text x="552.48" y="248" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="start">Line 0</text>
+<text x="552.48" y="275" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="400" text-anchor="start">Frame boundary</text>
+<path d="M915.0799999999999 85 L915.0799999999999 189" stroke="#08786d" stroke-width="3" fill="none"/>
+<text x="908.0799999999999" y="66" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#08786d" font-weight="700" text-anchor="end">Line 110</text>
+<text x="908.0799999999999" y="93" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="400" text-anchor="end">Red at clock 484</text>
+</svg>

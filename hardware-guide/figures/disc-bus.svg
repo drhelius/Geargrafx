@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="330" viewBox="0 0 1000 330" role="img" aria-labelledby="title desc">
+  <title id="title">Handshake for one incoming data byte</title>
+  <desc id="desc">The drive asserts REQ with data ready. The CPU reads the byte and raises ACK. The drive lowers REQ. Only then does the CPU release ACK. The next REQ starts a fresh exchange.</desc>
+  <rect width="1000" height="330" fill="#f6f7f2" />
+  <path d="M210 50V282 M424 50V282 M585 50V282 M758 50V282 M921 50V282" fill="none" stroke="#aec4cc" stroke-width="1.5" stroke-dasharray="5 5" />
+  <path d="M144 108H210V68H585V108H921V68H975" fill="none" stroke="#22649c" stroke-width="4" />
+  <path d="M144 195H424V155H758V195H975" fill="none" stroke="#08786d" stroke-width="4" />
+  <path d="M144 241H169L181 259L169 277H144 M181 259L193 241H612L624 259L612 277H193Z M624 259L636 241H870L882 259L870 277H636Z M975 241H894L882 259L894 277H975" fill="none" stroke="#ba481e" stroke-width="2.5" />
+  <g font-family="Arial, Helvetica, sans-serif" fill="#19354a">
+    <g font-size="20" font-weight="bold">
+      <text x="25" y="86" text-anchor="start">REQ</text><text x="25" y="172" text-anchor="start">ACK</text><text x="25" y="266" text-anchor="start">Data</text>
+    </g>
+    <g font-size="17">
+      <text x="25" y="108" text-anchor="start">Drive</text><text x="25" y="195" text-anchor="start">Console</text>
+    </g>
+    <g text-anchor="middle" font-size="18">
+      <text x="210" y="34" text-anchor="middle">1. Request</text><text x="424" y="34" text-anchor="middle">2. Acknowledge</text>
+      <text x="585" y="34" text-anchor="middle">3. Drop REQ</text><text x="758" y="34" text-anchor="middle">4. Drop ACK</text><text x="921" y="34" text-anchor="middle">Next</text>
+      <text x="370" y="266" text-anchor="middle">Incoming byte</text><text x="750" y="266" text-anchor="middle">Ignore</text>
+      <text x="928" y="266" text-anchor="middle">Next</text><text x="307" y="312" text-anchor="middle">Read $1801 here</text>
+    </g>
+    <path d="M211 284V290H423V284" fill="none" stroke="#19354a" stroke-width="1.5" />
+  </g>
+</svg>

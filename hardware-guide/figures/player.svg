@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="445" viewBox="0 0 1000 445" role="img"><title>The optical and game paths of the LaserActive</title>
+<rect x="0" y="0" width="1000" height="445" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="24" y="138" width="150" height="84" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="99.0" y="176.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Pickup</text>
+<text x="99.0" y="202.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">RF signal</text>
+<rect x="254" y="28" width="176" height="81" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="342.0" y="64.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Video</text>
+<text x="342.0" y="90.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">FM decoder</text>
+<path d="M174 180 L254 68" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="254,68 252.48878069633037,80.43849734558867 242.72397904184953,73.4636390209595" fill="#08786d"/>
+<rect x="254" y="138" width="176" height="81" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="342.0" y="174.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Sound</text>
+<text x="342.0" y="200.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Analog pair</text>
+<path d="M174 180 L254 178" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="254,178 243.15338903647188,184.27303998121099 242.85348274254943,172.2767882243135" fill="#08786d"/>
+<rect x="254" y="248" width="176" height="81" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="342.0" y="284.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Digital</text>
+<text x="342.0" y="310.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Audio or data</text>
+<path d="M174 180 L254 288" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="254,288 242.63115378304843,282.7322361769622 252.27384010318536,275.58950556945337" fill="#08786d"/>
+<rect x="550" y="28" width="193" height="81" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="646.5" y="64.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Video store</text>
+<text x="646.5" y="90.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Field or frame</text>
+<path d="M430 68 L550 68" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="550,68 539.0,74.0 539.0,62.0" fill="#08786d"/>
+<rect x="807" y="28" width="168" height="81" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="891.0" y="64.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Picture</text>
+<text x="891.0" y="90.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Mixer</text>
+<path d="M743 68 L807 68" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="807,68 796.0,74.0 796.0,62.0" fill="#08786d"/>
+<rect x="807" y="138" width="168" height="81" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="891.0" y="174.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Audio</text>
+<text x="891.0" y="200.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Mixer</text>
+<path d="M430 178 L807 178" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="807,178 796.0,184.0 796.0,172.0" fill="#08786d"/>
+<path d="M430 288 L479 288" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M479 288 L479 206" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M479 206 L807 206" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="807,206 796.0,212.0 796.0,200.0" fill="#22649c"/>
+<rect x="550" y="248" width="193" height="81" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="646.5" y="284.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Control pack</text>
+<text x="646.5" y="310.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Game circuits</text>
+<path d="M430 288 L550 288" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="550,288 539.0,294.0 539.0,282.0" fill="#22649c"/>
+<path d="M743 273 L774 273" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M774 273 L774 97" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M774 97 L807 97" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="807,97 796.0,103.0 796.0,91.0" fill="#22649c"/>
+<path d="M743 312 L871 312" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="871,312 860.0,318.0 860.0,306.0" fill="#22649c"/>
+<path d="M871 312 L871 257" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M871 257 L871 219" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="871,219 877.0,230.0 865.0,230.0" fill="#22649c"/>
+<rect x="24" y="350" width="406" height="69" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="227.0" y="391.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Transport and player controls</text>
+<path d="M99 350 L99 222" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="99,222 105.0,233.0 93.0,233.0" fill="#22649c"/>
+<polygon points="99,350 93.0,339.0 105.0,339.0" fill="#22649c"/>
+<path d="M647 329 L647 384" stroke="#22649c" stroke-width="3" fill="none"/>
+<path d="M647 384 L430 384" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="430,384 441.0,378.0 441.0,390.0" fill="#22649c"/>
+<path d="M647 384 L647 329" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="647,329 653.0,340.0 641.0,340.0" fill="#22649c"/>
+</svg>

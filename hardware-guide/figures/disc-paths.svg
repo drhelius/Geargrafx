@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="418" viewBox="0 0 1000 418" role="img" aria-labelledby="title desc">
+  <title id="title">The three paths from the disc</title>
+  <desc id="desc">The CPU uses interface registers to communicate with the drive and copies program bytes into RAM. The interface also feeds compressed sound to voice RAM. The mixer combines decoded voice, recorded stereo and sound from the console.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path fill="#19354a" d="M0 0L7 3.5L0 7Z" /></marker>
+  </defs>
+  <rect width="1000" height="418" fill="#f6f7f2" />
+  <g stroke-width="2">
+    <g fill="#dbeaf7" stroke="#22649c">
+      <rect x="28" y="46" width="198" height="60" rx="8" />
+      <rect x="308" y="46" width="166" height="60" rx="8" />
+      <rect x="551" y="46" width="190" height="60" rx="8" />
+      <rect x="801" y="46" width="171" height="60" rx="8" />
+      <rect x="28" y="202" width="198" height="60" rx="8" />
+      <rect x="308" y="202" width="166" height="60" rx="8" />
+    </g>
+    <g fill="#d7ece6" stroke="#08786d">
+      <rect x="551" y="202" width="190" height="60" rx="8" />
+      <rect x="801" y="202" width="171" height="60" rx="8" />
+    </g>
+    <rect x="801" y="320" width="171" height="72" rx="8" fill="#f8e2d5" stroke="#ba481e" />
+  </g>
+  <g fill="none" stroke="#19354a" stroke-width="2.5">
+    <path d="M226 76H306" marker-end="url(#arrow)" />
+    <path d="M476 76H549" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <path d="M391 46V19H886V44" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <path d="M391 108V200" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <path d="M228 232H306" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+    <path d="M474 232H549" marker-end="url(#arrow)" />
+    <path d="M741 232H799" marker-end="url(#arrow)" />
+    <path d="M886 262V318" marker-end="url(#arrow)" />
+    <path d="M127 262V339H799" marker-end="url(#arrow)" />
+    <path d="M409 106V158H508V224Q524 232 508 240V331Q524 339 508 347V374H799" marker-end="url(#arrow)" stroke-dasharray="7 4" />
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" text-anchor="middle">
+    <text x="127" y="83" text-anchor="middle">System Card ROM</text><text x="391" y="83" font-weight="bold" text-anchor="middle">CPU and PSG</text>
+    <text x="646" y="83" text-anchor="middle">CD program RAM</text><text x="886" y="83" text-anchor="middle">Backup RAM</text>
+    <text x="127" y="239" text-anchor="middle">Disc drive</text><text x="391" y="239" font-weight="bold" text-anchor="middle">Interface</text>
+    <text x="646" y="239" text-anchor="middle">Voice RAM</text><text x="886" y="239" text-anchor="middle">Decoder</text>
+    <text x="886" y="363" font-weight="bold" text-anchor="middle">Mixer</text>
+    <g font-size="18">
+      <text x="318" y="160" text-anchor="middle">Registers</text>
+      <text x="277" y="329" text-anchor="middle">Stereo disc sound</text>
+      <text x="647" y="365" text-anchor="middle">Console sound</text>
+      <text x="832" y="296" text-anchor="middle">Voice</text>
+    </g>
+  </g>
+</svg>

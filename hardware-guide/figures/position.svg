@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="311" viewBox="0 0 1000 311" role="img"><title>Word layout of a sprite entry and its route to the screen</title>
+<rect x="0" y="0" width="1000" height="311" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="35" y="31" width="222" height="80" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="146.0" y="67.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Y</text>
+<text x="146.0" y="93.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">$0090</text>
+<rect x="268" y="31" width="222" height="80" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="379.0" y="67.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">X</text>
+<text x="379.0" y="93.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">$0051</text>
+<rect x="501" y="31" width="222" height="80" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="612.0" y="67.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Pattern</text>
+<text x="612.0" y="93.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">$0200</text>
+<rect x="734" y="31" width="222" height="80" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="845.0" y="67.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Attributes</text>
+<text x="845.0" y="93.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">$0083</text>
+<rect x="24" y="200" width="244" height="83" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="146.0" y="237.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">VRAM list</text>
+<text x="146.0" y="263.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Word $7F01</text>
+<rect x="378" y="200" width="244" height="83" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="500.0" y="237.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Internal SAT</text>
+<text x="500.0" y="263.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">X = 81</text>
+<rect x="732" y="200" width="244" height="83" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="854.0" y="237.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Visible row</text>
+<text x="854.0" y="263.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Left edge = 49</text>
+<path d="M268 241 L378 241" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="378,241 367.0,247.0 367.0,235.0" fill="#08786d"/>
+<path d="M622 241 L732 241" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="732,241 721.0,247.0 721.0,235.0" fill="#08786d"/>
+<path d="M379 111V151H146V186" stroke="#08786d" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M146 170 L146 200" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="146,200 140.0,189.0 152.0,189.0" fill="#08786d"/>
+<text x="570" y="158" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Four words in entry 0</text>
+</svg>

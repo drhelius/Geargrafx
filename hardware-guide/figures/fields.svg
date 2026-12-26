@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="351" viewBox="0 0 1000 351" role="img"><title>Digital and picture clocks drift apart</title>
+<rect x="0" y="0" width="1000" height="351" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<text x="24" y="81" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#19354a" font-weight="700" text-anchor="start">Pictures</text>
+<rect x="157.0" y="50" width="100.1" height="44" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="207.05" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">1</text>
+<rect x="257.1" y="50" width="100.1" height="44" rx="0" fill="white" stroke="#22649c" stroke-width="2"/>
+<text x="307.15000000000003" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">2</text>
+<rect x="357.2" y="50" width="100.1" height="44" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="407.25" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">3</text>
+<rect x="457.29999999999995" y="50" width="100.1" height="44" rx="0" fill="white" stroke="#22649c" stroke-width="2"/>
+<text x="507.34999999999997" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">4</text>
+<rect x="557.4" y="50" width="100.1" height="44" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="607.4499999999999" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">5</text>
+<rect x="657.5" y="50" width="100.1" height="44" rx="0" fill="white" stroke="#22649c" stroke-width="2"/>
+<text x="707.55" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">6</text>
+<rect x="757.5999999999999" y="50" width="100.1" height="44" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="807.6499999999999" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">7</text>
+<rect x="857.6999999999999" y="50" width="100.1" height="44" rx="0" fill="white" stroke="#22649c" stroke-width="2"/>
+<text x="907.7499999999999" y="79" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">8</text>
+<text x="24" y="135" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#19354a" font-weight="700" text-anchor="start">Sectors</text>
+<rect x="157" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="177.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">1</text>
+<rect x="197" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="217.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">2</text>
+<rect x="237" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="257.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">3</text>
+<rect x="277" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="297.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">4</text>
+<rect x="317" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="337.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">5</text>
+<rect x="357" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="377.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">6</text>
+<rect x="397" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="417.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">7</text>
+<rect x="437" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="457.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">8</text>
+<rect x="477" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="497.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">9</text>
+<rect x="517" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="537.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">10</text>
+<rect x="557" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="577.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">11</text>
+<rect x="597" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="617.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">12</text>
+<rect x="637" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="657.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">13</text>
+<rect x="677" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="697.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">14</text>
+<rect x="717" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="737.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">15</text>
+<rect x="757" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="777.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">16</text>
+<rect x="797" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="817.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">17</text>
+<rect x="837" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="857.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">18</text>
+<rect x="877" y="104" width="40" height="44" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="897.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">19</text>
+<rect x="917" y="104" width="40" height="44" rx="0" fill="white" stroke="#08786d" stroke-width="2"/>
+<text x="937.0" y="133" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">20</text>
+<text x="157" y="31" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Common start</text>
+<text x="500" y="195" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Last three sector intervals in a run of 400 pictures</text>
+<rect x="158" y="221" width="266" height="48" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="291" y="253" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#08786d" font-weight="700" text-anchor="middle">Sector 999</text>
+<rect x="424" y="221" width="266" height="48" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="557" y="253" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#08786d" font-weight="700" text-anchor="middle">Sector 1000</text>
+<rect x="690" y="221" width="266" height="48" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="823" y="253" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#08786d" font-weight="700" text-anchor="middle">Sector 1001</text>
+<path d="M690 210 L690 285" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="690" y="312" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="end">Shortcut ends here</text>
+<path d="M956 210 L956 285" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="956" y="312" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="end">Picture 400 ends</text>
+</svg>

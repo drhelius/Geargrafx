@@ -192,6 +192,10 @@ To install the skills together with the MCP server in Claude Code, Codex or GitH
 
 Geargrafx passes all tests from [turbo-tests](https://github.com/drhelius/turbo-tests), a collection of hardware test ROMs for the PC Engine, TurboGrafx-16, and SuperGrafx.
 
+## Hardware Guide
+
+The [PC Engine Hardware Guide](hardware-guide/README.md) explains how the PC Engine, TurboGrafx-16, SuperGrafx, and LaserActive work, with architecture diagrams, clock diagrams, and worked examples.
+
 ## Build Instructions
 
 ### Windows

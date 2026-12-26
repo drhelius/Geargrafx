@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="354" viewBox="0 0 1000 354" role="img" aria-labelledby="title desc">
+  <title id="title">Four independent streams in one memory</title>
+  <desc id="desc">Data registers and bank aliases both reach the same four ports. Each port holds separate addressing registers. Ports zero and three can address the same location, while ports one and two address other parts of the card.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path fill="#19354a" d="M0 0L7 3.5L0 7Z" /></marker>
+  </defs>
+  <rect width="1000" height="354" fill="#f6f7f2" />
+  <g stroke="#22649c" fill="#dbeaf7" stroke-width="2">
+    <rect x="352" y="58" width="218" height="48" rx="6" />
+    <rect x="352" y="129" width="218" height="48" rx="6" />
+    <rect x="352" y="200" width="218" height="48" rx="6" />
+    <rect x="352" y="271" width="218" height="48" rx="6" />
+  </g>
+  <g stroke="#08786d" fill="#d7ece6" stroke-width="2">
+    <rect x="757" y="58" width="212" height="261" rx="6" />
+    <path d="M757 118H969 M757 189H969 M757 260H969" stroke-width="3" />
+  </g>
+  <path d="M308 82H352 M308 153H352 M308 224H352 M308 295H352" stroke="#22649c" stroke-width="2.5" />
+  <g stroke="#19354a" fill="none" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M570 82L754 118" />
+    <path d="M570 153L754 189" />
+    <path d="M570 224L754 260" />
+    <path d="M570 295L754 118" stroke-dasharray="7 4" />
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="19" text-anchor="middle" fill="#19354a">
+    <g font-weight="bold">
+      <text x="64" y="36" text-anchor="middle">Bank</text><text x="210" y="36" text-anchor="middle">Data ports</text>
+      <text x="461" y="36" text-anchor="middle">Address selected</text><text x="863" y="36" text-anchor="middle">2 MiB of RAM</text>
+    </g>
+    <text x="64" y="89" text-anchor="middle">$40</text><text x="210" y="89" text-anchor="middle">$1A00 or $1A01</text>
+    <text x="64" y="160" text-anchor="middle">$41</text><text x="210" y="160" text-anchor="middle">$1A10 or $1A11</text>
+    <text x="64" y="231" text-anchor="middle">$42</text><text x="210" y="231" text-anchor="middle">$1A20 or $1A21</text>
+    <text x="64" y="302" text-anchor="middle">$43</text><text x="210" y="302" text-anchor="middle">$1A30 or $1A31</text>
+    <text x="461" y="89" text-anchor="middle">Port 0     $020000</text><text x="461" y="160" text-anchor="middle">Port 1     $0C0000</text>
+    <text x="461" y="231" text-anchor="middle">Port 2     $160000</text><text x="461" y="302" text-anchor="middle">Port 3     $020000</text>
+    <text x="863" y="84" text-anchor="middle">$000000</text><text x="863" y="143" text-anchor="middle">$020000</text>
+    <text x="863" y="214" text-anchor="middle">$0C0000</text><text x="863" y="285" text-anchor="middle">$160000</text>
+    <text x="863" y="312" text-anchor="middle">$1FFFFF</text>
+  </g>
+</svg>

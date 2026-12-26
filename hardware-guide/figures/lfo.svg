@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="335" viewBox="0 0 1000 335" role="img"><title>One waveform modulates the period of another</title>
+<rect x="0" y="0" width="1000" height="335" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="24" y="28" width="193" height="78" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="120.5" y="63.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Factor</text>
+<text x="120.5" y="89.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Port $0808</text>
+<rect x="24" y="215" width="193" height="78" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="120.5" y="250.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Period 1</text>
+<text x="120.5" y="276.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Voice 1</text>
+<rect x="266" y="115" width="171" height="89" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="351.5" y="155.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Multiply</text>
+<text x="351.5" y="181.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Step time</text>
+<path d="M217 67 L266 135" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="266,135 254.70134326001033,129.5833261246512 264.43703903596764,122.56789828609374" fill="#22649c"/>
+<path d="M217 254 L266 185" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="266,185 264.522957966236,197.44260209242802 254.73903153458318,190.49459636560212" fill="#22649c"/>
+<rect x="487" y="115" width="188" height="89" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="581.0" y="155.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Voice 1 table</text>
+<text x="581.0" y="181.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">32 samples</text>
+<path d="M437 159 L487 159" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="487,159 476.0,165.0 476.0,153.0" fill="#22649c"/>
+<rect x="754" y="115" width="214" height="89" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="861.0" y="155.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Signed change</text>
+<text x="861.0" y="181.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">(sample − 16) × depth</text>
+<path d="M675 159 L754 159" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="754,159 743.0,165.0 743.0,153.0" fill="#08786d"/>
+<rect x="486" y="237" width="192" height="78" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="582.0" y="272.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Period 0</text>
+<text x="582.0" y="298.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Voice 0</text>
+<rect x="754" y="237" width="214" height="78" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="861.0" y="272.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Add to period</text>
+<text x="861.0" y="298.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Voice 0 step time</text>
+<path d="M678 276 L754 276" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="754,276 743.0,282.0 743.0,270.0" fill="#22649c"/>
+<path d="M861 204 L861 237" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="861,237 855.0,226.0 867.0,226.0" fill="#ba481e"/>
+<rect x="754" y="14" width="214" height="68" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="861.0" y="44.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Depth</text>
+<text x="861.0" y="70.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Port $0809</text>
+<path d="M861 82 L861 115" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="861,115 855.0,104.0 867.0,104.0" fill="#ba481e"/>
+</svg>

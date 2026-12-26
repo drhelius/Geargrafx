@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="513" viewBox="0 0 1000 513" role="img"><title>The PC Engine and its two memory buses</title>
+<rect x="0" y="0" width="1000" height="513" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="28" y="28" width="195" height="85" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="125.5" y="66.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">HuCard</text>
+<text x="125.5" y="92.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Program and art</text>
+<rect x="264" y="28" width="172" height="85" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="350.0" y="66.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Work RAM</text>
+<text x="350.0" y="92.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">8 KiB</text>
+<rect x="482" y="28" width="266" height="85" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="615.0" y="66.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">HuC6280</text>
+<text x="615.0" y="92.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">CPU · timer · sound</text>
+<rect x="798" y="28" width="174" height="85" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="885.0" y="66.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Controller</text>
+<text x="885.0" y="92.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Switches</text>
+<path d="M748 70 L798 70" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="798,70 787.0,76.0 787.0,64.0" fill="#08786d"/>
+<polygon points="748,70 759.0,64.0 759.0,76.0" fill="#08786d"/>
+<path d="M125 113 L125 178" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="125,178 119.0,167.0 131.0,167.0" fill="#22649c"/>
+<polygon points="125,113 131.0,124.0 119.0,124.0" fill="#22649c"/>
+<path d="M350 113 L350 178" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="350,178 344.0,167.0 356.0,167.0" fill="#22649c"/>
+<polygon points="350,113 356.0,124.0 344.0,124.0" fill="#22649c"/>
+<path d="M613 113 L613 178" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="613,178 607.0,167.0 619.0,167.0" fill="#22649c"/>
+<polygon points="613,113 619.0,124.0 607.0,124.0" fill="#22649c"/>
+<rect x="30" y="178" width="940" height="47" rx="5" fill="#19354a" stroke="none" stroke-width="2"/>
+<text x="500" y="209" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="white" font-weight="700" text-anchor="middle">CPU bus    /    21 address bits    /    8 data bits    /    read and write controls</text>
+<path d="M694 113 L694 138" stroke="#ba481e" stroke-width="3" fill="none"/>
+<path d="M694 138 L837 138" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="837,138 826.0,144.0 826.0,132.0" fill="#ba481e"/>
+<text x="850" y="145" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="start">Stereo out</text>
+<path d="M200 225 L200 278" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="200,278 194.0,267.0 206.0,267.0" fill="#22649c"/>
+<polygon points="200,225 206.0,236.0 194.0,236.0" fill="#22649c"/>
+<path d="M780 225 L780 278" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="780,278 774.0,267.0 786.0,267.0" fill="#22649c"/>
+<polygon points="780,225 786.0,236.0 774.0,236.0" fill="#22649c"/>
+<rect x="40" y="278" width="320" height="85" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="200.0" y="316.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">HuC6270</text>
+<text x="200.0" y="342.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Display controller</text>
+<rect x="620" y="278" width="320" height="85" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="780.0" y="316.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">HuC6260</text>
+<text x="780.0" y="342.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Clock and palette</text>
+<path d="M360 299 L620 299" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="620,299 609.0,305.0 609.0,293.0" fill="#08786d"/>
+<text x="490" y="290" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#08786d" font-weight="700" text-anchor="middle">9-bit index</text>
+<path d="M620 343 L360 343" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="360,343 371.0,337.0 371.0,349.0" fill="#ba481e"/>
+<text x="490" y="334" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ba481e" font-weight="700" text-anchor="middle">Dot clock and sync</text>
+<path d="M200 363 L200 415" stroke="#08786d" stroke-width="5" fill="none"/>
+<polygon points="200,415 194.0,404.0 206.0,404.0" fill="#08786d"/>
+<polygon points="200,363 206.0,374.0 194.0,374.0" fill="#08786d"/>
+<text x="221" y="396" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#08786d" font-weight="700" text-anchor="start">16 data bits</text>
+<rect x="40" y="415" width="320" height="70" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="200.0" y="457.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">64 KiB video RAM</text>
+<path d="M780 363 L780 415" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="780,415 774.0,404.0 786.0,404.0" fill="#ba481e"/>
+<rect x="620" y="415" width="320" height="70" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="780.0" y="457.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">Video output</text>
+</svg>

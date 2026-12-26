@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="310" viewBox="0 0 1000 310" role="img"><title>A 256-dot display on one scan line</title>
+<rect x="0" y="0" width="1000" height="310" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<text x="24" y="85" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Display work</text>
+<rect x="260.28" y="56" width="573.44" height="42" rx="4" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="269.28" y="84" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="start">138</text>
+<text x="824.72" y="84" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="end">1162</text>
+<text x="24" y="162" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Pixel indices</text>
+<rect x="330.84000000000003" y="133" width="573.44" height="42" rx="4" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="339.84000000000003" y="161" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="start">264</text>
+<text x="895.2800000000001" y="161" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="end">1288</text>
+<text x="24" y="239" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Color output</text>
+<rect x="337.56" y="210" width="573.44" height="42" rx="4" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="346.56" y="238" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="start">276</text>
+<text x="902.0" y="238" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="end">1300</text>
+<text x="183.0" y="33" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">0</text>
+<path d="M183.0 40 L183.0 263" stroke="#607688" stroke-width="1" fill="none"/>
+<text x="437.8" y="33" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">455</text>
+<path d="M437.8 40 L437.8 263" stroke="#607688" stroke-width="1" fill="none"/>
+<text x="692.6" y="33" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">910</text>
+<path d="M692.6 40 L692.6 263" stroke="#607688" stroke-width="1" fill="none"/>
+<text x="947.4000000000001" y="33" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">1365</text>
+<path d="M947.4000000000001 40 L947.4000000000001 263" stroke="#607688" stroke-width="1" fill="none"/>
+<text x="500" y="289" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Master clocks from horizontal sync   /   D = 4</text>
+</svg>

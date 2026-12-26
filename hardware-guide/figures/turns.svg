@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" role="img"><title>One frame per turn and variable frames per turn</title>
+<rect x="0" y="0" width="1000" height="350" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<circle cx="253" cy="154" r="130" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<circle cx="253" cy="154" r="27" fill="#f6f7f2" stroke="#22649c" stroke-width="2"/>
+<circle cx="253" cy="154" r="52" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M253.0 112.0 L253.0 92.0" stroke="#ba481e" stroke-width="6" fill="none"/>
+<circle cx="253" cy="154" r="82" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M253.0 82.0 L253.0 62.0" stroke="#ba481e" stroke-width="6" fill="none"/>
+<circle cx="253" cy="154" r="112" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M253.0 52.0 L253.0 32.0" stroke="#ba481e" stroke-width="6" fill="none"/>
+<text x="253" y="321" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">CAV   /   fixed turn time</text>
+<circle cx="747" cy="154" r="130" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<circle cx="747" cy="154" r="27" fill="#f6f7f2" stroke="#22649c" stroke-width="2"/>
+<circle cx="747" cy="154" r="52" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M747.0 112.0 L747.0 92.0" stroke="#ba481e" stroke-width="6" fill="none"/>
+<circle cx="747" cy="154" r="82" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M814.1068141896403 127.9102416776795 L832.7475959089849 120.66308658814603" stroke="#ba481e" stroke-width="6" fill="none"/>
+<path d="M720.080880132223 87.22155298642942 L712.6033468356183 68.6719843715487" stroke="#ba481e" stroke-width="6" fill="none"/>
+<circle cx="747" cy="154" r="112" fill="none" stroke="#08786d" stroke-width="4"/>
+<path d="M808.0441586986035 235.71664878578724 L820.0136015806827 251.73952109672592" stroke="#ba481e" stroke-width="6" fill="none"/>
+<path d="M682.6108029370232 74.89228039195454 L669.9854701795767 59.38096282174955" stroke="#ba481e" stroke-width="6" fill="none"/>
+<text x="747" y="321" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">CLV   /   longer outer turns</text>
+</svg>

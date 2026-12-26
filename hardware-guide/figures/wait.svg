@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="333" viewBox="0 0 1000 333" role="img"><title>A high byte arrives one clock late</title>
+<rect x="0" y="0" width="1000" height="333" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<path d="M146 53 L146 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="146" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">402</text>
+<path d="M230 53 L230 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="230" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">405</text>
+<path d="M314 53 L314 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="314" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">408</text>
+<path d="M398 53 L398 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="398" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">411</text>
+<path d="M482 53 L482 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="482" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">414</text>
+<path d="M566 53 L566 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="566" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">417</text>
+<path d="M650 53 L650 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="650" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">420</text>
+<path d="M734 53 L734 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="734" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">423</text>
+<path d="M818 53 L818 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="818" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">426</text>
+<path d="M902 53 L902 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="902" y="37" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#22649c" font-weight="400" text-anchor="middle">429</text>
+<path d="M118 70 L118 102" stroke="#ba481e" stroke-width="4" fill="none"/>
+<text x="131" y="92" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="start">Slot closes</text>
+<path d="M146 118 L146 150" stroke="#22649c" stroke-width="4" fill="none"/>
+<text x="159" y="140" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="start">High byte arrives</text>
+<path d="M342 166 L342 198" stroke="#08786d" stroke-width="4" fill="none"/>
+<text x="355" y="188" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="start">Next slot accepts</text>
+<path d="M762 70 L762 102" stroke="#08786d" stroke-width="4" fill="none"/>
+<text x="749" y="92" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="end">Word finishes</text>
+<path d="M846 118 L846 150" stroke="#ba481e" stroke-width="4" fill="none"/>
+<text x="833" y="140" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="end">Access released</text>
+<path d="M902 166 L902 198" stroke="#22649c" stroke-width="4" fill="none"/>
+<text x="889" y="188" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="end">CPU continues</text>
+<rect x="146" y="223" width="420" height="39" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="356" y="250" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="middle">ST1   /   five cycles</text>
+<rect x="566" y="223" width="84" height="39" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="608" y="250" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ba481e" font-weight="700" text-anchor="middle">wait</text>
+<rect x="650" y="223" width="84" height="39" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="692" y="250" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ba481e" font-weight="700" text-anchor="middle">wait</text>
+<rect x="734" y="223" width="84" height="39" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="776" y="250" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ba481e" font-weight="700" text-anchor="middle">wait</text>
+<rect x="818" y="223" width="84" height="39" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="860" y="250" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ba481e" font-weight="700" text-anchor="middle">wait</text>
+<text x="500" y="306" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">Fast CPU cycle boundaries in master clocks</text>
+</svg>

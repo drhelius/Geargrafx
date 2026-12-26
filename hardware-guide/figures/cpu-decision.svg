@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="338" viewBox="0 0 980 338" role="img" aria-labelledby="title desc">
+  <title id="title">Interrupt decisions at high speed</title>
+  <desc id="desc">The load runs from 285 through the boundary at 300, with a decision at 299. A VDC store starting at 282 makes the decision at 296. Its extra cycle ends at 300. Two additional wait cycles move its end to 306 and leave the decision at 296.</desc>
+
+  <rect width="980" height="338" rx="8" fill="#f6f7f2" />
+  <g fill="#19354a" font-family="Arial, Helvetica, sans-serif" font-size="19">
+    <text x="24" y="40" font-weight="bold" text-anchor="start">Master clock</text>
+    <g text-anchor="middle">
+      <text x="220" y="40" text-anchor="middle">282</text><text x="310" y="40" text-anchor="middle">285</text><text x="400" y="40" text-anchor="middle">288</text>
+      <text x="490" y="40" text-anchor="middle">291</text><text x="580" y="40" text-anchor="middle">294</text><text x="670" y="40" text-anchor="middle">297</text>
+      <text x="760" y="40" text-anchor="middle">300</text><text x="850" y="40" text-anchor="middle">303</text><text x="940" y="40" text-anchor="middle">306</text>
+    </g>
+    <path d="M220 52V269 M310 52V269 M400 52V269 M490 52V269 M580 52V269 M670 52V269 M760 52V269 M850 52V269 M940 52V269" stroke="#c7d4da" fill="none"/>
+    <text x="24" y="115" text-anchor="start">Load from RAM</text>
+    <text x="24" y="188" text-anchor="start">Store to VDC</text>
+    <text x="24" y="261" text-anchor="start">Store with wait</text>
+    <path d="M310 92H760V121H310ZM220 165H670V194H220ZM220 238H670V267H220Z" fill="#22649c" />
+    <path d="M670 165H760V194H670ZM670 238H760V267H670Z" fill="#08786d" />
+    <path d="M760 238H940V267H760Z" fill="#90a5b2" />
+    <path d="M310 165V194M310 238V267M400 92V121M400 165V194M400 238V267M490 92V121M490 165V194M490 238V267M580 92V121M580 165V194M580 238V267M670 92V121M670 165V194M670 238V267M760 238V267M850 238V267" stroke="white" stroke-width="2" />
+    <g text-anchor="middle" fill="#ba481e" font-weight="bold">
+      <text x="730" y="74" text-anchor="middle">299</text><text x="640" y="147" text-anchor="middle">296</text><text x="640" y="220" text-anchor="middle">296</text>
+      <path d="M719 79H741L730 94ZM629 152H651L640 167ZM629 225H651L640 240Z" />
+    </g>
+    <rect x="24" y="298" width="28" height="17" fill="#22649c" />
+    <text x="62" y="313" text-anchor="start">Base cycles</text>
+    <rect x="239" y="298" width="28" height="17" fill="#08786d" />
+    <text x="278" y="313" text-anchor="start">Video cycle</text>
+    <rect x="454" y="298" width="28" height="17" fill="#90a5b2" />
+    <text x="493" y="313" text-anchor="start">Wait cycles</text>
+    <path d="M664 299H686L675 314Z" fill="#ba481e" />
+    <text x="698" y="313" text-anchor="start">Interrupt decision</text>
+  </g>
+</svg>

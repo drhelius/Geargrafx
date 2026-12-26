@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="316" viewBox="0 0 960 316" role="img" aria-labelledby="title desc">
+  <title id="title">Two address widths in LDA ($FF),Y</title>
+  <desc id="desc">The low byte FE at 20FF and the high byte 5F at 2000 form the pointer 5FFE. Adding Y equal to three crosses into page 3 at 6001.</desc>
+  <rect width="960" height="316" rx="8" fill="#f6f7f2" />
+  <g fill="#19354a" font-family="Arial, Helvetica, sans-serif" font-size="19">
+    <g font-size="21" font-weight="bold">
+      <text x="30" y="39" text-anchor="start">1   Read two bytes</text>
+      <text x="381" y="39" text-anchor="start">2   Add the index</text>
+      <text x="661" y="39" text-anchor="start">3   Read the data</text>
+    </g>
+    <path d="M248 176V125" stroke="#ba481e" stroke-width="2.5" />
+    <path d="M240 129L248 118 256 129Z" fill="#ba481e" />
+    <path d="M279 94H323V206H279M323 126H449M559 222H642" fill="none" stroke="#19354a" stroke-width="2" />
+    <path d="M447 120L457 126 447 132ZM640 216L650 222 640 228Z" fill="#19354a" />
+    <g fill="white" stroke="#22649c" stroke-width="2">
+      <rect x="30" y="73" width="247" height="43" rx="5" />
+      <rect x="30" y="183" width="247" height="43" rx="5" />
+    </g>
+    <text x="45" y="101" text-anchor="start">$2000</text><text x="139" y="101" text-anchor="start">high</text>
+    <text x="45" y="211" text-anchor="start">$20FF</text><text x="139" y="211" text-anchor="start">low</text>
+    <g fill="#22649c" font-weight="bold">
+      <text x="212" y="101" text-anchor="start">$5F</text><text x="212" y="211" text-anchor="start">$FE</text>
+    </g>
+    <text x="46" y="156" fill="#22649c" text-anchor="start">254 bytes between</text>
+    <text x="30" y="280" text-anchor="start">8-bit offset wraps to $00</text>
+    <g font-family="monospace" font-size="28" text-anchor="end">
+      <text x="548" y="137" fill="#22649c" text-anchor="end">$5FFE</text>
+      <text x="548" y="174" text-anchor="end">+ $0003</text>
+      <path stroke="#19354a" stroke-width="2" d="M406 190H552" />
+      <text x="548" y="230" fill="#08786d" font-weight="bold" text-anchor="end">$6001</text>
+    </g>
+    <text x="379" y="280" text-anchor="start">16-bit sum with Y = 3</text>
+    <path d="M650 76H928V150H650Z" fill="#22649c" />
+    <path d="M650 154H928V234H650Z" fill="#08786d" />
+    <g fill="white">
+      <text x="670" y="106" text-anchor="start">$5FFE</text><text x="670" y="136" text-anchor="start">$5FFF</text>
+      <text x="833" y="122" text-anchor="start">MPR2</text>
+      <text x="670" y="183" text-anchor="start">$6000</text><text x="670" y="224" font-weight="bold" text-anchor="start">$6001</text>
+      <text x="833" y="202" text-anchor="start">MPR3</text>
+    </g>
+    <text x="661" y="280" text-anchor="start">Carry selects the next page</text>
+  </g>
+</svg>

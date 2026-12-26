@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="355" viewBox="0 0 1000 355" role="img" aria-labelledby="title desc">
+  <title id="title">Playback of two bytes with automatic stop</title>
+  <desc id="desc">The playing flag rises at period zero. The decoder takes four nibbles in periods one to four. It takes an extra nibble at five, sets the end flag and stops taking samples. The playing flag clears at seven and a half.</desc>
+  <rect width="1000" height="355" fill="#f6f7f2" />
+  <g font-family="Arial, Helvetica, sans-serif" fill="#19354a" font-size="18">
+    <text x="24" y="39" font-weight="bold" text-anchor="start">Sample period</text>
+    <path d="M206 54V305 M300 54V305 M394 54V305 M488 54V305 M582 54V305 M676 54V305 M770 54V305 M864 54V305 M958 54V305" stroke="#c7d4da" fill="none" />
+    <g text-anchor="middle">
+      <text x="206" y="39" text-anchor="middle">0</text><text x="300" y="39" text-anchor="middle">1</text><text x="394" y="39" text-anchor="middle">2</text>
+      <text x="488" y="39" text-anchor="middle">3</text><text x="582" y="39" text-anchor="middle">4</text><text x="676" y="39" text-anchor="middle">5</text>
+      <text x="770" y="39" text-anchor="middle">6</text><text x="864" y="39" text-anchor="middle">7</text><text x="958" y="39" text-anchor="middle">8</text>
+    </g>
+    <text x="24" y="100" text-anchor="start">Nibble taken</text>
+    <g stroke-width="2">
+      <rect x="260" y="72" width="174" height="44" rx="6" fill="#dbeaf7" stroke="#22649c" />
+      <rect x="448" y="72" width="174" height="44" rx="6" fill="#d7ece6" stroke="#08786d" />
+      <rect x="636" y="72" width="80" height="44" rx="6" fill="#f8e2d5" stroke="#ba481e" />
+    </g>
+    <g text-anchor="middle">
+      <text x="300" y="100" text-anchor="middle">A high</text><text x="394" y="100" text-anchor="middle">A low</text>
+      <text x="488" y="100" text-anchor="middle">B high</text><text x="582" y="100" text-anchor="middle">B low</text>
+      <text x="676" y="100" text-anchor="middle">C high</text>
+      <text x="206" y="161" text-anchor="middle">4</text><text x="300" y="161" text-anchor="middle">3</text><text x="394" y="161" text-anchor="middle">2</text>
+      <text x="488" y="161" text-anchor="middle">1</text><text x="582" y="161" text-anchor="middle">0</text>
+      <text x="676" y="161" fill="#ba481e" text-anchor="middle">$3FFFF</text>
+    </g>
+    <text x="24" y="161" text-anchor="start">Count after</text>
+    <text x="24" y="222" text-anchor="start">End flag</text>
+    <text x="24" y="287" text-anchor="start">Playing flag</text>
+    <path d="M173 234H676V199H975" stroke="#ba481e" stroke-width="4" fill="none" />
+    <path d="M173 299H206V264H911V299H975" stroke="#22649c" stroke-width="4" fill="none" />
+    <path d="M676 244V321 M911 307V321 M676 316H911" stroke="#19354a" stroke-width="1.5" fill="none" />
+    <text x="794" y="341" text-anchor="middle">2½ periods</text>
+  </g>
+</svg>

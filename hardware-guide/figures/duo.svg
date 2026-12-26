@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="429" viewBox="0 0 1000 429" role="img"><title>The optical signal and the control loops on a Duo</title>
+<rect x="0" y="0" width="1000" height="429" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="24" y="44" width="174" height="79" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="111.0" y="79.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Pickup</text>
+<text x="111.0" y="105.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Detector</text>
+<rect x="282" y="44" width="176" height="79" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="370.0" y="79.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">CXA1081</text>
+<text x="370.0" y="105.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Amplifier</text>
+<rect x="550" y="44" width="164" height="79" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="632.0" y="79.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">CXD1167Q</text>
+<text x="632.0" y="105.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Digital signal</text>
+<rect x="789" y="44" width="185" height="79" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="881.5" y="79.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">LC7881M</text>
+<text x="881.5" y="105.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Disc audio</text>
+<path d="M198 84 L282 84" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="282,84 271.0,90.0 271.0,78.0" fill="#19354a"/>
+<path d="M458 84 L550 84" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="550,84 539.0,90.0 539.0,78.0" fill="#19354a"/>
+<path d="M714 84 L789 84" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="789,84 778.0,90.0 778.0,78.0" fill="#ba481e"/>
+<rect x="282" y="194" width="176" height="79" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="370.0" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">CXA1082</text>
+<text x="370.0" y="255.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Servo control</text>
+<rect x="24" y="194" width="174" height="79" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="111.0" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">BA6290A</text>
+<text x="111.0" y="255.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Drive stages</text>
+<path d="M370 123 L370 194" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="370,194 364.0,183.0 376.0,183.0" fill="#19354a"/>
+<path d="M282 233 L198 233" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="198,233 209.0,227.0 209.0,239.0" fill="#19354a"/>
+<path d="M110 194 L110 123" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="110,123 116.0,134.0 104.0,134.0" fill="#19354a"/>
+<rect x="550" y="194" width="164" height="79" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="632.0" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">D6378GF</text>
+<text x="632.0" y="255.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Sector decoder</text>
+<rect x="789" y="194" width="185" height="79" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="881.5" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">D4364G</text>
+<text x="881.5" y="255.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Local RAM</text>
+<path d="M632 123 L632 194" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="632,194 626.0,183.0 638.0,183.0" fill="#08786d"/>
+<path d="M714 233 L789 233" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="789,233 778.0,239.0 778.0,227.0" fill="#08786d"/>
+<polygon points="714,233 725.0,227.0 725.0,239.0" fill="#08786d"/>
+<rect x="185" y="327" width="273" height="72" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="321.5" y="359.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">Drive processor</text>
+<text x="321.5" y="385.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">78C family</text>
+<rect x="550" y="327" width="424" height="72" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="762.0" y="359.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">Console interface</text>
+<text x="762.0" y="385.0" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">D91317GD</text>
+<path d="M632 273 L632 327" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="632,327 626.0,316.0 638.0,316.0" fill="#08786d"/>
+<path d="M458 363 L550 363" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="550,363 539.0,369.0 539.0,357.0" fill="#19354a"/>
+<polygon points="458,363 469.0,357.0 469.0,369.0" fill="#19354a"/>
+<path d="M370 327 L370 273" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="370,273 376.0,284.0 364.0,284.0" fill="#19354a"/>
+<path d="M435 327 L435 301" stroke="#19354a" stroke-width="3" fill="none"/>
+<path d="M435 301 L500 301" stroke="#19354a" stroke-width="3" fill="none"/>
+<path d="M500 301 L500 250" stroke="#19354a" stroke-width="3" fill="none"/>
+<path d="M500 250 L550 250" stroke="#19354a" stroke-width="3" fill="none"/>
+<polygon points="550,250 539.0,256.0 539.0,244.0" fill="#19354a"/>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="408" viewBox="0 0 1000 408" role="img"><title>A palette write and the four lost lookups</title>
+<rect x="0" y="0" width="1000" height="408" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<path d="M194 47 L194 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="194" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">582</text>
+<path d="M242 47 L242 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="242" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">584</text>
+<path d="M290 47 L290 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="290" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">586</text>
+<path d="M338 47 L338 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="338" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">588</text>
+<path d="M386 47 L386 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="386" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">590</text>
+<path d="M434 47 L434 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="434" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">592</text>
+<path d="M482 47 L482 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="482" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">594</text>
+<path d="M530 47 L530 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="530" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">596</text>
+<path d="M578 47 L578 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="578" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">598</text>
+<path d="M626 47 L626 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="626" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">600</text>
+<path d="M674 47 L674 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="674" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">602</text>
+<path d="M722 47 L722 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="722" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">604</text>
+<path d="M770 47 L770 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="770" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">606</text>
+<path d="M818 47 L818 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="818" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">608</text>
+<path d="M866 47 L866 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="866" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">610</text>
+<path d="M914 47 L914 353" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="914" y="36" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#19354a" font-weight="400" text-anchor="middle">612</text>
+<text x="26" y="35" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Master clock</text>
+<text x="26" y="126" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 144</text>
+<rect x="194" y="106" width="240" height="26" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="314" y="125" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#08786d" font-weight="700" text-anchor="middle">Color ready</text>
+<text x="26" y="165" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 145</text>
+<rect x="290" y="145" width="240" height="26" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="410" y="164" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#22649c" font-weight="700" text-anchor="middle">Lost</text>
+<text x="26" y="204" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 146</text>
+<rect x="386" y="184" width="240" height="26" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="506" y="203" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#22649c" font-weight="700" text-anchor="middle">Lost</text>
+<text x="26" y="243" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 147</text>
+<rect x="482" y="223" width="240" height="26" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="602" y="242" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#22649c" font-weight="700" text-anchor="middle">Lost</text>
+<text x="26" y="282" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 148</text>
+<rect x="578" y="262" width="240" height="26" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="698" y="281" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#22649c" font-weight="700" text-anchor="middle">Lost</text>
+<text x="26" y="321" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Dot 149</text>
+<rect x="674" y="301" width="240" height="26" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="794" y="320" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#08786d" font-weight="700" text-anchor="middle">Color ready</text>
+<rect x="482" y="55" width="144" height="31" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="554" y="77" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#ba481e" font-weight="700" text-anchor="middle">CPU write</text>
+<path d="M482 86 L482 341" stroke="#ba481e" stroke-width="3" fill="none"/>
+<path d="M626 86 L626 341" stroke="#ba481e" stroke-width="3" fill="none"/>
+<path d="M482 171 L530 171" stroke="#ba481e" stroke-width="5" fill="none"/>
+<path d="M482 210 L626 210" stroke="#ba481e" stroke-width="5" fill="none"/>
+<path d="M482 249 L626 249" stroke="#ba481e" stroke-width="5" fill="none"/>
+<path d="M578 288 L626 288" stroke="#ba481e" stroke-width="5" fill="none"/>
+<text x="26" y="377" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="start">Output</text>
+<rect x="434" y="353" width="480" height="37" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="674" y="378" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="middle">Color of dot 144 held for five dots</text>
+</svg>

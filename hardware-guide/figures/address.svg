@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="323" viewBox="0 0 1000 323" role="img"><title>Address translation for a read from $6345</title>
+<rect x="0" y="0" width="1000" height="323" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="40" y="42" width="310" height="50" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="195.0" y="75" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">011</text>
+<text x="195.0" y="30" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="middle">Page 3</text>
+<rect x="350" y="42" width="610" height="50" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="655.0" y="75" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">0 0011 0100 0101</text>
+<text x="655.0" y="30" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="middle">Offset $0345</text>
+<path d="M195 92 L195 127" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="195,127 189.0,116.0 201.0,116.0" fill="#22649c"/>
+<rect x="40" y="127" width="310" height="64" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="195.0" y="166.0" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">MPR3 holds $2A</text>
+<path d="M195 191 L195 228" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="195,228 189.0,217.0 201.0,217.0" fill="#22649c"/>
+<path d="M655 92 L655 228" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="655,228 649.0,217.0 661.0,217.0" fill="#08786d"/>
+<text x="680" y="166" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="start">13 bits unchanged</text>
+<rect x="40" y="228" width="310" height="50" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="195.0" y="260" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">0010 1010</text>
+<rect x="350" y="228" width="610" height="50" rx="0" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="655.0" y="260" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">0 0011 0100 0101</text>
+<text x="500" y="309" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">Physical address  $054345</text>
+</svg>

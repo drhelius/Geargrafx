@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img"><title>The timer rolls through $7F before reloading</title>
+<rect x="0" y="0" width="1000" height="300" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<path d="M210 58 L210 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="210" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">3075</text>
+<path d="M270 58 L270 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M330 58 L330 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M390 58 L390 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="390" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">3078</text>
+<path d="M450 58 L450 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M510 58 L510 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M570 58 L570 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="570" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">3081</text>
+<path d="M630 58 L630 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M690 58 L690 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M750 58 L750 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="750" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">3084</text>
+<path d="M810 58 L810 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M870 58 L870 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<path d="M930 58 L930 259" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="930" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="middle">3087</text>
+<text x="30" y="40" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Master clock</text>
+<rect x="210" y="81" width="240" height="46" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="330.0" y="112" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">$00</text>
+<rect x="450" y="81" width="180" height="46" rx="0" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="540.0" y="112" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">$7F</text>
+<rect x="630" y="81" width="300" height="46" rx="0" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="780.0" y="112" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">$00</text>
+<text x="30" y="110" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Counter</text>
+<text x="30" y="186" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Request</text>
+<path d="M210 192 L270 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M270 192 L330 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M330 192 L390 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M390 192 L450 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M450 192 L510 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M510 192 L570 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M570 192 L630 192" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M630 160 L690 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M630 192 L630 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M690 160 L750 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M750 160 L810 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M810 160 L870 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<path d="M870 160 L930 160" stroke="#08786d" stroke-width="4" fill="none"/>
+<rect x="330" y="222" width="120" height="40" rx="6" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="390" y="249" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="middle">$00, 0</text>
+<rect x="510" y="222" width="120" height="40" rx="6" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="570" y="249" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="middle">$7F, 0</text>
+<rect x="690" y="222" width="120" height="40" rx="6" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="750" y="249" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#08786d" font-weight="700" text-anchor="middle">$00, 1</text>
+<text x="30" y="248" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#19354a" font-weight="700" text-anchor="start">Read at edge</text>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" role="img"><title>Parallel picture paths in the SuperGrafx</title>
+<rect x="0" y="0" width="1000" height="350" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<rect x="22" y="32" width="193" height="85" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="118.5" y="70.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">VRAM A</text>
+<text x="118.5" y="96.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">64 KiB</text>
+<path d="M215 74 L265 74" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="265,74 254.0,80.0 254.0,68.0" fill="#08786d"/>
+<polygon points="215,74 226.0,68.0 226.0,80.0" fill="#08786d"/>
+<rect x="265" y="32" width="165" height="85" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="347.5" y="70.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">VDC A</text>
+<text x="347.5" y="96.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">HuC6270</text>
+<path d="M430 74 L576 142" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="576,142 563.4952653531133,142.79473983853103 568.5617318237486,131.91673829863743" fill="#22649c"/>
+<text x="494" y="66" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="middle">9 bits</text>
+<rect x="22" y="165" width="193" height="85" rx="9" fill="#d6efe6" stroke="#08786d" stroke-width="2"/>
+<text x="118.5" y="203.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#08786d" font-weight="700" text-anchor="middle">VRAM B</text>
+<text x="118.5" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">64 KiB</text>
+<path d="M215 207 L265 207" stroke="#08786d" stroke-width="3" fill="none"/>
+<polygon points="265,207 254.0,213.0 254.0,201.0" fill="#08786d"/>
+<polygon points="215,207 226.0,201.0 226.0,213.0" fill="#08786d"/>
+<rect x="265" y="165" width="165" height="85" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="347.5" y="203.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">VDC B</text>
+<text x="347.5" y="229.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">HuC6270</text>
+<path d="M430 207 L576 182" stroke="#22649c" stroke-width="3" fill="none"/>
+<polygon points="576,182 566.1704606350331,189.7704669018385 564.1451434581857,177.9426145890487" fill="#22649c"/>
+<text x="494" y="235" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#22649c" font-weight="700" text-anchor="middle">9 bits</text>
+<rect x="576" y="103" width="170" height="115" rx="9" fill="#ffe5cf" stroke="#ba481e" stroke-width="2"/>
+<text x="661.0" y="156.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#ba481e" font-weight="700" text-anchor="middle">HuC6202</text>
+<text x="661.0" y="182.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Priority</text>
+<path d="M746 160 L804 160" stroke="#ba481e" stroke-width="3" fill="none"/>
+<polygon points="804,160 793.0,166.0 793.0,154.0" fill="#ba481e"/>
+<rect x="804" y="103" width="172" height="115" rx="9" fill="#dcebf7" stroke="#22649c" stroke-width="2"/>
+<text x="890.0" y="156.5" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#22649c" font-weight="700" text-anchor="middle">HuC6260</text>
+<text x="890.0" y="182.5" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Palette</text>
+<text x="775" y="141" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#ba481e" font-weight="400" text-anchor="middle">9 bits</text>
+<text x="500" y="307" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">One dot clock and one pair of sync signals time both display controllers.</text>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="345" viewBox="0 0 1000 345" role="img"><title>Control and pixel timing within dot 34</title>
+<rect x="0" y="0" width="1000" height="345" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<text x="34" y="83" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="start">D = 4</text>
+<rect x="175" y="50" width="185" height="52" rx="0" fill="#dcebf7" stroke="#19354a" stroke-width="1"/>
+<text x="267" y="83" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">138</text>
+<rect x="360" y="50" width="185" height="52" rx="0" fill="#dcebf7" stroke="#19354a" stroke-width="1"/>
+<text x="452" y="83" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">139</text>
+<rect x="545" y="50" width="185" height="52" rx="0" fill="#dcebf7" stroke="#19354a" stroke-width="1"/>
+<text x="637" y="83" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">140</text>
+<rect x="730" y="50" width="185" height="52" rx="0" fill="#dcebf7" stroke="#19354a" stroke-width="1"/>
+<text x="822" y="83" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">141</text>
+<path d="M175 42 L175 108" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="175" y="35" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">B = K</text>
+<path d="M545 42 L545 108" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="545" y="35" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">P</text>
+<text x="34" y="186" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="start">D = 3</text>
+<rect x="175" y="153" width="185" height="52" rx="0" fill="#d6efe6" stroke="#19354a" stroke-width="1"/>
+<text x="267" y="186" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">104</text>
+<rect x="360" y="153" width="185" height="52" rx="0" fill="#d6efe6" stroke="#19354a" stroke-width="1"/>
+<text x="452" y="186" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">105</text>
+<rect x="545" y="153" width="185" height="52" rx="0" fill="#d6efe6" stroke="#19354a" stroke-width="1"/>
+<text x="637" y="186" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">106</text>
+<path d="M360 145 L360 211" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="360" y="138" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">K</text>
+<path d="M545 145 L545 211" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="545" y="138" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">P</text>
+<path d="M175 145 L175 211" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="175" y="138" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">B</text>
+<text x="34" y="289" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="start">D = 2</text>
+<rect x="175" y="256" width="185" height="52" rx="0" fill="#ffe5cf" stroke="#19354a" stroke-width="1"/>
+<text x="267" y="289" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">70</text>
+<rect x="360" y="256" width="185" height="52" rx="0" fill="#ffe5cf" stroke="#19354a" stroke-width="1"/>
+<text x="452" y="289" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#19354a" font-weight="700" text-anchor="middle">71</text>
+<path d="M175 248 L175 314" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="175" y="241" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">B = K</text>
+<path d="M360 248 L360 314" stroke="#ba481e" stroke-width="3" fill="none"/>
+<text x="360" y="241" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#ba481e" font-weight="700" text-anchor="middle">P</text>
+</svg>

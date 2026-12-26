@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="284" viewBox="0 0 1000 284" role="img"><title>Controller port sequence for two players</title>
+<rect x="0" y="0" width="1000" height="284" rx="0" fill="#f6f7f2" stroke="none" stroke-width="2"/>
+<path d="M158 27 L158 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="225" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$01</text>
+<path d="M292 27 L292 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="359" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$03</text>
+<path d="M426 27 L426 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="493" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$01</text>
+<rect x="437" y="184" width="112" height="65" rx="6" fill="#d6efe6" stroke="none" stroke-width="2"/>
+<text x="493" y="210" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="middle">Pad 1</text>
+<text x="493" y="233" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Directions</text>
+<path d="M560 27 L560 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="627" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$00</text>
+<rect x="571" y="184" width="112" height="65" rx="6" fill="#ffe5cf" stroke="none" stroke-width="2"/>
+<text x="627" y="210" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="middle">Pad 1</text>
+<text x="627" y="233" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Buttons</text>
+<path d="M694 27 L694 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="761" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$01</text>
+<rect x="705" y="184" width="112" height="65" rx="6" fill="#d6efe6" stroke="none" stroke-width="2"/>
+<text x="761" y="210" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="middle">Pad 2</text>
+<text x="761" y="233" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Directions</text>
+<path d="M828 27 L828 249" stroke="#c7d4da" stroke-width="1" fill="none"/>
+<text x="895" y="43" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#19354a" font-weight="700" text-anchor="middle">$00</text>
+<rect x="839" y="184" width="112" height="65" rx="6" fill="#ffe5cf" stroke="none" stroke-width="2"/>
+<text x="895" y="210" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="700" text-anchor="middle">Pad 2</text>
+<text x="895" y="233" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#19354a" font-weight="400" text-anchor="middle">Buttons</text>
+<text x="25" y="43" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#19354a" font-weight="700" text-anchor="start">Write</text>
+<text x="25" y="93" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#22649c" font-weight="700" text-anchor="start">SEL</text>
+<path d="M158 72 L292 72" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M292 72 L426 72" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M426 72 L560 72" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M560 104 L694 104" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M560 72 L560 104" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M694 72 L828 72" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M694 104 L694 72" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M828 104 L962 104" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M828 72 L828 104" stroke="#22649c" stroke-width="4" fill="none"/>
+<text x="25" y="152" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#22649c" font-weight="700" text-anchor="start">CLR</text>
+<path d="M158 163 L292 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M292 131 L426 131" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M292 163 L292 131" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M426 163 L560 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M426 131 L426 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M560 163 L694 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M694 163 L828 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<path d="M828 163 L962 163" stroke="#22649c" stroke-width="4" fill="none"/>
+<text x="25" y="224" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#19354a" font-weight="700" text-anchor="start">Read</text>
+</svg>
