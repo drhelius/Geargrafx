@@ -375,10 +375,12 @@ u8 CdRom::ReadSubcode()
 
     u32 sector = 0;
     u32 index = 0;
-    m_subcode_clock = m_core->GetMasterClockCycles() + m_cdrom_pickup->ReadSubcode(&sector, &index);
+    u32 cycles = 0;
+    bool readable = m_cdrom_pickup->ReadSubcode(&sector, &index, &cycles);
+    m_subcode_clock = m_core->GetMasterClockCycles() + cycles;
     UpdateNextEvent();
 
-    if (m_cdrom_pickup->IsMoving())
+    if (!readable)
         return 0x00;
 
     if (index < 2)

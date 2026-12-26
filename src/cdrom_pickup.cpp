@@ -36,13 +36,12 @@ static const double k_pickup_first_frame = 15.0;
 static const double k_pickup_last_frame = 6.0;
 static const double k_pickup_audio_window_end = 4.92;
 static const double k_pickup_data_window_end = 10.0;
-static const double k_pickup_jump_sectors = 1.0;
-static const double k_pickup_approach_sectors = 1.0;
+static const double k_pickup_jump_sectors = 1.2;
 static const double k_pickup_data_sectors = 2.0;
 
 static const double k_pickup_status_delay = 0.0043 * GG_MASTER_CLOCK_RATE;
 static const double k_pickup_data_phase_delay = 0.00375 * GG_MASTER_CLOCK_RATE;
-static const double k_pickup_subcode_delay = 0.005 * GG_MASTER_CLOCK_RATE;
+static const double k_pickup_subcode_delay = 0.0036 * GG_MASTER_CLOCK_RATE;
 
 static const u64 k_pickup_max_landing_cycles = 10 * (u64)GG_MASTER_CLOCK_RATE;
 static const double k_pickup_max_sector = 500000.0;
@@ -62,7 +61,6 @@ CdRomPickup::CdRomPickup(GeargrafxCore* core)
     m_origin = 0.0;
     m_window_end = 0.0;
     m_hold = false;
-    m_approach = false;
 }
 
 CdRomPickup::~CdRomPickup()
@@ -81,7 +79,6 @@ void CdRomPickup::Reset(double angle)
     m_origin = 0.0;
     m_window_end = window_end;
     m_hold = true;
-    m_approach = false;
 }
 
 u32 CdRomPickup::SeekData(u32 lba, u32* acquired_cycles)
@@ -92,7 +89,6 @@ u32 CdRomPickup::SeekData(u32 lba, u32* acquired_cycles)
     Land(end, end - k_pickup_data_window_end, LandingTime(lba));
     m_origin = (double)lba;
     m_hold = false;
-    m_approach = false;
 
     double ready = (double)(m_clock - now) + ((end - m_position) * k_pickup_sector_cycles);
     double delay = k_pickup_data_phase_delay / k_pickup_sector_cycles;
@@ -114,13 +110,11 @@ u32 CdRomPickup::SeekAudio(u32 lba, u32* acquired_cycles)
         Land(sector, sector - k_pickup_audio_window_end, LandingTime(sector));
         status_delay += k_pickup_sector_cycles;
         position = m_position;
-        m_approach = true;
     }
     else
     {
         m_clock = now;
         m_position = position;
-        m_approach = !m_hold;
     }
 
     m_origin = sector;
@@ -158,7 +152,6 @@ void CdRomPickup::Follow(double sector)
     m_start_position = sector;
     m_origin = sector;
     m_hold = false;
-    m_approach = false;
 }
 
 void CdRomPickup::FollowData(u32 lba, double sectors_left)
@@ -179,35 +172,34 @@ void CdRomPickup::Hold(double sector)
     m_origin = sector;
     m_window_end = sector - k_pickup_audio_window_end;
     m_hold = true;
-    m_approach = false;
 }
 
 u32 CdRomPickup::ReadPosition(u32* lba)
 {
     u64 now = GetClock();
-    u64 clock = now + (u64)k_pickup_subcode_delay;
+    u64 delay = (u64)k_pickup_subcode_delay;
+    u64 clock = (now >= m_clock) ? MAX(now - MIN(now, delay), m_clock) : now;
     double position = Position(clock);
     double frame = ceil(position);
 
-    if (m_hold && (clock >= m_clock) && !IsApproaching(frame))
+    if (m_hold && (clock >= m_clock))
     {
-        double turn = SectorsPerTurn(m_window_end);
-        double first = ceil(m_window_end - turn + k_pickup_jump_sectors);
+        double first = FirstFrame();
 
         if (frame < first)
             frame = first;
         else if (frame > m_window_end)
         {
             frame = first;
-            position -= turn;
+            position -= SectorsPerTurn(m_window_end);
         }
     }
 
     *lba = (u32)MAX(frame, 0.0);
-    return (u32)((double)(clock - now) + ((frame - position) * k_pickup_sector_cycles));
+    return (u32)((double)((clock + delay) - now) + ((frame - position) * k_pickup_sector_cycles));
 }
 
-u32 CdRomPickup::ReadSubcode(u32* sector, u32* index)
+bool CdRomPickup::ReadSubcode(u32* sector, u32* index, u32* cycles)
 {
     u64 now = GetClock();
     double position = (now < m_clock) ? ((double)now / k_pickup_sector_cycles) : Position(now);
@@ -216,7 +208,9 @@ u32 CdRomPickup::ReadSubcode(u32* sector, u32* index)
 
     *sector = (u32)MAX(whole + 1.0, 0.0);
     *index = MIN((u32)frame, k_cdrom_subcode_frames - 1);
-    return (u32)(((double)(*index + 1) - frame) * k_pickup_sector_cycles / k_cdrom_subcode_frames) + 1;
+    *cycles = (u32)(((double)(*index + 1) - frame) * k_pickup_sector_cycles / k_cdrom_subcode_frames) + 1;
+
+    return (now >= m_clock) && (!m_hold || ((whole + 1.0) >= FirstFrame()));
 }
 
 bool CdRomPickup::IsMoving()
@@ -227,11 +221,6 @@ bool CdRomPickup::IsMoving()
 u64 CdRomPickup::GetClock()
 {
     return m_core->GetMasterClockCycles();
-}
-
-bool CdRomPickup::IsApproaching(double position)
-{
-    return m_approach && (position <= (m_origin - k_pickup_approach_sectors));
 }
 
 double CdRomPickup::Turns(double sector)
@@ -246,6 +235,11 @@ double CdRomPickup::SectorsPerTurn(double sector)
     return (2.0 * k_pickup_pi * radius * k_pickup_sectors_per_second) / k_pickup_speed;
 }
 
+double CdRomPickup::FirstFrame()
+{
+    return ceil(m_window_end - SectorsPerTurn(m_window_end) + k_pickup_jump_sectors);
+}
+
 double CdRomPickup::Position(u64 clock)
 {
     if (clock < m_clock)
@@ -256,7 +250,7 @@ double CdRomPickup::Position(u64 clock)
 
     double position = m_position + ((double)(clock - m_clock) / k_pickup_sector_cycles);
 
-    if (m_hold && (position > m_window_end) && !IsApproaching(position))
+    if (m_hold && (position > m_window_end))
     {
         double turn = SectorsPerTurn(m_window_end);
         position -= ceil((position - m_window_end) / turn) * turn;
@@ -319,7 +313,6 @@ void CdRomPickup::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_origin), sizeof(m_origin));
     stream.write(reinterpret_cast<const char*> (&m_window_end), sizeof(m_window_end));
     stream.write(reinterpret_cast<const char*> (&m_hold), sizeof(m_hold));
-    stream.write(reinterpret_cast<const char*> (&m_approach), sizeof(m_approach));
 }
 
 void CdRomPickup::LoadState(std::istream& stream)
@@ -332,7 +325,6 @@ void CdRomPickup::LoadState(std::istream& stream)
     stream.read(reinterpret_cast<char*> (&m_origin), sizeof(m_origin));
     stream.read(reinterpret_cast<char*> (&m_window_end), sizeof(m_window_end));
     stream.read(reinterpret_cast<char*> (&m_hold), sizeof(m_hold));
-    stream.read(reinterpret_cast<char*> (&m_approach), sizeof(m_approach));
 
     u64 now = GetClock();
     m_clock = MIN(m_clock, now + k_pickup_max_landing_cycles);

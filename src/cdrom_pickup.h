@@ -38,16 +38,16 @@ public:
     void FollowData(u32 lba, double sectors_left);
     void Hold(double sector);
     u32 ReadPosition(u32* lba);
-    u32 ReadSubcode(u32* sector, u32* index);
+    bool ReadSubcode(u32* sector, u32* index, u32* cycles);
     bool IsMoving();
     void SaveState(std::ostream& stream);
     void LoadState(std::istream& stream);
 
 private:
     u64 GetClock();
-    bool IsApproaching(double position);
     double Turns(double sector);
     double SectorsPerTurn(double sector);
+    double FirstFrame();
     double Position(u64 clock);
     double Angle(u64 clock);
     double LandingTime(double sector);
@@ -62,7 +62,6 @@ private:
     double m_origin;
     double m_window_end;
     bool m_hold;
-    bool m_approach;
 };
 
 #endif /* CDROM_PICKUP_H */
