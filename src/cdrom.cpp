@@ -85,6 +85,14 @@ void CdRom::SetTraceLogger(TraceLogger* trace_logger)
 void CdRom::NotifyMediaEjected()
 {
     m_scsi_controller->Reset(true);
+    m_subcode_clock = k_subcode_clock_none;
+    UpdateNextEvent();
+}
+
+void CdRom::NotifyMediaInserted()
+{
+    m_subcode_clock = 0;
+    UpdateNextEvent();
 }
 
 void CdRom::LogCdRomEvent(u8 event, u8 value)

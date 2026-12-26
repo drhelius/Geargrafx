@@ -72,6 +72,7 @@ public:
     CdRom_State* GetState();
     void SetTraceLogger(TraceLogger* trace_logger);
     void NotifyMediaEjected();
+    void NotifyMediaInserted();
     void SaveState(std::ostream& stream);
     void LoadState(std::istream& stream, int version = GG_SAVESTATE_VERSION);
 

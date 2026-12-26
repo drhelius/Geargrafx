@@ -308,9 +308,12 @@ bool GeargrafxCore::EjectLaserDisc()
 
 bool GeargrafxCore::InsertLaserDisc()
 {
+    bool ejected = m_cdrom_media->IsMmiEjected();
     if (!m_cdrom_media->InsertMmi())
         return false;
 
+    if (ejected)
+        m_cdrom->NotifyMediaInserted();
     return true;
 }
 
