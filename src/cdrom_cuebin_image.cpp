@@ -966,6 +966,8 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
     ParsedCueTrack current_parsed_track;
     InitParsedCueTrack(current_parsed_track);
     bool in_track = false;
+    bool seen_tracks[100] = { };
+    u32 last_track_number = 0;
 
     while (getline(stream, line))
     {
@@ -1045,6 +1047,27 @@ bool CdRomCueBinImage::ParseCueFile(const char* cue_content)
 
             istringstream track_stream(line.substr(5));
             track_stream >> current_parsed_track.number;
+
+            u32 track_number = current_parsed_track.number;
+
+            if (track_number < 100)
+            {
+                if (seen_tracks[track_number])
+                {
+                    Error("Duplicate TRACK %02u in CUE", track_number);
+                    return false;
+                }
+
+                seen_tracks[track_number] = true;
+            }
+
+            if (track_number != (last_track_number + 1))
+            {
+                Log("WARNING: Found TRACK %02u in CUE, expected TRACK %02u. Tracks are numbered by position",
+                    track_number, last_track_number + 1);
+            }
+
+            last_track_number = track_number;
 
             string type_str;
             track_stream >> type_str;
