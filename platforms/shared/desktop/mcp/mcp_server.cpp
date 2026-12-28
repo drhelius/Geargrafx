@@ -576,6 +576,13 @@ json McpServer::BuildToolList()
                     {"enum", json::array({"random", "0", "1", "2"})},
                     {"description", "Master clocks from the CPU to the dot clock at power on."}
                 }},
+                {"start_line", {
+                    {"oneOf", json::array({
+                        {{"type", "string"}, {"enum", json::array({"random"})}},
+                        {{"type", "integer"}, {"minimum", 0}, {"maximum", HUC6260_LINES - 2}}
+                    })},
+                    {"description", "Line of the frame at power on."}
+                }},
                 {"timer_phase", {
                     {"type", "string"},
                     {"enum", json::array({"random", "0", "1", "2"})},

@@ -214,7 +214,7 @@ void HuC6270::Reset()
     m_transfer_word = 0;
     m_blank = true;
     m_hpos = 0;
-    m_vpos = 0;
+    m_vpos = m_huc6260->GetLine();
     m_bg_offset_y = 0;
     m_bg_counter_y = 0;
     m_bg_scroll_y_update_pending = false;

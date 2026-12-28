@@ -292,6 +292,20 @@ static void phase_option(const json& arguments, json& result, const char* name, 
     result[name] = phases[value];
 }
 
+static void line_option(const json& arguments, json& result, const char* name, int& value)
+{
+    if (arguments.contains(name))
+    {
+        const json& option = arguments[name];
+        value = option.is_number_integer() ? CLAMP(option.get<int>(), 0, HUC6260_LINES - 2) + 1 : 0;
+    }
+
+    if (value > 0)
+        result[name] = value - 1;
+    else
+        result[name] = "random";
+}
+
 json DebugAdapter::SetResetValues(const json& arguments)
 {
     config_ResetValues values = arguments.value("restore_config", false) ? config_debug.reset : emu_get_reset_values();
@@ -305,6 +319,7 @@ json DebugAdapter::SetResetValues(const json& arguments)
     reset_option(arguments, result, "scsi_read_delay", values.scsi_read_delay);
 
     phase_option(arguments, result, "dot_clock_phase", values.dot_phase);
+    line_option(arguments, result, "start_line", values.start_line);
     phase_option(arguments, result, "timer_phase", values.timer_phase);
 
     if (!arguments.empty())

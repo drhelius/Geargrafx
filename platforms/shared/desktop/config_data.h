@@ -313,6 +313,7 @@ struct config_ResetValues
     int color_table;
     int scsi_read_delay;
     int dot_phase;
+    int start_line;
     int timer_phase;
 };
 

@@ -48,6 +48,7 @@ HuC6260::HuC6260(HuC6202* huc6202, HuC6280* huc6280, Random* random, LaserActive
     m_laseractive_width = HUC6260_LASERACTIVE_DEFAULT_WIDTH * HUC6260_LASERACTIVE_WIDTH_SCALE;
     m_reset_value = -1;
     m_dot_phase = -1;
+    m_start_line = -1;
     m_palette = 0;
     m_speed = HuC6260_SPEED_5_36_MHZ;
     m_speed_clock = k_huc6260_never;
@@ -185,7 +186,6 @@ void HuC6260::Reset()
     m_speed = HuC6260_SPEED_5_36_MHZ;
     m_clock_divider = 4;
     m_multiple_speeds = false;
-    m_scaled_width = false;
     m_frame_speed = 0;
     m_speed_clock = k_huc6260_never;
     m_laseractive_captured = false;
@@ -195,13 +195,20 @@ void HuC6260::Reset()
     if (IsValidPointer(getenv("PCE_TEST_DOTS")))
         m_hpos = -atoi(getenv("PCE_TEST_DOTS"));
 #endif
-    m_vpos = 0;
-    m_pixel_index = 0;
     m_pixel_x = 0;
     m_hsync = true;
-    m_vsync = true;
     m_total_lines = HUC6260_LINES - 1;
-    m_line_end = HUC6260_LINE_LENGTH;
+
+    if (m_laseractive->IsActive())
+        m_vpos = 0;
+    else
+        m_vpos = (m_start_line < 0) ? (s32)m_random->Next(m_total_lines) : MIN(m_start_line, m_total_lines - 1);
+#if defined(GG_HARDWARE_TEST)
+    m_vpos = IsValidPointer(getenv("PCE_TEST_LINE")) ? CLAMP(atoi(getenv("PCE_TEST_LINE")), 0, m_total_lines - 1) : 0;
+#endif
+
+    m_vsync = (m_vpos < (m_total_lines - 3));
+    UpdateLineEnd();
     m_dot_clock = 2;
     m_line_dots = HUC6260_LINE_LENGTH / m_clock_divider;
     m_line_hold = 0;
@@ -210,7 +217,6 @@ void HuC6260::Reset()
     m_hold_end = -HUC6260_LINE_LENGTH;
     m_bw = 0;
     m_bw_line = false;
-    m_active_line = false;
 
     memset(m_laseractive_line_state, 0, sizeof(m_laseractive_line_state));
     for (int line = 0; line < HUC6260_LINES; line++)
@@ -238,6 +244,20 @@ void HuC6260::Reset()
     memcpy(m_color_table + 256, m_color_table, 256 * sizeof(u16));
 
     CalculateScreenBounds();
+    ResetFrame();
+}
+
+void HuC6260::ResetFrame()
+{
+    s32 rows = (m_vpos < 256) ? CLAMP(m_vpos, m_screen_start_y, m_screen_end_y) - m_screen_start_y : 0;
+    m_pixel_index = rows * (m_screen_end_x - m_screen_start_x);
+    m_active_line = (m_vpos >= m_screen_start_y) && (m_vpos < m_screen_end_y);
+
+    for (int i = 0; i < m_pixel_index; i++)
+        m_vce_buffer[i] = HUC6270_PIXEL_BLACK;
+
+    memset(m_line_speed, 0, sizeof(m_line_speed));
+    m_scaled_width = false;
     ResetCrop();
 }
 

@@ -1123,6 +1123,7 @@ void emu_set_reset_values(const config_ResetValues& values)
         get_reset_value(values.card_ram), get_reset_value(values.arcade_card));
     geargrafx->GetHuC6260()->SetResetValue(get_reset_value(values.color_table));
     geargrafx->GetHuC6260()->SetDotPhase(values.dot_phase - 1);
+    geargrafx->GetHuC6260()->SetStartLine(values.start_line - 1);
     geargrafx->GetHuC6280()->SetResetValue(get_reset_value(values.registers));
     geargrafx->GetHuC6280()->SetTimerPhase(values.timer_phase - 1);
     geargrafx->GetScsiController()->SetResetValue(values.scsi_read_delay == 1 ? 0 : -1);

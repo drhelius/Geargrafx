@@ -2097,6 +2097,28 @@ static bool draw_reset_value_menu(const char* label, int& value, int& saved, con
     return changed;
 }
 
+static bool draw_start_line_menu(int& value, int& saved)
+{
+    if (!ImGui::BeginMenu("Start Line"))
+        return false;
+
+    int line = value - 1;
+
+    ImGui::PushItemWidth(200.0f);
+    bool changed = ImGui::SliderInt("##start_line", &line, -1, HUC6260_LINES - 2, (line < 0) ? "Random" : "%d",
+        ImGuiSliderFlags_AlwaysClamp);
+    if (changed)
+    {
+        value = line + 1;
+        saved = value;
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Line of the frame at power on. It is one of 262. Takes effect on reset or media load.");
+    ImGui::PopItemWidth();
+    ImGui::EndMenu();
+    return changed;
+}
+
 static void menu_debug(void)
 {
 #if !defined(GG_DISABLE_DISASSEMBLER)
@@ -2207,6 +2229,7 @@ static void menu_debug(void)
                 "Random\0Zero\0", "Zero removes the random delay on the first CD-ROM read. Takes effect on reset or media load.");
             changed |= draw_reset_value_menu("Dot Clock Phase", values.dot_phase, saved.dot_phase,
                 "Random\0 0\0 1\0 2\0", "Master clocks from the CPU to the dot clock. It is one of three at power on. Takes effect on reset or media load.");
+            changed |= draw_start_line_menu(values.start_line, saved.start_line);
             changed |= draw_reset_value_menu("Timer Phase", values.timer_phase, saved.timer_phase,
                 "Random\0 0\0 1\0 2\0", "Master clocks that the timer is ahead of the CPU. It is one of three at power on. Takes effect on reset or media load.");
 

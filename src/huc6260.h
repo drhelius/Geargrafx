@@ -80,6 +80,7 @@ public:
     ~HuC6260();
     void Init(GG_Pixel_Format pixel_format = GG_PIXEL_RGBA8888);
     void Reset();
+    void ResetFrame();
     template <bool is_sgx, bool is_laseractive = false>
     bool Clock(u32 cycles);
     u8 ReadRegister(u16 address);
@@ -92,6 +93,7 @@ public:
     int GetClockDivider();
     s32 GetDotClock();
     s32 GetLineDots();
+    s32 GetLine();
     s32 GetLineHold();
     int GetTotalLines();
     void UpdateLineEnd();
@@ -125,6 +127,7 @@ public:
     GG_Pixel_Format GetPixelFormat();
     void SetResetValue(int value);
     void SetDotPhase(int phase);
+    void SetStartLine(int line);
     void SetTraceLogger(TraceLogger* trace_logger);
     void SetPalette(int palette);
     void SetCustomPalette(const u8* data, int count = 512);
@@ -228,6 +231,7 @@ private:
     u16 m_rgb565_palette[HuC6260_PALETTE_COUNT][HUC6260_PALETTE_SIZE] = {};
     int m_reset_value;
     int m_dot_phase;
+    int m_start_line;
     int m_palette;
     int m_screen_start_x;
     int m_screen_end_x;

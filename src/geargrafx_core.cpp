@@ -1290,6 +1290,8 @@ bool GeargrafxCore::LoadState(std::istream& stream)
     m_memory->LoadState(stream, header.version, body_size);
     m_huc6202->LoadState(stream, header.version);
     m_huc6260->LoadState(stream, header.version);
+    if ((header.version >= 47) && (m_master_clock_cycles == 0))
+        m_huc6260->ResetFrame();
     m_huc6270_1->LoadState(stream, header.version);
     m_huc6270_2->LoadState(stream, header.version);
     m_huc6280->LoadState(stream, header.version);

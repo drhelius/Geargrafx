@@ -419,7 +419,7 @@ INLINE void HuC6260::SanitizeState()
     LatchBlackAndWhite();
 
     m_clock_divider = k_huc6260_divider[m_speed];
-    m_hpos = CLAMP(m_hpos, 0, HUC6260_LINE_LENGTH - 1);
+    m_hpos = CLAMP(m_hpos, 1 - k_huc6260_dot_phases, HUC6260_LINE_LENGTH - 1);
     m_vpos = CLAMP(m_vpos, 0, m_total_lines - 1);
     m_pixel_x = (m_hpos + m_clock_divider - 1) / m_clock_divider;
     m_pixel_index = CLAMP(m_pixel_index, 0, k_huc6260_line_width[1][HuC6260_SPEED_10_8_MHZ] * HUC6270_LINES_ACTIVE);
@@ -511,6 +511,11 @@ INLINE s32 HuC6260::GetLineHold()
 INLINE s32 HuC6260::GetLineDots()
 {
     return m_line_dots;
+}
+
+INLINE s32 HuC6260::GetLine()
+{
+    return m_vpos;
 }
 
 INLINE int HuC6260::GetTotalLines()
@@ -700,6 +705,11 @@ INLINE void HuC6260::SetResetValue(int value)
 INLINE void HuC6260::SetDotPhase(int phase)
 {
     m_dot_phase = phase;
+}
+
+INLINE void HuC6260::SetStartLine(int line)
+{
+    m_start_line = line;
 }
 
 INLINE void HuC6260::SetPalette(int palette)
