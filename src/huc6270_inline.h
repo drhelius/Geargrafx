@@ -58,6 +58,7 @@ INLINE s32 HuC6270::GetNextClock()
 INLINE void HuC6270::UpdateNextClock()
 {
     m_next_clock = MIN(m_event_clocks[m_event], m_collision_clock);
+    m_next_clock = MIN(m_next_clock, m_vblank_clock);
     m_next_clock = MIN(m_next_clock, m_access_clock);
     m_next_clock = MIN(m_next_clock, m_transfer_clock);
     m_next_clock = MIN(m_next_clock, m_transfer_irq_clock);

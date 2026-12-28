@@ -76,7 +76,7 @@ void HuC6270::LogVdcEvent(u8 event, u8 raw, bool msb)
             e.vdc.msb = msb ? 1 : 0;
             break;
         case TRACE_VDC_SCANLINE_IRQ:
-            e.vdc.value = (u16)(m_raster_line + 64);
+            e.vdc.value = (u16)((m_raster_line + 64) & 0x03FF);
             break;
         case TRACE_VDC_VRAM_DMA_START:
             e.vdc.value = m_register[HUC6270_REG_SOUR];
@@ -222,6 +222,9 @@ void HuC6270::Reset()
     m_increment_bg_counter_y = false;
     m_raster_match = false;
     m_raster_line = 0;
+    m_raster_reset = false;
+    m_blank_pending = false;
+    m_vblank_clock = k_huc6270_never;
     m_latched_bxr = 0;
     m_latched_hds = HUC6270_VAR_HDS;
     m_latched_hdw = HUC6270_VAR_HDW;
@@ -271,6 +274,7 @@ void HuC6270::SetVSyncLow()
     HUC6270_DEBUG("+++ VerticalSyncStart");
 
     m_sync_pending = true;
+    m_raster_reset = false;
 
     if (m_cut_dot == k_huc6270_no_cut)
         m_event = HuC6270_EVENT_LOOK;
@@ -467,7 +471,7 @@ void HuC6270::EndLine()
         m_line_scroll_frame++;
     }
 
-    m_active_line = m_display && (m_vpos >= 14) && (m_vpos < 256);
+    m_active_line = (m_v_state == HuC6270_VERTICAL_STATE_VDW) && (m_vpos >= 14) && (m_vpos < 256);
 
     if (m_cut_dot == k_huc6270_no_cut)
         StartLine(0);
@@ -521,6 +525,7 @@ void HuC6270::SynchronizeLine()
         m_cut_dot = k_huc6270_no_cut;
     else if (m_event <= HuC6270_EVENT_RASTER)
     {
+        bool blank = !m_display && !m_vblank_triggered;
         s32 display = m_line_dot + ((m_latched_hds + 1) << 3) - dots;
         s32 end = display + ((m_latched_hdw + 1) << 3);
         end += (end >= 0) ? m_partial_dots : 0;
@@ -529,6 +534,13 @@ void HuC6270::SynchronizeLine()
             m_cut_dot = end + k_huc6270_raster_dots;
         else if (display <= k_huc6270_prefetch_dots)
             m_cut_dot = restart + k_huc6270_raster_dots;
+
+        if (blank && (display <= k_huc6270_prefetch_dots))
+        {
+            m_blank_pending = !m_blank;
+            m_vblank_clock = m_event_clocks[m_blank_pending ? HuC6270_EVENT_BLANK : HuC6270_EVENT_VBLANK];
+            m_vblank_clock = MAX(SynchronizeClock(m_vblank_clock, 0), 0);
+        }
 
         if ((m_cut_dot != k_huc6270_no_cut) && (m_event <= HuC6270_EVENT_CLEAR))
             ClockVerticalCounter();
@@ -557,6 +569,22 @@ void HuC6270::StartLine(s32 clock)
     m_line_sprites_start = 0;
     m_line_sprites_end = 0;
     m_cut_dot = k_huc6270_no_cut;
+
+    bool display = (m_v_state == HuC6270_VERTICAL_STATE_VDW);
+
+    if (display && !m_display)
+    {
+        m_vblank_triggered = false;
+
+        if (m_blank)
+        {
+            m_blank = false;
+            if (!m_burst_mode)
+                CancelVramTransfer(clock);
+        }
+    }
+
+    m_display = display;
 
     ComputeLineEvents(clock);
     m_event = HuC6270_EVENT_LOOK;
@@ -665,6 +693,21 @@ void HuC6270::RunEvents(s32 clock)
             m_collision_clock = k_huc6270_never;
             SpriteCollisionIRQ();
         }
+        else if (m_vblank_clock <= m_next_clock)
+        {
+            if (m_blank_pending)
+            {
+                m_blank_pending = false;
+                m_vblank_clock = AddClocks(m_next_clock, (k_huc6270_blank_dots - k_huc6270_vblank_dots) *
+                    m_huc6260->GetClockDivider(), 0);
+                StartBlank(m_next_clock);
+            }
+            else
+            {
+                m_vblank_clock = k_huc6270_never;
+                StartVBlank(m_next_clock);
+            }
+        }
         else if (m_transfer_irq_clock <= m_next_clock)
             TransferIRQ();
         else if (m_access_clock <= m_next_clock)
@@ -711,37 +754,10 @@ void HuC6270::LineEvent()
             m_latched_bxr = m_register[HUC6270_REG_BXR];
             break;
         case HuC6270_EVENT_BLANK:
-        {
-            m_blank = true;
-            bool start_sat = (m_sat_transfer_pending == 0) &&
-                (m_trigger_sat_transfer || (m_register[HUC6270_REG_DCR] & 0x10));
-
-            if (start_sat)
-            {
-                m_trigger_sat_transfer = false;
-                m_sat_transfer_pending = HUC6270_SAT_SIZE;
-                m_sat_transfer_index = 0;
-                m_sat_transfer_src = m_register[HUC6270_REG_DVSSR];
-                m_sat_start_clock = clock - k_huc6270_bus_clocks;
-
-                TraceVdcEvent(TRACE_VDC_SATB_DMA_START);
-            }
-
-            if (m_vram_transfer_requested)
-                BeginVramTransfer();
-
-            bool admitted = start_sat && AdmitWords(m_sat_start_clock);
-
-            if ((start_sat && (m_transfer != HuC6270_TRANSFER_END) && !admitted) || (m_transfer == HuC6270_TRANSFER_NONE))
-                StartTransfer(clock - k_huc6270_bus_clocks);
+            StartBlank(clock);
             break;
-        }
         case HuC6270_EVENT_VBLANK:
-            m_vblank_triggered = true;
-            m_latched_mwr = m_register[HUC6270_REG_MWR];
-            ReschedulePendingAccess(clock);
-            TraceMissedVBlank();
-            VBlankIRQ();
+            StartVBlank(clock);
             break;
         case HuC6270_EVENT_OVERFLOW:
             if (m_sprite_overflow && !m_burst_mode && (m_latched_cr & 0x40))
@@ -754,13 +770,13 @@ void HuC6270::LineEvent()
             break;
         case HuC6270_EVENT_COMPARE:
             IncrementRasterLine();
-            m_raster_match = (((int)m_register[HUC6270_REG_RCR] - 64) == m_raster_line);
+            m_raster_match = (((m_register[HUC6270_REG_RCR] - 64) & 0x03FF) == m_raster_line);
 
             if (m_blank && m_display)
             {
                 m_blank = false;
                 if (!m_burst_mode)
-                    CancelVramTransfer();
+                    CancelVramTransfer(clock);
             }
             break;
         case HuC6270_EVENT_ENABLE:
@@ -809,9 +825,44 @@ void HuC6270::LineEvent()
     SkipLineEvents();
 }
 
+void HuC6270::StartBlank(s32 clock)
+{
+    m_blank = true;
+    bool start_sat = (m_sat_transfer_pending == 0) &&
+        (m_trigger_sat_transfer || (m_register[HUC6270_REG_DCR] & 0x10));
+
+    if (start_sat)
+    {
+        m_trigger_sat_transfer = false;
+        m_sat_transfer_pending = HUC6270_SAT_SIZE;
+        m_sat_transfer_index = 0;
+        m_sat_transfer_src = m_register[HUC6270_REG_DVSSR];
+        m_sat_start_clock = clock - k_huc6270_bus_clocks;
+
+        TraceVdcEvent(TRACE_VDC_SATB_DMA_START);
+    }
+
+    if (m_vram_transfer_requested)
+        BeginVramTransfer();
+
+    bool admitted = start_sat && AdmitWords(m_sat_start_clock);
+
+    if ((start_sat && (m_transfer != HuC6270_TRANSFER_END) && !admitted) || (m_transfer == HuC6270_TRANSFER_NONE))
+        StartTransfer(clock - k_huc6270_bus_clocks);
+}
+
+void HuC6270::StartVBlank(s32 clock)
+{
+    m_vblank_triggered = true;
+    m_latched_mwr = m_register[HUC6270_REG_MWR];
+    ReschedulePendingAccess(clock);
+    TraceMissedVBlank();
+    VBlankIRQ();
+}
+
 void HuC6270::EnableRaster()
 {
-    if ((m_event < HuC6270_EVENT_RASTER) || (((int)m_register[HUC6270_REG_RCR] - 64) != m_raster_line) ||
+    if ((m_event < HuC6270_EVENT_RASTER) || (((m_register[HUC6270_REG_RCR] - 64) & 0x03FF) != m_raster_line) ||
         (GetClock() >= m_event_clocks[HuC6270_EVENT_ENABLE] + m_huc6260->GetClockDivider()))
         return;
 
@@ -864,6 +915,12 @@ void HuC6270::ChangeDotClock(s32 clock, s32 old_dot_clock, s32 old_dot)
                 m_collision_clock = m_collision_origin + (x * dot);
         }
 
+        if (m_vblank_clock != k_huc6270_never)
+        {
+            m_vblank_clock = ChangeClock(m_vblank_clock, old_pixel, old_dot_clock, old_dot) + pixel;
+            m_vblank_clock = MAX(m_vblank_clock, clock);
+        }
+
         if (m_transfer_clock != k_huc6270_never)
         {
             s32 latch = IsTransferLatch() ? GetLatchOffset() : 0;
@@ -907,16 +964,14 @@ s32 HuC6270::GetFetchStart()
 
 void HuC6270::IncrementRasterLine()
 {
-    m_raster_line++;
+    m_raster_line = m_raster_reset ? 0 : ((m_raster_line + 1) & 0x03FF);
+    m_raster_reset = (m_v_state == HuC6270_VERTICAL_STATE_VDS) && (m_lines_to_next_v_state == 1);
     m_increment_bg_counter_y = true;
 
     bool display = (m_v_state == HuC6270_VERTICAL_STATE_VDW);
 
     if (display && !m_display)
-    {
-        m_raster_line = 0;
         m_vblank_triggered = false;
-    }
 
     m_display = display;
 }
@@ -1069,15 +1124,15 @@ void HuC6270::BeginVramTransfer()
     m_vram_transfer_pending = m_register[HUC6270_REG_LENR] + 1;
 }
 
-void HuC6270::CancelVramTransfer()
+void HuC6270::CancelVramTransfer(s32 clock)
 {
-    if (AdmitWords(m_event_clocks[HuC6270_EVENT_COMPARE]) || (m_vram_transfer_pending == 0))
+    if (AdmitWords(clock) || (m_vram_transfer_pending == 0))
         return;
 
     if (m_transfer_sat || (m_transfer == HuC6270_TRANSFER_END))
         m_vram_transfer_pending = 0;
     else
-        StopVramTransfer(m_event_clocks[HuC6270_EVENT_COMPARE]);
+        StopVramTransfer(clock);
 }
 
 void HuC6270::StopVramTransfer(s32 clock)
@@ -1847,6 +1902,9 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_line_sprites_end), sizeof(m_line_sprites_end));
     stream.write(reinterpret_cast<const char*> (m_line_buffer_sprites), sizeof(m_line_buffer_sprites));
     stream.write(reinterpret_cast<const char*> (m_line_tiles), sizeof(m_line_tiles));
+    stream.write(reinterpret_cast<const char*> (&m_raster_reset), sizeof(m_raster_reset));
+    stream.write(reinterpret_cast<const char*> (&m_blank_pending), sizeof(m_blank_pending));
+    stream.write(reinterpret_cast<const char*> (&m_vblank_clock), sizeof(m_vblank_clock));
 }
 
 void HuC6270::LoadState(std::istream& stream, int version)
@@ -1942,6 +2000,28 @@ void HuC6270::LoadState(std::istream& stream, int version)
         stream.read(reinterpret_cast<char*> (m_line_buffer_sprites), sizeof(m_line_buffer_sprites));
         stream.read(reinterpret_cast<char*> (m_line_tiles), sizeof(m_line_tiles));
     }
+
+    if (version >= 47)
+    {
+        stream.read(reinterpret_cast<char*> (&m_raster_reset), sizeof(m_raster_reset));
+        stream.read(reinterpret_cast<char*> (&m_blank_pending), sizeof(m_blank_pending));
+        stream.read(reinterpret_cast<char*> (&m_vblank_clock), sizeof(m_vblank_clock));
+    }
+    else
+    {
+        bool last_vds = (m_v_state == HuC6270_VERTICAL_STATE_VDS) && (m_lines_to_next_v_state == 1);
+        bool first_vdw = (m_v_state == HuC6270_VERTICAL_STATE_VDW) && !m_display;
+
+        m_raster_reset = !m_sync_pending &&
+            ((last_vds && ((m_event <= HuC6270_EVENT_CLEAR) || (m_event > HuC6270_EVENT_COMPARE))) ||
+            (first_vdw && (m_event <= HuC6270_EVENT_COMPARE)));
+        m_blank_pending = false;
+        m_vblank_clock = k_huc6270_never;
+    }
+
+    m_raster_line &= 0x03FF;
+    if (m_vblank_clock != k_huc6270_never)
+        m_vblank_clock = CLAMP(m_vblank_clock, 0, HUC6260_LINE_LENGTH);
 
     m_address_register &= 0x1F;
     m_vpos = CLAMP(m_vpos, 0, HUC6260_LINES);

@@ -192,6 +192,9 @@ private:
     bool m_bg_scroll_y_reload;
     bool m_increment_bg_counter_y;
     bool m_raster_match;
+    bool m_raster_reset;
+    bool m_blank_pending;
+    s32 m_vblank_clock;
     s32 m_raster_line;
     u16 m_latched_bxr;
     u16 m_latched_hds;
@@ -269,7 +272,9 @@ private:
     s32 GetNextWord(s32 clock);
     void RequestVramTransfer();
     void BeginVramTransfer();
-    void CancelVramTransfer();
+    void CancelVramTransfer(s32 clock);
+    void StartBlank(s32 clock);
+    void StartVBlank(s32 clock);
     void StopVramTransfer(s32 clock);
     bool AdmitWords(s32 clock);
     s32 GetSatAddressClock();
