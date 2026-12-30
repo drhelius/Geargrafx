@@ -465,12 +465,12 @@ int HuC6280PSG::EndFrame(s16* sample_buffer)
 
 void HuC6280PSG::ComputeVolumeLUT()
 {
-    double amplitude = 65535.0 / 6.0 / 32.0;
+    double amplitude = (65535.0 / 6.0 / 32.0) * (1 << k_huc6280_psg_gain_shift);
     double step = 48.0 / 32.0;
     
     for (int i = 0; i < 31; i++)
     {
-        m_volume_lut[i] = (u16)amplitude;
+        m_volume_lut[i] = (u16)(amplitude + 0.5);
         amplitude /= pow(10.0, step / 20.0);
     }
 

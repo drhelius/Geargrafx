@@ -121,6 +121,7 @@ static const s16 k_huc6280_psg_lfo_depth[4] = { 0, 1, 4, 16 };
 static const u16 k_huc6280_psg_analytic_max_period = 5;
 static const int k_huc6280_psg_waveform_samples = 32;
 static const int k_huc6280_psg_sample_scale = 2;
+static const int k_huc6280_psg_gain_shift = 7;
 static const u8 k_huc6280_psg_huc6280_dac_offset = 0;
 static const u8 k_huc6280_psg_huc6280a_dac_offset = 31;
 static const float k_huc6280_psg_output_scale = 0.5f;

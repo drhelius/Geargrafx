@@ -94,7 +94,9 @@ INLINE u16 HuC6280PSG::AdvanceWaveform(HuC6280PSG_Channel* channel, int cycles)
 
 INLINE s16 HuC6280PSG::ScaleSample(u8 data, u16 gain) const
 {
-    return (s16)((((s32)data * k_huc6280_psg_sample_scale) - m_dac_offset) * gain);
+    s32 sample = (((s32)data * k_huc6280_psg_sample_scale) - m_dac_offset) * gain;
+
+    return (s16)((sample + (1 << (k_huc6280_psg_gain_shift - 1))) >> k_huc6280_psg_gain_shift);
 }
 
 INLINE s16 HuC6280PSG::GetWaveformSample(int channel, u16 frequency, u16 gain) const
@@ -106,7 +108,7 @@ INLINE s16 HuC6280PSG::GetWaveformSample(int channel, u16 frequency, u16 gain) c
         s32 numerator = ((s32)m_wave_sum[channel] * k_huc6280_psg_sample_scale) -
             ((s32)m_dac_offset * k_huc6280_psg_waveform_samples);
 
-        return (s16)DivideRounded((s64)numerator * gain, k_huc6280_psg_waveform_samples);
+        return (s16)DivideRounded((s64)numerator * gain, k_huc6280_psg_waveform_samples << k_huc6280_psg_gain_shift);
     }
 
     return ScaleSample(ch->wave_data[ch->wave_index], gain);
