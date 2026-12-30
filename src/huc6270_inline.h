@@ -69,8 +69,12 @@ INLINE bool HuC6270::GetDisplayRange(s32* start, s32* end)
     if (!m_active_line || m_burst_mode)
         return false;
 
-    *start = m_line_dot + ((m_latched_hds + 1) << 3) + k_huc6270_pixel_dots + 1;
-    *end = *start + ((m_latched_hdw + 1) << 3);
+    bool cut = (m_cut_dot != k_huc6270_no_cut);
+    s32 hds = cut ? m_next_hds : m_latched_hds;
+    s32 hdw = cut ? HUC6270_VAR_HDW : m_latched_hdw;
+
+    *start = m_line_dot + ((hds + 1) << 3) + k_huc6270_pixel_dots + 1;
+    *end = *start + ((hdw + 1) << 3);
     return true;
 }
 
@@ -104,6 +108,18 @@ INLINE HuC6270::HuC6270_Line_Scroll* HuC6270::GetLineScroll(u32* frame)
 INLINE s32 HuC6270::GetClock()
 {
     return m_huc6260->GetClock();
+}
+
+INLINE bool HuC6270::IsBlankShort()
+{
+    s32 hds = (m_cut_dot == k_huc6270_no_cut) ? m_latched_hds : m_next_hds;
+    return (m_line_dot + ((hds + 1) << 3) - m_blank_dot) < k_huc6270_short_blank_dots;
+}
+
+INLINE bool HuC6270::IsRasterLost()
+{
+    return (m_blank_dot != k_huc6270_no_cut) && (m_cut_dot != k_huc6270_no_cut) &&
+        (m_line_dot + ((m_next_hds + 1) << 3) - k_huc6270_load_dots + 1 < m_cut_dot);
 }
 
 INLINE void HuC6270::TakeScrollY()

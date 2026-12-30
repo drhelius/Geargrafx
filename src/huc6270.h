@@ -223,6 +223,7 @@ private:
     HuC6270_Line_Tile m_line_tiles[(HUC6270_MAX_BACKGROUND_WIDTH >> 3) + 1] = {};
     s32 m_line_dot;
     s32 m_cut_dot;
+    s32 m_blank_dot;
     s32 m_partial_dots;
     s32 m_display_dot;
     u32 m_display_width;
@@ -260,6 +261,8 @@ private:
     void LineEvent();
     void UpdateNextClock();
     void TakeScrollY();
+    bool IsBlankShort();
+    bool IsRasterLost();
     void IncrementRasterLine();
     s32 GetWordDots() const;
     s32 GetSlotOffset();
@@ -273,7 +276,7 @@ private:
     s32 GetNextWord(s32 clock);
     void RequestVramTransfer();
     void BeginVramTransfer();
-    void CancelVramTransfer(s32 clock);
+    void CancelVramTransfer(s32 stop, s32 clock);
     void StartBlank(s32 clock);
     void StartVBlank(s32 clock);
     void StopVramTransfer(s32 clock);
@@ -353,6 +356,7 @@ static const int k_huc6270_sync_dots = 23;
 static const int k_huc6270_stop_dots = 2;
 static const int k_huc6270_prefetch_dots = 16;
 static const int k_huc6270_load_dots = 13;
+static const int k_huc6270_short_blank_dots = 24;
 
 // Dots of the output of the line, from the start of HDS or of HDW
 static const int k_huc6270_raster_dots = 4;
