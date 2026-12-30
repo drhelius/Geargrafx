@@ -156,6 +156,7 @@ static void load_mb128(void);
 static void set_controller_info(void);
 static int get_mouse_port(void);
 static void clear_input_state(void);
+static void restore_input_state(void);
 static void reset_controller_devices(void);
 static void apply_controller_device(unsigned port, unsigned device, bool log_device);
 static void release_controller_input(unsigned port);
@@ -695,6 +696,8 @@ bool retro_unserialize(const void *data, size_t size)
     if (!core->LoadState(reinterpret_cast<const u8*>(data), size))
         return false;
 
+    restore_input_state();
+
     if (is_normal_state_load())
     {
         core->ResetLoadDetection();
@@ -1115,6 +1118,26 @@ static void clear_input_state(void)
         mouse_current[i].button_select = 0;
         mouse_current[i].button_run = 0;
         mouse_current[i].delta_applied = false;
+    }
+}
+
+static void restore_input_state(void)
+{
+    static const int k_exclusive_buttons[] = { 0, 1, 2, 3, 6, 7 };
+
+    for (int i = 0; i < MAX_PADS; i++)
+    {
+        for (int j = 0; j < 6; j++)
+        {
+            int button = k_exclusive_buttons[j];
+            joypad_current[i][button] = core->GetInput()->IsKeyPressed((GG_Controllers)i, keymap[button]) ? 1 : 0;
+        }
+
+        if (joypad_current[i][6] && joypad_current[i][7])
+        {
+            joypad_current[i][6] = 0;
+            joypad_current[i][7] = 0;
+        }
     }
 }
 
