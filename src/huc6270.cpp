@@ -219,6 +219,7 @@ void HuC6270::Reset()
     m_bg_counter_y = 0;
     m_bg_scroll_y_update_pending = false;
     m_bg_scroll_y_reload = false;
+    m_bg_scroll_y_first = false;
     m_increment_bg_counter_y = false;
     m_raster_match = false;
     m_raster_line = 0;
@@ -575,6 +576,7 @@ void HuC6270::StartLine(s32 clock)
     if (display && !m_display)
     {
         m_vblank_triggered = false;
+        m_bg_scroll_y_first = true;
 
         if (m_blank)
         {
@@ -971,7 +973,10 @@ void HuC6270::IncrementRasterLine()
     bool display = (m_v_state == HuC6270_VERTICAL_STATE_VDW);
 
     if (display && !m_display)
+    {
         m_vblank_triggered = false;
+        m_bg_scroll_y_first = true;
+    }
 
     m_display = display;
 }
@@ -1905,6 +1910,7 @@ void HuC6270::SaveState(std::ostream& stream)
     stream.write(reinterpret_cast<const char*> (&m_raster_reset), sizeof(m_raster_reset));
     stream.write(reinterpret_cast<const char*> (&m_blank_pending), sizeof(m_blank_pending));
     stream.write(reinterpret_cast<const char*> (&m_vblank_clock), sizeof(m_vblank_clock));
+    stream.write(reinterpret_cast<const char*> (&m_bg_scroll_y_first), sizeof(m_bg_scroll_y_first));
 }
 
 void HuC6270::LoadState(std::istream& stream, int version)
@@ -2018,6 +2024,12 @@ void HuC6270::LoadState(std::istream& stream, int version)
         m_blank_pending = false;
         m_vblank_clock = k_huc6270_never;
     }
+
+    if (version >= 48)
+        stream.read(reinterpret_cast<char*> (&m_bg_scroll_y_first), sizeof(m_bg_scroll_y_first));
+    else
+        m_bg_scroll_y_first = m_display && (m_raster_line == 0) &&
+            ((m_event <= HuC6270_EVENT_TAKE) || (m_event > HuC6270_EVENT_COMPARE));
 
     m_raster_line &= 0x03FF;
     if (m_vblank_clock != k_huc6270_never)

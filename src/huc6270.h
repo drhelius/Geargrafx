@@ -190,6 +190,7 @@ private:
     s32 m_bg_counter_y;
     bool m_bg_scroll_y_update_pending;
     bool m_bg_scroll_y_reload;
+    bool m_bg_scroll_y_first;
     bool m_increment_bg_counter_y;
     bool m_raster_match;
     bool m_raster_reset;

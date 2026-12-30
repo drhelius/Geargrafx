@@ -108,13 +108,14 @@ INLINE s32 HuC6270::GetClock()
 
 INLINE void HuC6270::TakeScrollY()
 {
-    if (m_raster_line == 0)
+    if (m_bg_scroll_y_first)
         m_bg_counter_y = m_register[HUC6270_REG_BYR];
     else if (m_bg_scroll_y_reload)
         m_bg_counter_y = m_register[HUC6270_REG_BYR] + 1;
     else if (m_increment_bg_counter_y)
         m_bg_counter_y++;
 
+    m_bg_scroll_y_first = false;
     m_bg_offset_y = m_bg_counter_y;
     m_increment_bg_counter_y = false;
 }
