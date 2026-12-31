@@ -543,7 +543,24 @@ size_t DebugAdapter::WriteMemoryArea(int area, u32 offset, const std::vector<u8>
     size_t bytes_written = 0;
     Memory* memory = virtual_area ? m_core->GetMemory() : NULL;
 
-    for (size_t i = 0; i < data.size() && (byte_offset + i) < byte_size; i++)
+    if (data.size() > byte_size - byte_offset)
+        return 0;
+
+    for (size_t i = 0; virtual_area && i < data.size(); i++)
+    {
+        u32 address = byte_offset + (u32)i;
+        bool writable = false;
+
+        if (area == MEMORY_EDITOR_LOGICAL)
+            writable = memory->CanPoke((u16)address);
+        else
+            writable = memory->CanPoke((u16)(address & 0x1FFF), (u8)(address >> 13));
+
+        if (!writable)
+            return 0;
+    }
+
+    for (size_t i = 0; i < data.size(); i++)
     {
         if (!virtual_area)
         {
