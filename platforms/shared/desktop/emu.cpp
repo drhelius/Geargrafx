@@ -374,7 +374,9 @@ void emu_update(void)
         debug_run.brk_value = (u8)(config_debug.pause_on_brk_value & 0xFF);
         debug_run.brk_trigger_irq = config_debug.pause_on_brk_trigger_irq;
 
-        if (emu_debug_command != Debug_Command_None)
+        bool executed = (emu_debug_command != Debug_Command_None) && !geargrafx->IsPaused();
+
+        if (executed)
         {
             Debug_Command debug_command = emu_debug_command;
             rewind_commit_seek();
@@ -385,7 +387,7 @@ void emu_update(void)
                 frame_completed = true;
         }
 
-        if (breakpoint_hit || emu_debug_command == Debug_Command_StepFrame || emu_debug_command == Debug_Command_Step)
+        if (executed && (breakpoint_hit || emu_debug_command == Debug_Command_StepFrame || emu_debug_command == Debug_Command_Step))
         {
             emu_debug_pc_changed = true;
 
@@ -396,7 +398,7 @@ void emu_update(void)
         if (breakpoint_hit)
             emu_debug_command = Debug_Command_None;
 
-        if (emu_debug_command == Debug_Command_StepFrame && emu_debug_step_frames_pending > 0)
+        if (executed && emu_debug_command == Debug_Command_StepFrame && emu_debug_step_frames_pending > 0)
         {
             emu_debug_step_frames_pending--;
             if (emu_debug_step_frames_pending > 0)
@@ -404,7 +406,7 @@ void emu_update(void)
             else
                 emu_debug_command = Debug_Command_None;
         }
-        else if (emu_debug_command != Debug_Command_Continue)
+        else if (executed && emu_debug_command != Debug_Command_Continue)
             emu_debug_command = Debug_Command_None;
 
         update_debug();
