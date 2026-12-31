@@ -64,6 +64,7 @@ struct McpInputMacroState
     bool active;
     json request_id;
     std::vector<McpInputMacroStep> steps;
+    std::vector<McpInputMacroStep> held;
     size_t step_index;
     bool waiting;
     u64 wait_target_frame;
@@ -514,6 +515,7 @@ private:
         m_inputMacro.active = false;
         m_inputMacro.request_id = json();
         m_inputMacro.steps.clear();
+        m_inputMacro.held.clear();
         m_inputMacro.step_index = 0;
         m_inputMacro.waiting = false;
         m_inputMacro.wait_target_frame = 0;
@@ -745,6 +747,19 @@ private:
                 return;
             }
 
+            std::vector<McpInputMacroStep>& held = m_inputMacro.held;
+            for (size_t i = 0; i < held.size(); i++)
+            {
+                if (held[i].player == step.player && held[i].button == step.button)
+                {
+                    held.erase(held.begin() + i);
+                    break;
+                }
+            }
+
+            if (step.type == MCP_INPUT_MACRO_STEP_PRESS)
+                held.push_back(step);
+
             handle_controller_side_effects(core, action_result);
             m_inputMacro.step_index++;
         }
@@ -803,6 +818,13 @@ private:
     void finish_input_macro_error(const std::string& error)
     {
         bool restore_pause = m_inputMacro.restore_pause;
+
+        for (size_t i = 0; i < m_inputMacro.held.size(); i++)
+        {
+            const McpInputMacroStep& step = m_inputMacro.held[i];
+            json result = m_debugAdapter->ControllerButton(step.player, step.button, "release");
+            handle_controller_side_effects(emu_get_core(), result);
+        }
 
         DebugResponse* resp = new DebugResponse();
         resp->requestId = m_inputMacro.request_id;
