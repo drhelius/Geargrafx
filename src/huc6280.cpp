@@ -714,6 +714,11 @@ void HuC6280::AddRunToBreakpoint(u16 address)
     m_run_to_breakpoint_requested = true;
 }
 
+void HuC6280::ClearRunToBreakpoint()
+{
+    m_run_to_breakpoint_requested = false;
+}
+
 bool HuC6280::RemoveBreakpoint(int type, u32 address)
 {
     for (long unsigned int b = 0; b < m_breakpoints.size(); b++)

@@ -379,6 +379,10 @@ void emu_update(void)
         if (executed)
         {
             Debug_Command debug_command = emu_debug_command;
+
+            if (debug_command == Debug_Command_Step)
+                geargrafx->GetHuC6280()->ClearRunToBreakpoint();
+
             rewind_commit_seek();
             breakpoint_hit = geargrafx->RunToVBlank(emu_frame_buffer, audio_buffer, &sampleCount, &debug_run);
             frame_executed = true;
@@ -411,6 +415,9 @@ void emu_update(void)
         }
         else if (executed && emu_debug_command != Debug_Command_Continue)
             emu_debug_command = Debug_Command_None;
+
+        if (executed && emu_debug_command == Debug_Command_None)
+            geargrafx->GetHuC6280()->ClearRunToBreakpoint();
 
         update_debug();
     }
@@ -976,6 +983,7 @@ void emu_debug_step_frames(int frames)
         frames = 1;
 
     geargrafx->Pause(false);
+    geargrafx->GetHuC6280()->ClearRunToBreakpoint();
     emu_debug_step_frames_pending += frames;
     emu_debug_command = Debug_Command_StepFrame;
 }
@@ -983,6 +991,7 @@ void emu_debug_step_frames(int frames)
 void emu_debug_break(void)
 {
     geargrafx->Pause(false);
+    geargrafx->GetHuC6280()->ClearRunToBreakpoint();
     emu_debug_step_frames_pending = 0;
     if (emu_debug_command == Debug_Command_Continue || emu_debug_command == Debug_Command_StepFrame)
     {

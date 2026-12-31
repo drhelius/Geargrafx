@@ -165,6 +165,7 @@ public:
     bool AddBreakpoint(int type, u32 address1, u32 address2,
         bool range, bool read, bool write, bool execute);
     void AddRunToBreakpoint(u16 address);
+    void ClearRunToBreakpoint();
     bool RemoveBreakpoint(int type, u32 address);
     bool RemoveBreakpointRange(int type, u32 address1, u32 address2);
     bool RemoveBreakpointAt(int index);
