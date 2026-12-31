@@ -1653,10 +1653,11 @@ static void update_debug_sprites(void)
                     int tile_x_offset = tile_x * 64;
                     int line = line_start + tile_x_offset + mode1_offset;
 
-                    u16 plane1 = vram[line + 0];
-                    u16 plane2 = vram[line + 16];
-                    u16 plane3 = mode1 ? 0 : vram[line + 32];
-                    u16 plane4 = mode1 ? 0 : vram[line + 48];
+                    bool mapped = line < HUC6270_VRAM_SIZE;
+                    u16 plane1 = mapped ? vram[line + 0] : 0;
+                    u16 plane2 = mapped ? vram[line + 16] : 0;
+                    u16 plane3 = mapped && !mode1 ? vram[line + 32] : 0;
+                    u16 plane4 = mapped && !mode1 ? vram[line + 48] : 0;
 
                     int pixel_x = 15 - (flipped_x & 0xF);
                     u16 pixel = ((plane1 >> pixel_x) & 0x01) | (((plane2 >> pixel_x) & 0x01) << 1) | (((plane3 >> pixel_x) & 0x01) << 2) | (((plane4 >> pixel_x) & 0x01) << 3);
