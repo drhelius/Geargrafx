@@ -396,7 +396,10 @@ void emu_update(void)
         }
 
         if (breakpoint_hit)
+        {
             emu_debug_command = Debug_Command_None;
+            emu_debug_step_frames_pending = 0;
+        }
 
         if (executed && emu_debug_command == Debug_Command_StepFrame && emu_debug_step_frames_pending > 0)
         {
@@ -917,6 +920,7 @@ void emu_debug_state_restored(void)
 
 void emu_debug_step_over(void)
 {
+    emu_debug_step_frames_pending = 0;
     HuC6280* processor = emu_get_core()->GetHuC6280();
     HuC6280::HuC6280_State* proc_state = processor->GetState();
     Memory* memory = emu_get_core()->GetMemory();
@@ -937,12 +941,14 @@ void emu_debug_step_over(void)
 
 void emu_debug_step_into(void)
 {
+    emu_debug_step_frames_pending = 0;
     geargrafx->Pause(false);
     emu_debug_command = Debug_Command_Step;
 }
 
 void emu_debug_step_out(void)
 {
+    emu_debug_step_frames_pending = 0;
     HuC6280* processor = emu_get_core()->GetHuC6280();
     std::stack<HuC6280::GG_CallStackEntry>* call_stack = processor->GetDisassemblerCallStack();
 
@@ -977,9 +983,9 @@ void emu_debug_step_frames(int frames)
 void emu_debug_break(void)
 {
     geargrafx->Pause(false);
+    emu_debug_step_frames_pending = 0;
     if (emu_debug_command == Debug_Command_Continue || emu_debug_command == Debug_Command_StepFrame)
     {
-        emu_debug_step_frames_pending = 0;
         emu_debug_command = Debug_Command_Step;
     }
 }
@@ -987,6 +993,7 @@ void emu_debug_break(void)
 void emu_debug_continue(void)
 {
     geargrafx->Pause(false);
+    emu_debug_step_frames_pending = 0;
     emu_debug_command = Debug_Command_Continue;
 }
 
