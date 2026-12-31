@@ -124,7 +124,7 @@ public:
     json StartVideoRecording(const std::string& file_path, int scale, const std::string& aspect_ratio, const std::string& quality);
     json StopVideoRecording();
     json ListSprites(int vdc);
-    json GetSpriteImage(int sprite_index, int vdc);
+    json GetSpriteImage(int sprite_index, int vdc, bool checkerboard);
 
     // Media and state management
     json GetMediaInfo();

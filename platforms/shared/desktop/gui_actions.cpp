@@ -290,7 +290,7 @@ void gui_action_save_sprite(const char* path, int vdc, int index)
     if (!emu_get_core()->GetMedia()->IsReady())
         return;
 
-    if (emu_save_sprite(path, vdc, index))
+    if (emu_save_sprite(path, vdc, index, config_debug.sprite_png_checkerboard))
         gui_notify(gui_NotificationSuccess, ICON_MD_IMAGE, "Sprite saved", path);
     else
         gui_notify(gui_NotificationError, NULL, "Unable to save sprite", path);
@@ -308,7 +308,7 @@ void gui_action_save_all_sprites(const char* folder_path, int vdc)
         char file_path[512];
         snprintf(file_path, sizeof(file_path), "%s/sprite_vdc%d_id%02d.png", folder_path, vdc, i);
 
-        if (!emu_save_sprite(file_path, vdc, i))
+        if (!emu_save_sprite(file_path, vdc, i, config_debug.sprite_png_checkerboard))
             saved = false;
     }
 

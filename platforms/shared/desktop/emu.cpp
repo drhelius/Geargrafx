@@ -99,6 +99,7 @@ static void update_debug(void);
 static void update_debug_background(void);
 static void update_debug_sprites(void);
 static void update_debug_tiles(void);
+static void draw_sprite_checkerboard(const u8* source, u8* destination, int width, int height);
 static void get_video_recording_size(const GG_Runtime_Info& runtime, int* width, int* height);
 static void reset_rewind_timing(void);
 static int get_rewind_pop_budget(void);
@@ -1285,7 +1286,7 @@ int emu_get_screenshot_png(unsigned char** out_buffer)
     return len;
 }
 
-int emu_get_sprite_png(int vdc, int sprite_index, unsigned char** out_buffer)
+int emu_get_sprite_png(int vdc, int sprite_index, bool checkerboard, unsigned char** out_buffer)
 {
     if (!geargrafx->GetMedia()->IsReady())
         return 0;
@@ -1302,13 +1303,21 @@ int emu_get_sprite_png(int vdc, int sprite_index, unsigned char** out_buffer)
     if (!buffer || width == 0 || height == 0)
         return 0;
 
+    u8 checker_buffer[HUC6270_MAX_SPRITE_WIDTH * HUC6270_MAX_SPRITE_HEIGHT * 4];
+
+    if (checkerboard)
+    {
+        draw_sprite_checkerboard(buffer, checker_buffer, width, height);
+        buffer = checker_buffer;
+    }
+
     int len = 0;
     *out_buffer = stbi_write_png_to_mem(buffer, width * 4, width, height, 4, &len);
 
     return len;
 }
 
-bool emu_save_sprite(const char* file_path, int vdc, int index)
+bool emu_save_sprite(const char* file_path, int vdc, int index, bool checkerboard)
 {
     if (!geargrafx->GetMedia()->IsReady())
         return false;
@@ -1318,6 +1327,13 @@ bool emu_save_sprite(const char* file_path, int vdc, int index)
     int width = emu_debug_sprite_widths[vdc][index];
     int height = emu_debug_sprite_heights[vdc][index];
     u8* buffer = emu_debug_sprite_buffers[vdc][index];
+    u8 checker_buffer[HUC6270_MAX_SPRITE_WIDTH * HUC6270_MAX_SPRITE_HEIGHT * 4];
+
+    if (checkerboard)
+    {
+        draw_sprite_checkerboard(buffer, checker_buffer, width, height);
+        buffer = checker_buffer;
+    }
 
     if (!stbi_write_png(file_path, width, height, 4, buffer, width * 4))
         return false;
@@ -1651,12 +1667,14 @@ static void update_debug_sprites(void)
                     u8 green = ((color >> 6) & 0x07) * 255 / 7;
                     u8 red = ((color >> 3) & 0x07) * 255 / 7;
                     u8 blue = (color & 0x07) * 255 / 7;
+                    u8 alpha = 255;
 
                     if (!(pixel & 0x0F))
                     {
-                        red = 255;
+                        red = 0;
                         green = 0;
-                        blue = 255;
+                        blue = 0;
+                        alpha = 0;
                     }
                     else if (layer)
                     {
@@ -1677,9 +1695,30 @@ static void update_debug_sprites(void)
                     emu_debug_sprite_buffers[vdc][i][pixel_index + 0] = red;
                     emu_debug_sprite_buffers[vdc][i][pixel_index + 1] = green;
                     emu_debug_sprite_buffers[vdc][i][pixel_index + 2] = blue;
-                    emu_debug_sprite_buffers[vdc][i][pixel_index + 3] = 255;
+                    emu_debug_sprite_buffers[vdc][i][pixel_index + 3] = alpha;
                 }
             }
+        }
+    }
+}
+
+static void draw_sprite_checkerboard(const u8* source, u8* destination, int width, int height)
+{
+    for (int y = 0; y < height; y++)
+    {
+        for (int x = 0; x < width; x++)
+        {
+            int index = ((y * width) + x) << 2;
+
+            if (source[index + 3] != 0)
+            {
+                memcpy(destination + index, source + index, 4);
+                continue;
+            }
+
+            bool dark = (((x / EMU_DEBUG_CHECKER_SIZE) + (y / EMU_DEBUG_CHECKER_SIZE)) & 1) != 0;
+            memset(destination + index, dark ? EMU_DEBUG_CHECKER_DARK : EMU_DEBUG_CHECKER_LIGHT, 3);
+            destination[index + 3] = 255;
         }
     }
 }

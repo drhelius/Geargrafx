@@ -1587,6 +1587,10 @@ json McpServer::BuildToolList()
                 {"vdc", {
                     {"type", "integer"},
                     {"description", "VDC number: 1 or 2 for SuperGrafx. Default 1."}
+                }},
+                {"checkerboard", {
+                    {"type", "boolean"},
+                    {"description", "Draw a checkerboard behind transparent pixels instead of exporting alpha. Default false."}
                 }}
             }},
             {"required", json::array({"sprite_index"})}
@@ -3247,7 +3251,8 @@ json McpServer::ExecuteCommand(const std::string& toolName, const json& argument
     {
         int sprite_index = arguments.value("sprite_index", 0);
         int vdc = arguments.value("vdc", 1);
-        return m_debugAdapter.GetSpriteImage(sprite_index, vdc);
+        bool checkerboard = arguments.value("checkerboard", false);
+        return m_debugAdapter.GetSpriteImage(sprite_index, vdc, checkerboard);
     }
     // Disassembler operations
     else if (normalizedTool == "debug_run_to_cursor")

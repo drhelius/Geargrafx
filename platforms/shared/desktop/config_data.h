@@ -409,6 +409,7 @@ struct config_Debug
     int huc6270_background_zoom[2];
     int huc6270_sprites_zoom[2];
     bool huc6270_sprites_only[2];
+    bool sprite_png_checkerboard;
     int huc6270_tiles_zoom[2];
     int overscan;
     int scanline_mode;

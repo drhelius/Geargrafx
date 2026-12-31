@@ -31,6 +31,9 @@
 
 #define EMU_DEBUG_SPRITE_LAYER_WIDTH 1024
 #define EMU_DEBUG_SPRITE_LAYER_HEIGHT 512
+#define EMU_DEBUG_CHECKER_SIZE 4
+#define EMU_DEBUG_CHECKER_LIGHT 0x90
+#define EMU_DEBUG_CHECKER_DARK 0x60
 
 struct config_ResetValues;
 
@@ -161,8 +164,8 @@ EXTERN void emu_set_turbo(GG_Controllers controller, GG_Keys button, bool enable
 EXTERN void emu_set_turbo_speed(GG_Controllers controller, GG_Keys button, u8 speed);
 EXTERN bool emu_save_screenshot(const char* file_path);
 EXTERN int emu_get_screenshot_png(unsigned char** out_buffer);
-EXTERN int emu_get_sprite_png(int vdc, int sprite_index, unsigned char** out_buffer);
-EXTERN bool emu_save_sprite(const char* file_path, int vdc, int index);
+EXTERN int emu_get_sprite_png(int vdc, int sprite_index, bool checkerboard, unsigned char** out_buffer);
+EXTERN bool emu_save_sprite(const char* file_path, int vdc, int index, bool checkerboard);
 EXTERN bool emu_save_background(const char* file_path, int vdc);
 EXTERN bool emu_load_bios(const char* file_path, bool syscard);
 EXTERN bool emu_load_pac_bios(const char* file_path, GG_LaserActive_Region region);

@@ -200,6 +200,7 @@ static inline void process(config_Operation operation)
     CONFIG_INT_RANGE("Debug", "HuC6270SpritesZoom2", config_debug.huc6270_sprites_zoom[1], 0, 0, 2);
     CONFIG_BOOL("Debug", "HuC6270SpritesOnly2", config_debug.huc6270_sprites_only[1], false);
     CONFIG_INT_RANGE("Debug", "HuC6270TilesZoom2", config_debug.huc6270_tiles_zoom[1], 1, 0, 2);
+    CONFIG_BOOL("Debug", "SpritePNGCheckerboard", config_debug.sprite_png_checkerboard, false);
     CONFIG_INT("Debug", "Overscan", config_debug.overscan, 0);
     CONFIG_INT("Debug", "ScanlineMode", config_debug.scanline_mode, 2);
     CONFIG_INT("Debug", "ScanlineStart", config_debug.scanline_start, 0);
