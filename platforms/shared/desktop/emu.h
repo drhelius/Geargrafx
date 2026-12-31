@@ -127,6 +127,7 @@ EXTERN void emu_debug_state_restored(void);
 EXTERN void emu_debug_break(void);
 EXTERN void emu_debug_continue(void);
 EXTERN void emu_debug_enable(void);
+EXTERN void emu_debug_cancel_step(void);
 EXTERN void emu_debug_override_start(bool paused);
 EXTERN void emu_debug_clear_start_override(void);
 EXTERN bool emu_get_start_paused(void);

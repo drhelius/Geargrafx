@@ -2134,6 +2134,9 @@ static void menu_debug(void)
             emu_set_scanline_start_end(
                 config_debug.debug ? config_debug.scanline_start : config_video.scanline_start,
                 config_debug.debug ? config_debug.scanline_end : config_video.scanline_end);
+
+            if (!config_debug.debug)
+                emu_debug_cancel_step();
         }
 
         ImGui::Separator();
