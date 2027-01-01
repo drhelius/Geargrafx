@@ -19,19 +19,38 @@
 
 #include "cdrom_chd_image.h"
 #include "cdrom_chd_file_adapter.h"
+#include "media_file.h"
 #include "crc.h"
+
+static const int k_chd_length_offset = 8;
+static const int k_chd_version_offset = 12;
+static const int k_chd_hunk_bytes_offset = 56;
+static const int k_chd_unit_bytes_offset = 60;
+static const int k_chd_sha1_offset = 84;
+static const int k_chd_parent_sha1_offset = 104;
+
+static bool is_chd_name(const std::string& name)
+{
+    size_t length = name.length();
+    return (length > 4) && (name[length - 4] == '.') && (tolower((u8)name[length - 3]) == 'c') &&
+        (tolower((u8)name[length - 2]) == 'h') && (tolower((u8)name[length - 1]) == 'd');
+}
 
 CdRomChdImage::CdRomChdImage() : CdRomImage()
 {
-    InitPointer(m_chd_file);
-    InitPointer(m_file_adapter);
     InitPointer(m_hunk_cache);
+    m_parent_missing = false;
+
+    for (int i = 0; i < GG_CHD_MAX_FILES; i++)
+    {
+        InitPointer(m_chd_files[i]);
+        InitPointer(m_file_adapters[i]);
+    }
 }
 
 CdRomChdImage::~CdRomChdImage()
 {
-    chd_close(m_chd_file);
-    SafeDelete(m_file_adapter);
+    CloseFiles();
     DestroyHunkCache();
 }
 
@@ -50,10 +69,9 @@ void CdRomChdImage::Reset()
     m_hunk_bytes = 0;
     m_hunk_count = 0;
     m_sectors_per_hunk = 0;
+    m_failed_hunk = UINT32_MAX;
 
-    chd_close(m_chd_file);
-    InitPointer(m_chd_file);
-    SafeDelete(m_file_adapter);
+    CloseFiles();
 }
 
 bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
@@ -61,6 +79,8 @@ bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
     using namespace std;
 
     Log("Loading CHD from %s...", path);
+
+    m_parent_missing = false;
 
     if (!IsValidPointer(path))
     {
@@ -79,12 +99,11 @@ bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
         return m_ready;
     }
 
-    m_file_adapter = new CdRomChdFileAdapter;
-    chd_error err = m_file_adapter->Open(path) ? chd_open_core_file(m_file_adapter->GetCoreFile(), CHD_OPEN_READ, NULL, &m_chd_file) : CHDERR_FILE_NOT_FOUND;
+    chd_error err = OpenFiles(path);
 
     if (err == CHDERR_NONE)
     {
-        const chd_header* header = chd_get_header(m_chd_file);
+        const chd_header* header = chd_get_header(m_chd_files[0]);
 
         if (IsValidPointer(header))
         {
@@ -98,22 +117,16 @@ bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
             if (m_hunk_bytes == 0 || m_hunk_count == 0)
             {
                 Error("Invalid CHD header - hunk size or count is zero");
-                chd_close(m_chd_file);
-                InitPointer(m_chd_file);
                 m_ready = false;
             }
             else if (m_hunk_count > 500000)
             {
                 Error("Invalid CHD header - hunk count %u exceeds maximum", m_hunk_count);
-                chd_close(m_chd_file);
-                InitPointer(m_chd_file);
                 m_ready = false;
             }
             else if (m_hunk_bytes % (2352 + 96) != 0)
             {
                 Error("Invalid CHD hunk size %d, must be a multiple of 2448 (2352 + 96)", m_hunk_bytes);
-                chd_close(m_chd_file);
-                InitPointer(m_chd_file);
                 m_ready = false;
             }
             else
@@ -136,8 +149,6 @@ bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
         else
         {
             Error("Failed to get CHD header for %s", path);
-            chd_close(m_chd_file);
-            InitPointer(m_chd_file);
             m_ready = false;
         }
     }
@@ -145,8 +156,6 @@ bool CdRomChdImage::LoadFromFile(const char* path, bool preload)
     {
         Error("Unable to open CHD file %s.", path);
         Error("CHD: %d, %s", err, chd_error_string(err));
-        chd_close(m_chd_file);
-        InitPointer(m_chd_file);
         m_ready = false;
     }
 
@@ -281,12 +290,16 @@ bool CdRomChdImage::PreloadDisc()
     }
 
     Log("Preloading CHD disc...");
-    chd_error err = chd_precache(m_chd_file);
 
-    if (err != CHDERR_NONE)
+    for (int i = 0; (i < GG_CHD_MAX_FILES) && IsValidPointer(m_chd_files[i]); i++)
     {
-        Error("PreloadDisc failed - chd_precache returned error %d, %s", err, chd_error_string(err));
-        return false;
+        chd_error err = chd_precache(m_chd_files[i]);
+
+        if (err != CHDERR_NONE)
+        {
+            Error("PreloadDisc failed - chd_precache returned error %d, %s", err, chd_error_string(err));
+            return false;
+        }
     }
 
     return true;
@@ -329,6 +342,169 @@ bool CdRomChdImage::PreloadTrack(u32 track_number, u32 lba)
     return true;
 }
 
+bool CdRomChdImage::IsParentMissing() const
+{
+    return m_parent_missing;
+}
+
+chd_error CdRomChdImage::OpenFiles(const char* path)
+{
+    std::string paths[GG_CHD_MAX_FILES];
+    u8 header[CHD_V5_HEADER_SIZE];
+    int count = 1;
+
+    paths[0] = path;
+    bool has_parent = ReadHeader(path, header) && HasParent(header);
+
+    while (has_parent)
+    {
+        if (count == GG_CHD_MAX_FILES)
+        {
+            Error("CHD parent chain is too long, maximum is %d files", GG_CHD_MAX_FILES);
+            return CHDERR_INVALID_PARENT;
+        }
+
+        chd_error err = FindParent(paths[count - 1], header, paths[count]);
+
+        if (err != CHDERR_NONE)
+        {
+            m_parent_missing = (err == CHDERR_REQUIRES_PARENT);
+            return err;
+        }
+
+        Log("Using CHD parent %s", paths[count].c_str());
+
+        has_parent = HasParent(header);
+        count++;
+    }
+
+    chd_file* parent = NULL;
+
+    for (int i = count - 1; i >= 0; i--)
+    {
+        m_file_adapters[i] = new CdRomChdFileAdapter;
+
+        if (!m_file_adapters[i]->Open(paths[i].c_str()))
+        {
+            chd_close(parent);
+            return CHDERR_FILE_NOT_FOUND;
+        }
+
+        chd_file* file = NULL;
+        chd_error err = chd_open_core_file(m_file_adapters[i]->GetCoreFile(), CHD_OPEN_READ, parent, &file);
+
+        if (err != CHDERR_NONE)
+            return err;
+
+        m_chd_files[i] = file;
+        parent = file;
+    }
+
+    return CHDERR_NONE;
+}
+
+void CdRomChdImage::CloseFiles()
+{
+    chd_close(m_chd_files[0]);
+
+    for (int i = 0; i < GG_CHD_MAX_FILES; i++)
+    {
+        InitPointer(m_chd_files[i]);
+        SafeDelete(m_file_adapters[i]);
+    }
+}
+
+bool CdRomChdImage::ReadHeader(const char* path, u8* header)
+{
+    MediaFile* file = MediaFile::OpenFile(path, false);
+
+    if (!IsValidPointer(file))
+        return false;
+
+    bool valid = file->ReadExact(header, CHD_V5_HEADER_SIZE);
+    SafeDelete(file);
+
+    return valid && (memcmp(header, "MComprHD", 8) == 0) &&
+        (read_u32_be(header + k_chd_length_offset) == CHD_V5_HEADER_SIZE) &&
+        (read_u32_be(header + k_chd_version_offset) == 5);
+}
+
+bool CdRomChdImage::HasParent(const u8* header)
+{
+    static const u8 k_empty_sha1[CHD_SHA1_BYTES] = {};
+    return memcmp(header + k_chd_parent_sha1_offset, k_empty_sha1, CHD_SHA1_BYTES) != 0;
+}
+
+bool CdRomChdImage::IsValidParent(const u8* header, const u8* parent_header)
+{
+    u32 hunk_bytes = read_u32_be(header + k_chd_hunk_bytes_offset);
+    u32 unit_bytes = read_u32_be(header + k_chd_unit_bytes_offset);
+
+    if ((hunk_bytes != read_u32_be(parent_header + k_chd_hunk_bytes_offset)) ||
+        (unit_bytes != read_u32_be(parent_header + k_chd_unit_bytes_offset)))
+        return false;
+
+    return (unit_bytes == (2352 + 96)) && (hunk_bytes != 0) && ((hunk_bytes % unit_bytes) == 0) &&
+        ((hunk_bytes / unit_bytes) <= 255);
+}
+
+chd_error CdRomChdImage::FindParent(const std::string& path, u8* header, std::string& parent_path)
+{
+    const u8* sha1 = header + k_chd_parent_sha1_offset;
+    size_t separator = path.find_last_of("/\\");
+    std::string prefix = (separator == std::string::npos) ? "" : path.substr(0, separator + 1);
+    std::string name = path.substr(prefix.length());
+    std::string title = name.substr(0, name.find(" ("));
+    std::string directory = prefix.empty() ? "." : path.substr(0, separator);
+
+    if (directory.empty() || (directory[directory.length() - 1] == ':'))
+        directory = prefix;
+
+    std::vector<std::string> names;
+    u8 parent_header[CHD_V5_HEADER_SIZE];
+    bool incompatible = false;
+
+    if (!MediaFile::ListDirectory(directory.c_str(), names))
+        Error("Unable to list directory %s", directory.c_str());
+
+    for (int pass = 0; pass < 2; pass++)
+    {
+        for (size_t i = 0; i < names.size(); i++)
+        {
+            bool similar = names[i].compare(0, title.length(), title) == 0;
+
+            if ((similar != (pass == 0)) || (names[i] == name) || !is_chd_name(names[i]))
+                continue;
+
+            parent_path = prefix + names[i];
+
+            if (!ReadHeader(parent_path.c_str(), parent_header) ||
+                (memcmp(parent_header + k_chd_sha1_offset, sha1, CHD_SHA1_BYTES) != 0))
+                continue;
+
+            if (IsValidParent(header, parent_header))
+            {
+                memcpy(header, parent_header, CHD_V5_HEADER_SIZE);
+                return CHDERR_NONE;
+            }
+
+            Error("CHD parent %s has an incompatible hunk or unit size", parent_path.c_str());
+            incompatible = true;
+        }
+    }
+
+    if (incompatible)
+        return CHDERR_INVALID_PARENT;
+
+    char sha1_text[(CHD_SHA1_BYTES * 2) + 1];
+
+    for (int i = 0; i < CHD_SHA1_BYTES; i++)
+        snprintf(sha1_text + (i * 2), 3, "%02x", sha1[i]);
+
+    Error("CHD parent with SHA1 %s not found in %s", sha1_text, directory.c_str());
+    return CHDERR_REQUIRES_PARENT;
+}
+
 bool CdRomChdImage::ReadTOC()
 {
     chd_error err;
@@ -345,7 +521,7 @@ bool CdRomChdImage::ReadTOC()
         type[0] = subtype[0] = pgtype[0] = pgsub[0] = 0;
         memset(metadata, 0, sizeof(metadata));
 
-        err = chd_get_metadata(m_chd_file, CDROM_TRACK_METADATA2_TAG, i, metadata, sizeof(metadata) - 1, NULL, NULL, NULL);
+        err = chd_get_metadata(m_chd_files[0], CDROM_TRACK_METADATA2_TAG, i, metadata, sizeof(metadata) - 1, NULL, NULL, NULL);
 
         if (err == CHDERR_NONE)
         {
@@ -359,7 +535,7 @@ bool CdRomChdImage::ReadTOC()
         }
         else
         {
-            err = chd_get_metadata(m_chd_file, CDROM_TRACK_METADATA_TAG, i, metadata, sizeof(metadata) - 1, NULL, NULL, NULL);
+            err = chd_get_metadata(m_chd_files[0], CDROM_TRACK_METADATA_TAG, i, metadata, sizeof(metadata) - 1, NULL, NULL, NULL);
             if (err == CHDERR_NONE)
             {
                 if (sscanf(metadata, "TRACK:%d TYPE:%63s SUBTYPE:%31s FRAMES:%d", &track, type, subtype, &frames) != 4)
@@ -607,18 +783,25 @@ bool CdRomChdImage::LoadHunk(u32 hunk_index)
         return false;
     }
 
+    if (hunk_index == m_failed_hunk)
+        return false;
+
     if (m_hunk_cache[hunk_index] == NULL)
     {
         m_hunk_cache[hunk_index] = new u8[m_hunk_bytes];
 
         Debug("Caching hunk %u", hunk_index);
 
-        chd_error err = chd_read(m_chd_file, hunk_index, m_hunk_cache[hunk_index]);
+        chd_error err = chd_read(m_chd_files[0], hunk_index, m_hunk_cache[hunk_index]);
 
         if (err != CHDERR_NONE)
         {
             Error("CHD read hunk %u failed: %d, %s", hunk_index, err, chd_error_string(err));
             SafeDeleteArray(m_hunk_cache[hunk_index]);
+
+            if (err == CHDERR_HUNK_OUT_OF_RANGE)
+                m_failed_hunk = hunk_index;
+
             return false;
         }
     }

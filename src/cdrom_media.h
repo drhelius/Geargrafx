@@ -77,6 +77,7 @@ public:
     u8 GetTrackIndexFromLBA(u8 track, u32 lba);
     bool IsPreEmphasisTrack(u8 track);
     bool PreloadTrack(u32 track_number, u32 lba);
+    bool IsChdParentMissing() const;
     bool IsMmi() const;
     bool IsLaserDisc() const;
     bool IsMmiEjected() const;

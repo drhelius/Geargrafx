@@ -114,6 +114,7 @@ public:
     void UnloadPacBios(GG_LaserActive_Region region);
     void SetTempPath(const char* path);
     void GatherMediaInfo();
+    bool IsChdParentMissing() const;
     bool IsSoftpatchApplied() const;
     const char* GetSoftpatchPath() const;
 
@@ -190,6 +191,7 @@ private:
     bool m_force_backup_ram;
     bool m_force_gameexpress;
     bool m_preload_cdrom;
+    bool m_chd_parent_missing;
     bool m_softpatch_applied;
     char m_softpatch_path[4096];
     u8 m_syscard_bios[GG_BIOS_SYSCARD_SIZE] = {};

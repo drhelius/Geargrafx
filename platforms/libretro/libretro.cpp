@@ -585,6 +585,14 @@ bool retro_load_game(const struct retro_game_info *info)
                 environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &msg);
                 log_cb(RETRO_LOG_ERROR, "%s\n", msg.msg);
             }
+            else if (core->GetMedia()->IsChdParentMissing())
+            {
+                struct retro_message msg = {};
+                msg.msg = "Parent CHD not found in the same folder";
+                msg.frames = 360;
+                environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &msg);
+                log_cb(RETRO_LOG_ERROR, "%s\n", msg.msg);
+            }
             else
                 log_cb(RETRO_LOG_ERROR, "Invalid or corrupted CD-ROM media.\n");
 

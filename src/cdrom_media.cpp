@@ -138,6 +138,11 @@ bool CdRomMedia::LoadMmiFromFile(const char* path)
     return false;
 }
 
+bool CdRomMedia::IsChdParentMissing() const
+{
+    return m_chd_image->IsParentMissing();
+}
+
 bool CdRomMedia::IsMmi() const
 {
     return IsValidPointer(m_mmi_image) && (m_current_image == m_mmi_image);

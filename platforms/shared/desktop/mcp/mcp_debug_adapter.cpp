@@ -2175,16 +2175,11 @@ json DebugAdapter::FinishLoadMedia(const std::string& file_path)
 {
     json result;
 
-    if (gui_is_rom_loading() && !gui_finish_loading_rom())
+    if ((gui_is_rom_loading() && !gui_finish_loading_rom()) || !m_core || !m_core->GetMedia()->IsReady())
     {
-        result["error"] = "Failed to load media file";
-        Log("[MCP] LoadMedia failed: %s", file_path.c_str());
-        return result;
-    }
-
-    if (!m_core || !m_core->GetMedia()->IsReady())
-    {
-        result["error"] = "Failed to load media file";
+        bool parent_missing = m_core && m_core->GetMedia()->IsChdParentMissing();
+        result["error"] = parent_missing ? "Failed to load media file: parent CHD not found in the same folder" :
+            "Failed to load media file";
         Log("[MCP] LoadMedia failed: %s", file_path.c_str());
         return result;
     }

@@ -538,9 +538,12 @@ static BOOL IsCDROMURL(NSURL* url)
 
         if (error)
         {
+            NSString* message = m_core->GetMedia()->IsChdParentMissing() ?
+                @"The parent CHD was not found in the same folder." : @"Geargrafx could not load this game.";
+
             *error = [NSError errorWithDomain:GeargrafxEmulatorErrorDomain
                                          code:3
-                                     userInfo:@{NSLocalizedDescriptionKey: @"Geargrafx could not load this game."}];
+                                     userInfo:@{NSLocalizedDescriptionKey: message}];
         }
 
         return NO;

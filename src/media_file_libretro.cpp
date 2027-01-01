@@ -26,10 +26,11 @@
 const retro_vfs_interface* MediaFileLibretro::s_vfs_interface = NULL;
 unsigned MediaFileLibretro::s_vfs_version = 0;
 
-MediaFileLibretro::MediaFileLibretro()
+MediaFileLibretro::MediaFileLibretro(bool frequent_access)
 {
     m_path = NULL;
     m_position = 0;
+    m_frequent_access = frequent_access;
 }
 
 MediaFileLibretro::~MediaFileLibretro()
@@ -64,9 +65,35 @@ bool MediaFileLibretro::IsCdRomUriPath(const char* path)
     return true;
 }
 
+bool MediaFileLibretro::ListDirectory(const char* path, std::vector<std::string>& names)
+{
+    if (!IsValidPointer(path) || !s_vfs_interface || (s_vfs_version < 3))
+        return false;
+
+    if (!s_vfs_interface->opendir || !s_vfs_interface->readdir || !s_vfs_interface->dirent_get_name ||
+        !s_vfs_interface->dirent_is_dir || !s_vfs_interface->closedir)
+        return false;
+
+    retro_vfs_dir_handle* directory = s_vfs_interface->opendir(path, false);
+
+    if (!IsValidPointer(directory))
+        return false;
+
+    while (s_vfs_interface->readdir(directory))
+    {
+        const char* name = s_vfs_interface->dirent_get_name(directory);
+
+        if (IsValidPointer(name) && !s_vfs_interface->dirent_is_dir(directory))
+            names.push_back(name);
+    }
+
+    s_vfs_interface->closedir(directory);
+    return true;
+}
+
 unsigned MediaFileLibretro::GetOpenHints(const char* path)
 {
-    return ((s_vfs_version >= 4) && !IsCdRomUriPath(path)) ?
+    return (m_frequent_access && (s_vfs_version >= 4) && !IsCdRomUriPath(path)) ?
         RETRO_VFS_FILE_ACCESS_HINT_FREQUENT_ACCESS : RETRO_VFS_FILE_ACCESS_HINT_NONE;
 }
 

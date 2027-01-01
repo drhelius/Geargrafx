@@ -31,6 +31,53 @@ MediaFileNative::~MediaFileNative()
     Close();
 }
 
+bool MediaFileNative::ListDirectory(const char* path, std::vector<std::string>& names)
+{
+    if (!IsValidPointer(path))
+        return false;
+
+#if defined(_WIN32)
+    std::string search = path;
+
+    if ((search.find_last_of("/\\") + 1) != search.length())
+        search += "\\";
+
+    search += "*";
+
+    WIN32_FIND_DATAW data;
+    HANDLE handle = FindFirstFileW(utf8_to_wstring(search.c_str()).c_str(), &data);
+
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+
+    do
+    {
+        if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+            names.push_back(wstring_to_utf8(data.cFileName));
+    }
+    while (FindNextFileW(handle, &data));
+
+    FindClose(handle);
+    return true;
+#elif !defined(__LIBRETRO__)
+    DIR* directory = opendir(path);
+
+    if (!IsValidPointer(directory))
+        return false;
+
+    struct dirent* entry = NULL;
+
+    while ((entry = readdir(directory)) != NULL)
+        names.push_back(entry->d_name);
+
+    closedir(directory);
+    return true;
+#else
+    UNUSED(names);
+    return false;
+#endif
+}
+
 bool MediaFileNative::Open(const char* path)
 {
     Close();

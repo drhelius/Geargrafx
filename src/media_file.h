@@ -20,6 +20,8 @@
 #ifndef MEDIA_FILE_H
 #define MEDIA_FILE_H
 
+#include <string>
+#include <vector>
 #include "types.h"
 
 struct retro_vfs_interface;
@@ -29,7 +31,8 @@ class MediaFile
 public:
     virtual ~MediaFile();
 
-    static MediaFile* OpenFile(const char* path);
+    static MediaFile* OpenFile(const char* path, bool frequent_access = true);
+    static bool ListDirectory(const char* path, std::vector<std::string>& names);
     static void SetVfsInterface(const retro_vfs_interface* iface, unsigned version = 1);
 
     virtual bool Open(const char* path) = 0;

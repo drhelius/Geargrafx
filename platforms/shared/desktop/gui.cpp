@@ -554,6 +554,10 @@ bool gui_finish_loading_rom(void)
     {
         std::string message("Error loading media:\n");
         message += loading_rom_path;
+
+        if (emu_get_core()->GetMedia()->IsChdParentMissing())
+            message += "\n\nParent CHD not found in the same folder.";
+
         gui_set_error_message(message.c_str());
 
         emu_get_core()->GetMedia()->Reset();

@@ -28,12 +28,13 @@
 class MediaFileLibretro : public MediaFile
 {
 public:
-    MediaFileLibretro();
+    MediaFileLibretro(bool frequent_access = true);
     virtual ~MediaFileLibretro();
 
     static void SetVfsInterface(const retro_vfs_interface* iface, unsigned version);
     static bool HasVfsInterface();
     static bool IsCdRomUriPath(const char* path);
+    static bool ListDirectory(const char* path, std::vector<std::string>& names);
 
     virtual bool Open(const char* path) override;
     virtual void Close() override;
@@ -56,6 +57,7 @@ private:
     LibretroVfsFile m_file;
     char* m_path;
     s64 m_position;
+    bool m_frequent_access;
 };
 
 #endif

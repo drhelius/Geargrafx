@@ -81,6 +81,7 @@ Media::Media(CdRomMedia* cdrom_media)
     m_force_backup_ram = false;
     m_force_gameexpress = false;
     m_preload_cdrom = false;
+    m_chd_parent_missing = false;
     m_softpatch_applied = false;
     m_softpatch_path[0] = 0;
     m_rom_cheat_count = 0;
@@ -225,6 +226,11 @@ void Media::SetTempPath(const char* path)
     }
 }
 
+bool Media::IsChdParentMissing() const
+{
+    return m_chd_parent_missing;
+}
+
 bool Media::IsSoftpatchApplied() const
 {
     return m_softpatch_applied;
@@ -240,6 +246,8 @@ bool Media::LoadMedia(const char* path, bool softpatching)
     using namespace std;
 
     Log("Loading %s...", path);
+
+    m_chd_parent_missing = false;
 
     if (!IsValidFile(path))
         return false;
@@ -427,6 +435,7 @@ bool Media::LoadCueFromFile(const char* path)
 bool Media::LoadChdFromFile(const char* path)
 {
     m_ready = m_cdrom_media->LoadChdFromFile(path, m_preload_cdrom);
+    m_chd_parent_missing = m_cdrom_media->IsChdParentMissing();
     return m_ready;
 }
 
@@ -479,6 +488,7 @@ bool Media::LoadPhysicalCdRom(const char* device_id)
 
     Log("Loading physical CD-ROM %s...", device_id);
 
+    m_chd_parent_missing = false;
     Reset();
 
     m_is_cdrom = true;

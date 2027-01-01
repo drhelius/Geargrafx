@@ -30,12 +30,12 @@ MediaFile::~MediaFile()
 
 }
 
-MediaFile* MediaFile::OpenFile(const char* path)
+MediaFile* MediaFile::OpenFile(const char* path, bool frequent_access)
 {
 #if defined(__LIBRETRO__)
     if (MediaFileLibretro::HasVfsInterface())
     {
-        MediaFile* file = new MediaFileLibretro;
+        MediaFile* file = new MediaFileLibretro(frequent_access);
         if (file->Open(path))
             return file;
 
@@ -45,6 +45,8 @@ MediaFile* MediaFile::OpenFile(const char* path)
 
     if (MediaFileLibretro::IsCdRomUriPath(path))
         return NULL;
+#else
+    UNUSED(frequent_access);
 #endif
 
     MediaFile* file = new MediaFileNative;
@@ -53,6 +55,18 @@ MediaFile* MediaFile::OpenFile(const char* path)
 
     SafeDelete(file);
     return NULL;
+}
+
+bool MediaFile::ListDirectory(const char* path, std::vector<std::string>& names)
+{
+    names.clear();
+
+#if defined(__LIBRETRO__)
+    if (MediaFileLibretro::HasVfsInterface())
+        return MediaFileLibretro::ListDirectory(path, names);
+#endif
+
+    return MediaFileNative::ListDirectory(path, names);
 }
 
 void MediaFile::SetVfsInterface(const retro_vfs_interface* iface, unsigned version)
