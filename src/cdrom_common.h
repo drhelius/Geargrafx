@@ -78,6 +78,21 @@ INLINE u8 BcdToDec(u8 bcd)
     return ((bcd >> 4) * 10) + (bcd & 0x0F);
 }
 
+INLINE u16 SubchannelQCrc(const u8* data)
+{
+    u16 crc = 0;
+
+    for (u32 i = 0; i < 10; i++)
+    {
+        crc ^= (u16)data[i] << 8;
+
+        for (u32 bit = 0; bit < 8; bit++)
+            crc = (crc & 0x8000) ? (u16)((crc << 1) ^ 0x1021) : (u16)(crc << 1);
+    }
+
+    return (u16)~crc;
+}
+
 INLINE u32 TimeToCycles(u32 us)
 {
     // Convert microseconds to PCE master clock cycles (21.47727 MHz) using integer math

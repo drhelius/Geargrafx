@@ -20,7 +20,6 @@
 #include "cdrom_physical_image.h"
 
 #if defined(GG_ENABLE_PHYSICAL_CDROM)
-#include <chrono>
 #include "crc.h"
 
 static bool raw_sector_has_mode1_sync(const u8* raw)
@@ -42,6 +41,39 @@ static u32 cache_block_size(bool data_block)
     return data_block ?
         CDROM_PHYSICAL_DATA_SECTOR_SIZE * CDROM_PHYSICAL_SECTORS_PER_BLOCK :
         CDROM_PHYSICAL_SECTOR_SIZE * CDROM_PHYSICAL_SECTORS_PER_BLOCK;
+}
+
+static bool decode_position(const u8* q, bool bcd, u8* track, u8* index, u32* lba, bool* checked)
+{
+    u8 data[10];
+    memcpy(data, q, sizeof(data));
+
+    if ((data[0] & 0x0F) != 1)
+        return false;
+
+    for (u32 i = 1; i < 10; i++)
+    {
+        if (!bcd)
+            data[i] = (data[i] < 100) ? DecToBcd(data[i]) : 0xFF;
+
+        if (!IsBcd(data[i]))
+            return false;
+    }
+
+    u16 crc = (u16)((q[10] << 8) | q[11]);
+    if ((crc != 0) && (crc != SubchannelQCrc(data)))
+        return false;
+
+    GG_CdRomMSF msf = { BcdToDec(data[7]), BcdToDec(data[8]), BcdToDec(data[9]) };
+    u32 absolute = MsfToLba(&msf);
+    if ((msf.seconds >= 60) || (msf.frames >= 75) || (absolute < 150))
+        return false;
+
+    *track = BcdToDec(data[1]);
+    *index = BcdToDec(data[2]);
+    *lba = absolute - 150;
+    *checked = crc != 0;
+    return true;
 }
 
 CdRomPhysicalImage::CdRomPhysicalImage()
@@ -120,6 +152,9 @@ bool CdRomPhysicalImage::LoadFromDevice(const char* device_id, bool preload)
         return false;
     }
 
+    m_drive.SetSpeed(CDROM_PHYSICAL_DRIVE_MAX_SPEED_KBPS);
+    ReadTrackIndexes();
+
     bool speed_set = m_drive.SetSpeed(CDROM_PHYSICAL_DRIVE_SPEED_KBPS);
     const char* speed_status = speed_set ? "ok" : "failed";
     Log("Physical CD-ROM drive speed request %u KB/s: %s", CDROM_PHYSICAL_DRIVE_SPEED_KBPS, speed_status);
@@ -177,14 +212,14 @@ bool CdRomPhysicalImage::ReadSamples(u32 lba, u32 offset, s16* buffer, u32 count
     if ((offset >= CDROM_PHYSICAL_SECTOR_SIZE) || ((count * sizeof(s16)) > CDROM_PHYSICAL_SECTOR_SIZE) || ((offset + (count * sizeof(s16))) > CDROM_PHYSICAL_SECTOR_SIZE))
         return false;
 
-    s32 track_index = GetTrackFromLBA(lba);
+    s32 track_index = FindTrackFromLBA(lba, true);
     if (track_index < 0)
         return false;
 
     UpdateForegroundTrack(track_index);
 
     Track& track = m_toc.tracks[(size_t)track_index];
-    if (track.type != GG_CDROM_AUDIO_TRACK)
+    if ((track.type != GG_CDROM_AUDIO_TRACK) || (lba < FirstReadableLBA(track)))
         return false;
 
     u32 size = count * sizeof(s16);
@@ -263,6 +298,7 @@ bool CdRomPhysicalImage::ReadTOC()
         Track track;
         InitTrack(track);
         track.type = drive_tracks[i].data ? GG_CDROM_DATA_TRACK_MODE1_2352 : GG_CDROM_AUDIO_TRACK;
+        track.pre_emphasis = drive_tracks[i].pre_emphasis;
         track.sector_size = CDROM_PHYSICAL_SECTOR_SIZE;
         track.start_lba = drive_tracks[i].start_lba;
         track.end_lba = next_lba - 1;
@@ -290,6 +326,267 @@ bool CdRomPhysicalImage::ReadTOC()
         m_toc.sector_count);
 
     return true;
+}
+
+void CdRomPhysicalImage::ReadTrackIndexes()
+{
+    PositionScan scan;
+    scan.reads = 0;
+    scan.failures = 0;
+    scan.consecutive_failures = 0;
+    scan.start = std::chrono::steady_clock::now();
+
+    for (u32 i = 0; i < (u32)m_toc.tracks.size(); i++)
+    {
+        Track& track = m_toc.tracks[i];
+        Position last = {};
+        bool last_known = false;
+
+        if ((i + 1) < (u32)m_toc.tracks.size())
+        {
+            Track& next = m_toc.tracks[i + 1];
+            PositionRange range;
+            last_known = ReadPregap(scan, i + 1, range);
+            last = range.low;
+
+            if (last_known && (range.high.lba < next.start_lba))
+            {
+                next.has_lead_in = true;
+                next.lead_in_lba = range.high.lba;
+                next.lead_in_stored = (track.type == GG_CDROM_AUDIO_TRACK) && (next.type == GG_CDROM_AUDIO_TRACK);
+                track.end_lba = next.lead_in_lba - 1;
+                track.sector_count = next.lead_in_lba - track.start_lba;
+                LbaToMsf(track.end_lba, &track.end_msf);
+            }
+        }
+        else if (track.sector_count > (CDROM_PHYSICAL_POSITION_WINDOW * 2))
+        {
+            Position positions[CDROM_PHYSICAL_POSITION_WINDOW];
+            u32 count = ReadPositions(scan, track.end_lba - (CDROM_PHYSICAL_POSITION_WINDOW * 2), positions);
+
+            if (count > 0)
+            {
+                last = positions[count - 1];
+                last_known = last.track == (i + 1);
+            }
+        }
+
+        if (last_known)
+            ReadExtraIndexes(scan, i, last);
+
+        if (track.has_lead_in || !track.extra_indexes.empty())
+        {
+            Log("Physical track %2u: Pregap: %u sectors, Indexes: %u", i + 1,
+                track.has_lead_in ? track.start_lba - track.lead_in_lba : 0, (u32)track.extra_indexes.size() + 1);
+        }
+    }
+
+    u32 elapsed = (u32)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - scan.start).count();
+    Log("Physical CD-ROM index scan: %u reads, %u failures, %u ms", scan.reads, scan.failures, elapsed);
+}
+
+void CdRomPhysicalImage::ReadExtraIndexes(PositionScan& scan, u32 track_index, const Position& last)
+{
+    Track& track = m_toc.tracks[track_index];
+    PositionRange range;
+    range.high.lba = track.start_lba;
+    range.high.track = (u8)(track_index + 1);
+    range.high.index = 1;
+    range.high.checked = true;
+
+    for (u8 index = 2; index <= last.index; index++)
+    {
+        range.low = range.high;
+        range.high = last;
+
+        if (!FindPosition(scan, last.track, index, range) || (range.high.index != index))
+            return;
+
+        track.extra_indexes.push_back(range.high.lba);
+    }
+}
+
+bool CdRomPhysicalImage::ReadPregap(PositionScan& scan, u32 track_index, PositionRange& range)
+{
+    const Track& previous = m_toc.tracks[track_index - 1];
+    const Track& track = m_toc.tracks[track_index];
+    u8 number = (u8)(track_index + 1);
+
+    range.low.lba = previous.start_lba;
+    range.low.track = (u8)track_index;
+    range.low.index = 1;
+    range.low.checked = true;
+    range.high.lba = track.start_lba;
+    range.high.track = number;
+    range.high.index = 1;
+    range.high.checked = true;
+
+    if (previous.sector_count <= (CDROM_PHYSICAL_POSITION_WINDOW * 2))
+        return false;
+
+    if (!NarrowPosition(scan, track.start_lba - CDROM_PHYSICAL_POSITION_WINDOW, number, 0, range))
+        return false;
+
+    if ((range.high.lba == track.start_lba) || (range.high.track != number) || (range.high.index != 0))
+    {
+        range.high.lba = track.start_lba;
+        return true;
+    }
+
+    static const u32 k_common_pregaps[] = { 150, 225 };
+    u32 distance = CDROM_PHYSICAL_POSITION_WINDOW;
+
+    for (u32 i = 0; (i < 2) && (range.low.lba == previous.start_lba); i++)
+    {
+        distance = k_common_pregaps[i];
+        if ((distance + CDROM_PHYSICAL_POSITION_WINDOW) >= previous.sector_count)
+            break;
+
+        if (range.high.lba <= (track.start_lba - distance))
+            continue;
+
+        if (!NarrowPosition(scan, track.start_lba - distance, number, 0, range) ||
+            !NarrowPosition(scan, track.start_lba - distance - CDROM_PHYSICAL_POSITION_WINDOW, number, 0, range))
+            return false;
+    }
+
+    while ((range.low.lba == previous.start_lba) && ((distance * 2) < previous.sector_count))
+    {
+        distance *= 2;
+        if (!NarrowPosition(scan, track.start_lba - distance, number, 0, range))
+            return false;
+    }
+
+    return FindPosition(scan, number, 0, range) && (range.high.track == number) && (range.high.index == 0) &&
+        (range.low.track == track_index);
+}
+
+bool CdRomPhysicalImage::FindPosition(PositionScan& scan, u8 track, u8 index, PositionRange& range)
+{
+    while ((range.high.lba - range.low.lba) > 1)
+    {
+        u32 distance = range.high.lba - range.low.lba;
+        u32 middle = range.low.lba + (distance / 2);
+        u32 lba = (middle > (CDROM_PHYSICAL_POSITION_WINDOW / 2)) ? middle - (CDROM_PHYSICAL_POSITION_WINDOW / 2) : 0;
+
+        if (!NarrowPosition(scan, lba, track, index, range))
+            return false;
+
+        if ((range.high.lba - range.low.lba) == distance)
+            return distance <= 3;
+    }
+
+    return true;
+}
+
+bool CdRomPhysicalImage::NarrowPosition(PositionScan& scan, u32 lba, u8 track, u8 index, PositionRange& range)
+{
+    Position positions[CDROM_PHYSICAL_POSITION_WINDOW];
+    u32 count = ReadPositions(scan, lba, positions);
+
+    for (u32 i = 0; i < count; i++)
+    {
+        const Position& position = positions[i];
+        bool reached = (position.track > track) || ((position.track == track) && (position.index >= index));
+
+        if (reached ? (position.lba <= range.low.lba) : (position.lba >= range.high.lba))
+            return false;
+
+        if (reached && (position.lba < range.high.lba))
+            range.high = position;
+        else if (!reached && (position.lba > range.low.lba))
+            range.low = position;
+    }
+
+    return count > 0;
+}
+
+u32 CdRomPhysicalImage::ReadPositions(PositionScan& scan, u32 lba, Position* positions)
+{
+    std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - scan.start;
+
+    if ((scan.consecutive_failures >= CDROM_PHYSICAL_MAX_POSITION_FAILURES) || (lba >= m_toc.sector_count) ||
+        (std::chrono::duration_cast<std::chrono::seconds>(elapsed).count() >= CDROM_PHYSICAL_MAX_POSITION_SECONDS))
+        return 0;
+
+    u8 buffer[CDROM_DRIVE_SUBCHANNEL_Q_SIZE * CDROM_PHYSICAL_POSITION_WINDOW] = {};
+    u32 sector_count = MIN((u32)CDROM_PHYSICAL_POSITION_WINDOW, m_toc.sector_count - lba);
+    u32 best_count = 0;
+    scan.reads++;
+
+    if (m_drive.ReadSubchannelQ(lba, sector_count, buffer))
+    {
+        for (u32 format = 0; format < 2; format++)
+        {
+            Position decoded[CDROM_PHYSICAL_POSITION_WINDOW];
+            u32 count = DecodePositions(buffer, lba, sector_count, format == 0, decoded);
+
+            if (count > best_count)
+            {
+                best_count = count;
+                memcpy(positions, decoded, count * sizeof(Position));
+            }
+        }
+    }
+
+    if (best_count > 0)
+        scan.consecutive_failures = 0;
+    else
+    {
+        scan.failures++;
+        scan.consecutive_failures++;
+        Debug("Physical CD-ROM has no valid positions at LBA %u", lba);
+    }
+
+    return best_count;
+}
+
+bool CdRomPhysicalImage::IsSamePosition(const Position& a, const Position& b) const
+{
+    return (a.track == b.track) && (a.index == b.index);
+}
+
+u32 CdRomPhysicalImage::DecodePositions(const u8* buffer, u32 lba, u32 sector_count, bool bcd, Position* positions)
+{
+    Position decoded[CDROM_PHYSICAL_POSITION_WINDOW];
+    u32 decoded_count = 0;
+
+    for (u32 i = 0; i < sector_count; i++)
+    {
+        Position position;
+        const u8* q = buffer + (i * CDROM_DRIVE_SUBCHANNEL_Q_SIZE);
+
+        if (!decode_position(q, bcd, &position.track, &position.index, &position.lba, &position.checked))
+            continue;
+
+        if (((position.lba + CDROM_PHYSICAL_POSITION_WINDOW) < lba) || (position.lba > (lba + (CDROM_PHYSICAL_POSITION_WINDOW * 2))))
+            continue;
+
+        if ((decoded_count > 0) && (position.lba <= decoded[decoded_count - 1].lba))
+            continue;
+
+        decoded[decoded_count++] = position;
+    }
+
+    u32 count = 0;
+
+    for (u32 i = 0; i < decoded_count; i++)
+    {
+        const Position& position = decoded[i];
+        bool confirmed = position.checked || ((i > 0) && IsSamePosition(position, decoded[i - 1])) ||
+            (((i + 1) < decoded_count) && IsSamePosition(position, decoded[i + 1]));
+
+        if (!confirmed)
+            continue;
+
+        if ((count > 0) && ((position.track < positions[count - 1].track) ||
+            ((position.track == positions[count - 1].track) && (position.index < positions[count - 1].index))))
+            return 0;
+
+        positions[count++] = position;
+    }
+
+    return count;
 }
 
 void CdRomPhysicalImage::CalculateCRC()
@@ -496,11 +793,14 @@ bool CdRomPhysicalImage::ReadCachedRange(u32 lba, u32 offset, u8* buffer, u32 si
         return false;
     }
 
-    s32 track_index = GetTrackFromLBA(lba);
+    s32 track_index = FindTrackFromLBA(lba, true);
     if (track_index < 0)
         return false;
 
     Track& track = m_toc.tracks[(size_t)track_index];
+    if (lba < FirstReadableLBA(track))
+        return false;
+
     u32 block_lba = BlockStartLBAForTrack(lba, track);
     u32 sector_offset = lba - block_lba;
     u32 block_offset = (sector_offset * CDROM_PHYSICAL_SECTOR_SIZE) + offset;
@@ -775,7 +1075,7 @@ void CdRomPhysicalImage::QueueBlock(u32 block_lba)
     if (block_lba >= m_toc.sector_count)
         return;
 
-    s32 track_index = GetTrackFromLBA(block_lba);
+    s32 track_index = FindTrackFromLBA(block_lba, true);
     if (track_index < 0)
         return;
 
@@ -996,20 +1296,26 @@ u32 CdRomPhysicalImage::CacheIndex(u32 block_lba) const
     return block & (CDROM_PHYSICAL_CACHE_BLOCKS - 1);
 }
 
+u32 CdRomPhysicalImage::FirstReadableLBA(const Track& track) const
+{
+    return track.lead_in_stored ? track.lead_in_lba : track.start_lba;
+}
+
 u32 CdRomPhysicalImage::BlockStartLBAForTrack(u32 lba, const Track& track) const
 {
-    u32 track_sector_count = track.end_lba - track.start_lba + 1;
+    u32 first_lba = FirstReadableLBA(track);
+    u32 track_sector_count = track.end_lba - first_lba + 1;
 
     if (track_sector_count <= CDROM_PHYSICAL_SECTORS_PER_BLOCK)
-        return track.start_lba;
+        return first_lba;
 
-    if (lba < track.start_lba)
-        return track.start_lba;
+    if (lba < first_lba)
+        return first_lba;
 
-    u32 block_lba = track.start_lba + (((lba - track.start_lba) / CDROM_PHYSICAL_SECTORS_PER_BLOCK) * CDROM_PHYSICAL_SECTORS_PER_BLOCK);
+    u32 block_lba = first_lba + (((lba - first_lba) / CDROM_PHYSICAL_SECTORS_PER_BLOCK) * CDROM_PHYSICAL_SECTORS_PER_BLOCK);
 
-    if (block_lba < track.start_lba)
-        block_lba = track.start_lba;
+    if (block_lba < first_lba)
+        block_lba = first_lba;
 
     u32 last_block_lba = track.end_lba + 1 - CDROM_PHYSICAL_SECTORS_PER_BLOCK;
     if (block_lba > last_block_lba)
@@ -1026,7 +1332,7 @@ u32 CdRomPhysicalImage::ReadAheadBlocksForTrack(const Track& track) const
 bool CdRomPhysicalImage::IsBlockWithinTrack(u32 block_lba, const Track& track) const
 {
     u32 block_end_lba = block_lba + CDROM_PHYSICAL_SECTORS_PER_BLOCK - 1;
-    return (block_lba >= track.start_lba) && (block_end_lba <= track.end_lba);
+    return (block_lba >= FirstReadableLBA(track)) && (block_end_lba <= track.end_lba);
 }
 
 bool CdRomPhysicalImage::IsAudioSector(u32 lba)

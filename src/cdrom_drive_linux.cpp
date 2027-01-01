@@ -26,6 +26,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <linux/cdrom.h>
+#include <scsi/sg.h>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -33,6 +34,10 @@
 #define CDROM_DRIVE_RAW_SECTOR_SIZE 2352
 #define CDROM_DRIVE_FIRST_PROBED_SR 0
 #define CDROM_DRIVE_LAST_PROBED_SR 7
+#define CDROM_DRIVE_SENSE_SIZE 32
+#define CDROM_DRIVE_SUBCHANNEL_TIMEOUT_MS 10000
+#define SCSI_READ_CD_READ_RAW 0xF8
+#define SCSI_READ_CD_SUBCHANNEL_Q 0x02
 
 static void init_drive_info(CdRomDriveInfo& info)
 {
@@ -304,6 +309,7 @@ bool CdRomDrive::ReadTOC(std::vector<CdRomDriveTrackInfo>& tracks, u32* lead_out
         CdRomDriveTrackInfo track;
         track.number = (u8)track_number;
         track.data = (entry.cdte_ctrl & CDROM_DATA_TRACK) != 0;
+        track.pre_emphasis = !track.data && ((entry.cdte_ctrl & 0x01) != 0);
         track.start_lba = clamp_linux_lba(entry.cdte_addr.lba);
         tracks.push_back(track);
         Debug("Physical CD-ROM TOC track %u: start_lba=%u type=%s", track.number, track.start_lba, track.data ? "data" : "audio");
@@ -373,6 +379,39 @@ bool CdRomDrive::ReadRawSectors2352(u32 lba, u32 sector_count, u8* buffer, bool 
     }
 
     return true;
+}
+
+bool CdRomDrive::ReadRawSubchannelQ(u32 lba, u32 sector_count, u8* buffer)
+{
+    u32 size = sector_count * CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE;
+    u8 sense[CDROM_DRIVE_SENSE_SIZE] = {};
+    u8 cdb[12] = {};
+    cdb[0] = GPCMD_READ_CD;
+    cdb[2] = (u8)(lba >> 24);
+    cdb[3] = (u8)(lba >> 16);
+    cdb[4] = (u8)(lba >> 8);
+    cdb[5] = (u8)lba;
+    cdb[6] = (u8)(sector_count >> 16);
+    cdb[7] = (u8)(sector_count >> 8);
+    cdb[8] = (u8)sector_count;
+    cdb[9] = SCSI_READ_CD_READ_RAW;
+    cdb[10] = SCSI_READ_CD_SUBCHANNEL_Q;
+
+    sg_io_hdr_t request = {};
+    request.interface_id = 'S';
+    request.dxfer_direction = SG_DXFER_FROM_DEV;
+    request.cmd_len = sizeof(cdb);
+    request.mx_sb_len = sizeof(sense);
+    request.dxfer_len = size;
+    request.dxferp = buffer;
+    request.cmdp = cdb;
+    request.sbp = sense;
+    request.timeout = CDROM_DRIVE_SUBCHANNEL_TIMEOUT_MS;
+
+    if (ioctl(m_file, SG_IO, &request) < 0)
+        return false;
+
+    return ((request.info & SG_INFO_OK_MASK) == SG_INFO_OK) && (request.resid == 0);
 }
 
 bool CdRomDrive::SetSpeed(u16 speed)

@@ -56,6 +56,25 @@ bool CdRomDrive::ReadRawSector2352(u32 lba, u8* buffer, bool audio, bool report_
     return ReadRawSectors2352(lba, 1, buffer, audio, report_errors);
 }
 
+bool CdRomDrive::ReadSubchannelQ(u32 lba, u32 sector_count, u8* buffer)
+{
+    if (!IsOpen() || !IsValidPointer(buffer) || (sector_count == 0) || (sector_count > CDROM_DRIVE_MAX_SUBCHANNEL_SECTORS))
+        return false;
+
+    u8 raw[CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE * CDROM_DRIVE_MAX_SUBCHANNEL_SECTORS];
+    if (!ReadRawSubchannelQ(lba, sector_count, raw))
+        return false;
+
+    for (u32 i = 0; i < sector_count; i++)
+    {
+        const u8* sector = raw + (i * CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE);
+        memcpy(buffer + (i * CDROM_DRIVE_SUBCHANNEL_Q_SIZE),
+            sector + CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE - CDROM_DRIVE_SUBCHANNEL_Q_SIZE, CDROM_DRIVE_SUBCHANNEL_Q_SIZE);
+    }
+
+    return true;
+}
+
 #if !defined(_WIN32)
 bool CdRomDrive::ReadDataSector2048(u32 lba, u8* buffer, bool report_errors)
 {

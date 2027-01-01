@@ -280,6 +280,7 @@ bool CdRomDrive::ReadTOC(std::vector<CdRomDriveTrackInfo>& tracks, u32* lead_out
             CdRomDriveTrackInfo track;
             track.number = descriptor.point;
             track.data = (descriptor.control & 0x04) != 0;
+            track.pre_emphasis = !track.data && ((descriptor.control & 0x01) != 0);
             track.start_lba = CDConvertMSFToClippedLBA(descriptor.p);
             tracks.push_back(track);
             Debug("Physical CD-ROM TOC track %u: start_lba=%u type=%s", track.number, track.start_lba, track.data ? "data" : "audio");
@@ -381,6 +382,21 @@ bool CdRomDrive::ReadRawSectors2352(u32 lba, u32 sector_count, u8* buffer, bool 
     }
 
     return true;
+}
+
+bool CdRomDrive::ReadRawSubchannelQ(u32 lba, u32 sector_count, u8* buffer)
+{
+    u32 size = sector_count * CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE;
+
+    dk_cd_read_t request = {};
+    request.offset = (uint64_t)lba * CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE;
+    request.sectorArea = kCDSectorAreaSync | kCDSectorAreaHeader | kCDSectorAreaSubHeader | kCDSectorAreaUser |
+        kCDSectorAreaAuxiliary | kCDSectorAreaSubChannelQ;
+    request.sectorType = kCDSectorTypeUnknown;
+    request.bufferLength = size;
+    request.buffer = buffer;
+
+    return (ioctl(m_file, DKIOCCDREAD, &request) == 0) && (request.bufferLength == size);
 }
 
 bool CdRomDrive::SetSpeed(u16 speed)

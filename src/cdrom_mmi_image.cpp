@@ -29,21 +29,6 @@ static const u16 k_qon_interframe_file_flag = 0x0001;
 static const u16 k_qon_interframe_frame_flag = 0x8000;
 static const u64 k_mmi_subchannel_record_size = 96;
 
-static u16 mmi_subchannel_q_crc(const u8* data)
-{
-    u16 crc = 0;
-
-    for (u32 i = 0; i < 10; i++)
-    {
-        crc ^= (u16)data[i] << 8;
-
-        for (u32 bit = 0; bit < 8; bit++)
-            crc = (crc & 0x8000) ? (u16)((crc << 1) ^ 0x1021) : (u16)(crc << 1);
-    }
-
-    return (u16)~crc;
-}
-
 CdRomMmiImage::CdRomMmiImage() : CdRomCueBinImage()
 {
     InitPointer(m_analog_audio_file);
@@ -601,7 +586,7 @@ bool CdRomMmiImage::ValidateSubchannelQ(const u8* subchannel_q)
 
     u16 expected_crc = (u16)(((u16)subchannel_q[10] << 8) | subchannel_q[11]);
 
-    return mmi_subchannel_q_crc(subchannel_q) == expected_crc;
+    return SubchannelQCrc(subchannel_q) == expected_crc;
 }
 
 bool CdRomMmiImage::ReadQonIndex(MediaFile* video_file, const GG_MmiStreamInfo& stream, GG_QonInfo& qon_info)

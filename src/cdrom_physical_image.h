@@ -25,6 +25,7 @@
 #if defined(GG_ENABLE_PHYSICAL_CDROM)
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -41,10 +42,14 @@
 #define CDROM_PHYSICAL_AUDIO_PREFETCH_BLOCKS 1
 #define CDROM_PHYSICAL_AUDIO_PRELOAD_BLOCKS 30
 #define CDROM_PHYSICAL_DRIVE_SPEED_KBPS 704
+#define CDROM_PHYSICAL_DRIVE_MAX_SPEED_KBPS 0xFFFF
 #define CDROM_PHYSICAL_KEEPALIVE_SECONDS 10
 #define CDROM_PHYSICAL_READ_RETRIES 5
 #define CDROM_PHYSICAL_RETRY_DELAY_MS 20
 #define CDROM_PHYSICAL_MAX_READ_DIAGNOSTICS 32
+#define CDROM_PHYSICAL_POSITION_WINDOW CDROM_DRIVE_MAX_SUBCHANNEL_SECTORS
+#define CDROM_PHYSICAL_MAX_POSITION_FAILURES 3
+#define CDROM_PHYSICAL_MAX_POSITION_SECONDS 20
 
 class CdRomPhysicalImage : public CdRomImage
 {
@@ -70,9 +75,39 @@ private:
         u8 data[CDROM_PHYSICAL_SECTOR_SIZE * CDROM_PHYSICAL_SECTORS_PER_BLOCK];
     };
 
+    struct Position
+    {
+        u32 lba;
+        u8 track;
+        u8 index;
+        bool checked;
+    };
+
+    struct PositionRange
+    {
+        Position low;
+        Position high;
+    };
+
+    struct PositionScan
+    {
+        u32 reads;
+        u32 failures;
+        u32 consecutive_failures;
+        std::chrono::steady_clock::time_point start;
+    };
+
 private:
     bool ReadTOC();
     void CalculateCRC();
+    void ReadTrackIndexes();
+    void ReadExtraIndexes(PositionScan& scan, u32 track_index, const Position& last);
+    bool ReadPregap(PositionScan& scan, u32 track_index, PositionRange& range);
+    bool FindPosition(PositionScan& scan, u8 track, u8 index, PositionRange& range);
+    bool NarrowPosition(PositionScan& scan, u32 lba, u8 track, u8 index, PositionRange& range);
+    u32 ReadPositions(PositionScan& scan, u32 lba, Position* positions);
+    u32 DecodePositions(const u8* buffer, u32 lba, u32 sector_count, bool bcd, Position* positions);
+    bool IsSamePosition(const Position& a, const Position& b) const;
     bool ReadDataSector(u32 lba, u8* buffer);
     bool ReadDataSectorUncached(u32 lba, u8* buffer);
     bool ReadDataBlock(u32 block_lba, u8* buffer);
@@ -97,6 +132,7 @@ private:
     void ResetQueue();
     bool ShouldLogReadDiagnostic();
     u32 CacheIndex(u32 block_lba) const;
+    u32 FirstReadableLBA(const Track& track) const;
     u32 BlockStartLBAForTrack(u32 lba, const Track& track) const;
     u32 ReadAheadBlocksForTrack(const Track& track) const;
     bool IsBlockWithinTrack(u32 block_lba, const Track& track) const;

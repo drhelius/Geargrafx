@@ -26,6 +26,10 @@
 
 #include <vector>
 
+#define CDROM_DRIVE_SUBCHANNEL_Q_SIZE 16
+#define CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE (2352 + CDROM_DRIVE_SUBCHANNEL_Q_SIZE)
+#define CDROM_DRIVE_MAX_SUBCHANNEL_SECTORS 16
+
 struct CdRomDriveInfo
 {
     char id[256];
@@ -37,6 +41,7 @@ struct CdRomDriveTrackInfo
 {
     u8 number;
     bool data;
+    bool pre_emphasis;
     u32 start_lba;
 };
 
@@ -56,7 +61,11 @@ public:
     bool ReadDataSector2048(u32 lba, u8* buffer, bool report_errors = true);
     bool ReadRawSectors2352(u32 lba, u32 sector_count, u8* buffer, bool audio, bool report_errors = true);
     bool ReadRawSector2352(u32 lba, u8* buffer, bool audio = false, bool report_errors = true);
+    bool ReadSubchannelQ(u32 lba, u32 sector_count, u8* buffer);
     bool SetSpeed(u16 speed);
+
+private:
+    bool ReadRawSubchannelQ(u32 lba, u32 sector_count, u8* buffer);
 
 private:
 #if defined(_WIN32)

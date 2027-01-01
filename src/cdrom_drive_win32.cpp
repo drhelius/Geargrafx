@@ -31,10 +31,12 @@
 #define CDROM_DRIVE_DATA_SECTOR_SIZE 2048
 #define CDROM_DRIVE_SENSE_SIZE 32
 #define CDROM_DRIVE_TIMEOUT_SECONDS 20
+#define CDROM_DRIVE_SUBCHANNEL_TIMEOUT_SECONDS 10
 #define SCSI_READ_CD_EXPECTED_TYPE_CDDA 0x04
 #define SCSI_READ_CD_EXPECTED_TYPE_MODE1 0x08
 #define SCSI_READ_CD_READ_CDDA 0x10
 #define SCSI_READ_CD_READ_MODE1_RAW 0xF8
+#define SCSI_READ_CD_SUBCHANNEL_Q 0x02
 
 struct ScsiPassThroughDirectWithSense
 {
@@ -251,6 +253,26 @@ static bool read_cd_spti(HANDLE file, u32 lba, u32 sector_count, u8* buffer, boo
     return execute_scsi_read(file, request, expected_length, media_unavailable);
 }
 
+static bool read_subchannel_q_spti(HANDLE file, u32 lba, u32 sector_count, u8* buffer)
+{
+    ULONG expected_length = sector_count * CDROM_DRIVE_RAW_SUBCHANNEL_SECTOR_SIZE;
+    ScsiPassThroughDirectWithSense request;
+    init_scsi_read_request(request, buffer, expected_length, 12);
+    request.pass_through.Cdb[0] = 0xBE;
+    request.pass_through.Cdb[2] = (UCHAR)(lba >> 24);
+    request.pass_through.Cdb[3] = (UCHAR)(lba >> 16);
+    request.pass_through.Cdb[4] = (UCHAR)(lba >> 8);
+    request.pass_through.Cdb[5] = (UCHAR)lba;
+    request.pass_through.Cdb[6] = (UCHAR)(sector_count >> 16);
+    request.pass_through.Cdb[7] = (UCHAR)(sector_count >> 8);
+    request.pass_through.Cdb[8] = (UCHAR)sector_count;
+    request.pass_through.Cdb[9] = SCSI_READ_CD_READ_MODE1_RAW;
+    request.pass_through.Cdb[10] = SCSI_READ_CD_SUBCHANNEL_Q;
+    request.pass_through.TimeOutValue = CDROM_DRIVE_SUBCHANNEL_TIMEOUT_SECONDS;
+
+    return execute_scsi_read(file, request, expected_length, NULL);
+}
+
 static bool read_data_spti(HANDLE file, u32 lba, u8* buffer, bool* media_unavailable)
 {
     if (IsValidPointer(media_unavailable))
@@ -454,6 +476,7 @@ bool CdRomDrive::ReadTOC(std::vector<CdRomDriveTrackInfo>& tracks, u32* lead_out
             CdRomDriveTrackInfo track;
             track.number = descriptor.TrackNumber;
             track.data = (descriptor.Control & 0x04) != 0;
+            track.pre_emphasis = !track.data && ((descriptor.Control & 0x01) != 0);
             track.start_lba = toc_address_to_lba(descriptor.Address, msf);
             tracks.push_back(track);
             Debug("Physical CD-ROM TOC track %u: start_lba=%u type=%s", track.number, track.start_lba, track.data ? "data" : "audio");
@@ -548,6 +571,11 @@ bool CdRomDrive::ReadDataSector2048(u32 lba, u8* buffer, bool report_errors)
         Error("SCSI READ(10) failed for %s at LBA %u", m_device_id, lba);
 
     return false;
+}
+
+bool CdRomDrive::ReadRawSubchannelQ(u32 lba, u32 sector_count, u8* buffer)
+{
+    return read_subchannel_q_spti(m_file, lba, sector_count, buffer);
 }
 
 bool CdRomDrive::SetSpeed(u16 speed)
