@@ -70,22 +70,46 @@
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_chd.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_avhuff.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdfl.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdlz.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdzl.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdzs.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_flac.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_huff.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_lzma.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_zlib.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_zstd.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_flac.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_huffman.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\CpuArch.c">
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-    </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\LzFind.c">
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-    </ClCompile>
     <ClCompile Include="..\shared\dependencies\lzma\src\LzmaDec.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\LzmaEnc.c">
+    <ClCompile Include="..\shared\dependencies\zstd\zstddeclib.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\shared\dependencies\miniz\miniz.c">
@@ -265,14 +289,13 @@
     <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\coretypes.h" />
     <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\flac.h" />
     <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\huffman.h" />
-    <ClInclude Include="..\shared\dependencies\lzma\include\CpuArch.h" />
-    <ClInclude Include="..\shared\dependencies\lzma\include\LzFind.h" />
+    <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\macros.h" />
     <ClInclude Include="..\shared\dependencies\lzma\include\LzmaDec.h" />
-    <ClInclude Include="..\shared\dependencies\lzma\include\LzmaEnc.h" />
     <ClInclude Include="..\shared\dependencies\miniz\miniz.h" />
     <ClInclude Include="..\shared\dependencies\qon\qon.h" />
     <ClInclude Include="..\shared\dependencies\qon\qoi2.h" />
-    <ClInclude Include="..\shared\dependencies\zstd\zstddeclib.c" />
+    <ClInclude Include="..\shared\dependencies\zstd\zstd.h" />
+    <ClInclude Include="..\shared\dependencies\zstd\zstd_errors.h" />
     <ClInclude Include="..\shared\desktop\keyboard.h" />
     <ClInclude Include="..\shared\desktop\sound_queue.h" />
     <ClInclude Include="..\shared\desktop\single_instance.h" />

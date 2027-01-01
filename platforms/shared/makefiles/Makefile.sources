@@ -6,12 +6,20 @@ SOURCES_C := \
     $(DEPS_DIR)/libchdr/src/libchdr_bitstream.c \
     $(DEPS_DIR)/libchdr/src/libchdr_cdrom.c \
     $(DEPS_DIR)/libchdr/src/libchdr_chd.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_avhuff.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_cdfl.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_cdlz.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_cdzl.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_cdzs.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_flac.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_huff.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_lzma.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_zlib.c \
+    $(DEPS_DIR)/libchdr/src/libchdr_codec_zstd.c \
     $(DEPS_DIR)/libchdr/src/libchdr_flac.c \
     $(DEPS_DIR)/libchdr/src/libchdr_huffman.c \
-    $(DEPS_DIR)/lzma/src/LzFind.c \
-    $(DEPS_DIR)/lzma/src/LzmaEnc.c \
     $(DEPS_DIR)/lzma/src/LzmaDec.c \
-    $(DEPS_DIR)/lzma/src/CpuArch.c \
+    $(DEPS_DIR)/zstd/zstddeclib.c \
     $(DEPS_DIR)/minivorbis/minivorbis.c \
     $(DEPS_DIR)/miniz/miniz.c \
 

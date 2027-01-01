@@ -13,10 +13,18 @@
 		B30000000000000000000003 /* libchdr_chd.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000003 /* libchdr_chd.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		B30000000000000000000004 /* libchdr_flac.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000004 /* libchdr_flac.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		B30000000000000000000005 /* libchdr_huffman.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000005 /* libchdr_huffman.c */; settings = {COMPILER_FLAGS = "-w"; }; };
-		B30000000000000000000006 /* LzFind.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000006 /* LzFind.c */; };
-		B30000000000000000000007 /* LzmaEnc.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000007 /* LzmaEnc.c */; };
 		B30000000000000000000008 /* LzmaDec.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000008 /* LzmaDec.c */; };
-		B30000000000000000000009 /* CpuArch.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000009 /* CpuArch.c */; };
+		B30000000000000000000010 /* libchdr_codec_avhuff.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000010 /* libchdr_codec_avhuff.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000011 /* libchdr_codec_cdfl.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000011 /* libchdr_codec_cdfl.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000012 /* libchdr_codec_cdlz.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000012 /* libchdr_codec_cdlz.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000013 /* libchdr_codec_cdzl.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000013 /* libchdr_codec_cdzl.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000014 /* libchdr_codec_cdzs.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000014 /* libchdr_codec_cdzs.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000015 /* libchdr_codec_flac.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000015 /* libchdr_codec_flac.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000016 /* libchdr_codec_huff.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000016 /* libchdr_codec_huff.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000017 /* libchdr_codec_lzma.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000017 /* libchdr_codec_lzma.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000018 /* libchdr_codec_zlib.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000018 /* libchdr_codec_zlib.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B30000000000000000000019 /* libchdr_codec_zstd.c in Sources */ = {isa = PBXBuildFile; fileRef = B30100000000000000000019 /* libchdr_codec_zstd.c */; settings = {COMPILER_FLAGS = "-w"; }; };
+		B3000000000000000000001A /* zstddeclib.c in Sources */ = {isa = PBXBuildFile; fileRef = B3010000000000000000001A /* zstddeclib.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		C40000000000000000000001 /* minivorbis.c in Sources */ = {isa = PBXBuildFile; fileRef = C40100000000000000000001 /* minivorbis.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 /* End PBXBuildFile section */
 
@@ -32,10 +40,18 @@
 		B30100000000000000000003 /* libchdr_chd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_chd.c; path = ../shared/dependencies/libchdr/src/libchdr_chd.c; sourceTree = SOURCE_ROOT; };
 		B30100000000000000000004 /* libchdr_flac.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_flac.c; path = ../shared/dependencies/libchdr/src/libchdr_flac.c; sourceTree = SOURCE_ROOT; };
 		B30100000000000000000005 /* libchdr_huffman.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_huffman.c; path = ../shared/dependencies/libchdr/src/libchdr_huffman.c; sourceTree = SOURCE_ROOT; };
-		B30100000000000000000006 /* LzFind.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = LzFind.c; path = ../shared/dependencies/lzma/src/LzFind.c; sourceTree = SOURCE_ROOT; };
-		B30100000000000000000007 /* LzmaEnc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = LzmaEnc.c; path = ../shared/dependencies/lzma/src/LzmaEnc.c; sourceTree = SOURCE_ROOT; };
 		B30100000000000000000008 /* LzmaDec.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = LzmaDec.c; path = ../shared/dependencies/lzma/src/LzmaDec.c; sourceTree = SOURCE_ROOT; };
-		B30100000000000000000009 /* CpuArch.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = CpuArch.c; path = ../shared/dependencies/lzma/src/CpuArch.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000010 /* libchdr_codec_avhuff.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_avhuff.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_avhuff.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000011 /* libchdr_codec_cdfl.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_cdfl.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_cdfl.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000012 /* libchdr_codec_cdlz.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_cdlz.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_cdlz.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000013 /* libchdr_codec_cdzl.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_cdzl.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_cdzl.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000014 /* libchdr_codec_cdzs.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_cdzs.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_cdzs.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000015 /* libchdr_codec_flac.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_flac.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_flac.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000016 /* libchdr_codec_huff.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_huff.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_huff.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000017 /* libchdr_codec_lzma.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_lzma.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_lzma.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000018 /* libchdr_codec_zlib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_zlib.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_zlib.c; sourceTree = SOURCE_ROOT; };
+		B30100000000000000000019 /* libchdr_codec_zstd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = libchdr_codec_zstd.c; path = ../shared/dependencies/libchdr/src/libchdr_codec_zstd.c; sourceTree = SOURCE_ROOT; };
+		B3010000000000000000001A /* zstddeclib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = zstddeclib.c; path = ../shared/dependencies/zstd/zstddeclib.c; sourceTree = SOURCE_ROOT; };
 		C40100000000000000000001 /* minivorbis.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = minivorbis.c; path = ../shared/dependencies/minivorbis/minivorbis.c; sourceTree = SOURCE_ROOT; };
 		C40100000000000000000002 /* minivorbis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = minivorbis.h; path = ../shared/dependencies/minivorbis/minivorbis.h; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -136,10 +152,18 @@
 				B30100000000000000000003 /* libchdr_chd.c */,
 				B30100000000000000000004 /* libchdr_flac.c */,
 				B30100000000000000000005 /* libchdr_huffman.c */,
-				B30100000000000000000006 /* LzFind.c */,
-				B30100000000000000000007 /* LzmaEnc.c */,
 				B30100000000000000000008 /* LzmaDec.c */,
-				B30100000000000000000009 /* CpuArch.c */,
+				B30100000000000000000010 /* libchdr_codec_avhuff.c */,
+				B30100000000000000000011 /* libchdr_codec_cdfl.c */,
+				B30100000000000000000012 /* libchdr_codec_cdlz.c */,
+				B30100000000000000000013 /* libchdr_codec_cdzl.c */,
+				B30100000000000000000014 /* libchdr_codec_cdzs.c */,
+				B30100000000000000000015 /* libchdr_codec_flac.c */,
+				B30100000000000000000016 /* libchdr_codec_huff.c */,
+				B30100000000000000000017 /* libchdr_codec_lzma.c */,
+				B30100000000000000000018 /* libchdr_codec_zlib.c */,
+				B30100000000000000000019 /* libchdr_codec_zstd.c */,
+				B3010000000000000000001A /* zstddeclib.c */,
 			);
 			name = "CHD Dependencies";
 			sourceTree = "<group>";
@@ -241,10 +265,18 @@
 				B30000000000000000000003 /* libchdr_chd.c in Sources */,
 				B30000000000000000000004 /* libchdr_flac.c in Sources */,
 				B30000000000000000000005 /* libchdr_huffman.c in Sources */,
-				B30000000000000000000006 /* LzFind.c in Sources */,
-				B30000000000000000000007 /* LzmaEnc.c in Sources */,
 				B30000000000000000000008 /* LzmaDec.c in Sources */,
-				B30000000000000000000009 /* CpuArch.c in Sources */,
+				B30000000000000000000010 /* libchdr_codec_avhuff.c in Sources */,
+				B30000000000000000000011 /* libchdr_codec_cdfl.c in Sources */,
+				B30000000000000000000012 /* libchdr_codec_cdlz.c in Sources */,
+				B30000000000000000000013 /* libchdr_codec_cdzl.c in Sources */,
+				B30000000000000000000014 /* libchdr_codec_cdzs.c in Sources */,
+				B30000000000000000000015 /* libchdr_codec_flac.c in Sources */,
+				B30000000000000000000016 /* libchdr_codec_huff.c in Sources */,
+				B30000000000000000000017 /* libchdr_codec_lzma.c in Sources */,
+				B30000000000000000000018 /* libchdr_codec_zlib.c in Sources */,
+				B30000000000000000000019 /* libchdr_codec_zstd.c in Sources */,
+				B3000000000000000000001A /* zstddeclib.c in Sources */,
 				C40000000000000000000001 /* minivorbis.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -295,17 +295,11 @@
     <ClCompile Include="..\shared\dependencies\minivorbis\minivorbis.c">
       <Filter>dependencies\minivorbis</Filter>
     </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\CpuArch.c">
-      <Filter>dependencies\lzma\src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\LzFind.c">
-      <Filter>dependencies\lzma\src</Filter>
-    </ClCompile>
     <ClCompile Include="..\shared\dependencies\lzma\src\LzmaDec.c">
       <Filter>dependencies\lzma\src</Filter>
     </ClCompile>
-    <ClCompile Include="..\shared\dependencies\lzma\src\LzmaEnc.c">
-      <Filter>dependencies\lzma\src</Filter>
+    <ClCompile Include="..\shared\dependencies\zstd\zstddeclib.c">
+      <Filter>dependencies\zstd</Filter>
     </ClCompile>
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_bitstream.c">
       <Filter>dependencies\libchdr\src</Filter>
@@ -314,6 +308,36 @@
       <Filter>dependencies\libchdr\src</Filter>
     </ClCompile>
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_chd.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_avhuff.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdfl.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdlz.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdzl.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_cdzs.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_flac.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_huff.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_lzma.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_zlib.c">
+      <Filter>dependencies\libchdr\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_codec_zstd.c">
       <Filter>dependencies\libchdr\src</Filter>
     </ClCompile>
     <ClCompile Include="..\shared\dependencies\libchdr\src\libchdr_flac.c">
@@ -789,16 +813,7 @@
     <ClInclude Include="..\shared\dependencies\minivorbis\minivorbis.h">
       <Filter>dependencies\minivorbis</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\dependencies\lzma\include\CpuArch.h">
-      <Filter>dependencies\lzma\include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\shared\dependencies\lzma\include\LzFind.h">
-      <Filter>dependencies\lzma\include</Filter>
-    </ClInclude>
     <ClInclude Include="..\shared\dependencies\lzma\include\LzmaDec.h">
-      <Filter>dependencies\lzma\include</Filter>
-    </ClInclude>
-    <ClInclude Include="..\shared\dependencies\lzma\include\LzmaEnc.h">
       <Filter>dependencies\lzma\include</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\bitstream.h">
@@ -822,7 +837,13 @@
     <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\huffman.h">
       <Filter>dependencies\libchdr\include</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\dependencies\zstd\zstddeclib.c">
+    <ClInclude Include="..\shared\dependencies\libchdr\include\libchdr\macros.h">
+      <Filter>dependencies\libchdr\include</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\dependencies\zstd\zstd.h">
+      <Filter>dependencies\zstd</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\dependencies\zstd\zstd_errors.h">
       <Filter>dependencies\zstd</Filter>
     </ClInclude>
     <ClInclude Include="resource.h" />

@@ -61,8 +61,11 @@ static drflac_bool32 flac_seek_callback(void* user_data, int offset, drflac_seek
     if (user_data == NULL)
         return DRFLAC_FALSE;
 
+    if ((origin != DRFLAC_SEEK_SET) && (origin != DRFLAC_SEEK_CUR))
+        return DRFLAC_FALSE;
+
     FlacStream* stream = static_cast<FlacStream*>(user_data);
-    s64 base = (origin == drflac_seek_origin_current) ? stream->file->Tell() : stream->start;
+    s64 base = (origin == DRFLAC_SEEK_CUR) ? stream->file->Tell() : stream->start;
 
     if ((base < 0) || ((base + offset) < stream->start))
         return DRFLAC_FALSE;
@@ -125,7 +128,7 @@ bool FlacDecoder::Open(MediaFile* file, const char* path)
     m_state = new DecoderState;
     m_state->stream.file = file;
     m_state->stream.start = start;
-    m_state->flac = drflac_open(flac_read_callback, flac_seek_callback, &m_state->stream, NULL);
+    m_state->flac = drflac_open(flac_read_callback, flac_seek_callback, NULL, &m_state->stream, NULL);
 
     if (m_state->flac == NULL)
     {
