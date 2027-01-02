@@ -749,10 +749,7 @@ void ScsiController::CommandAudioStopPosition()
         return;
     }
 
-    CdRomAudio::CdAudioState audio_state = m_cdrom_audio->GetCurrentState();
-
-    if (!m_laseractive->IsActive() && (audio_state != CdRomAudio::CD_AUDIO_STATE_PLAYING) &&
-        (audio_state != CdRomAudio::CD_AUDIO_STATE_PAUSED))
+    if (!m_cdrom_audio->CanSetStopLBA())
     {
         StartCheckCondition(SCSI_SENSE_COMMAND_SEQUENCE);
         return;

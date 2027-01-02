@@ -37,6 +37,7 @@ public:
     void FollowAudio(double sector);
     void FollowData(u32 lba, double sectors_left);
     void Hold(double sector);
+    u64 GetPauseClock();
     u32 ReadPosition(u32* lba);
     bool ReadSubcode(u32* sector, u32* index, u32* cycles);
     bool IsMoving();

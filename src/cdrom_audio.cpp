@@ -218,6 +218,9 @@ void CdRomAudio::LoadState(std::istream& stream, int version)
         m_idle_clock = 0;
     }
 
+    if (!m_laseractive->IsActive() && (m_current_state == CD_AUDIO_STATE_IDLE) && (m_idle_clock == 0))
+        m_current_state = CD_AUDIO_STATE_STOPPED;
+
     stream.read(reinterpret_cast<char*> (&m_current_sample), sizeof(m_current_sample));
     if (m_current_sample >= (2352 / 4))
         m_current_sample = 0;
@@ -233,7 +236,12 @@ void CdRomAudio::LoadState(std::istream& stream, int version)
     stream.read(reinterpret_cast<char*> (&m_right_sample), sizeof(m_right_sample));
 
     if (version >= 46)
+    {
         m_cdrom_pickup->LoadState(stream);
+
+        if (!m_laseractive->IsActive() && (m_current_state == CD_AUDIO_STATE_IDLE))
+            m_idle_clock = m_cdrom_pickup->GetPauseClock();
+    }
     else
     {
         if (m_current_state == CD_AUDIO_STATE_PLAYING)

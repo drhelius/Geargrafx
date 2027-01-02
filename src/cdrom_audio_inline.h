@@ -119,12 +119,21 @@ INLINE CdRomAudio::CdAudioState CdRomAudio::GetSubcodeState()
     {
         if (m_cdrom_pickup->IsMoving())
             return CD_AUDIO_STATE_STOPPED;
-        if ((m_current_state == CD_AUDIO_STATE_IDLE) &&
-            ((m_cdrom->GetMasterClockCycles() - m_idle_clock) < k_cdrom_audio_idle_cycles))
+        if ((m_current_state == CD_AUDIO_STATE_IDLE) && (m_cdrom->GetMasterClockCycles() < m_idle_clock))
             return CD_AUDIO_STATE_STOPPED;
         return m_current_state;
     }
     return GetCurrentState();
+}
+
+INLINE bool CdRomAudio::CanSetStopLBA()
+{
+    if (m_laseractive->IsActive() || (m_current_state == CD_AUDIO_STATE_PLAYING) ||
+        (m_current_state == CD_AUDIO_STATE_PAUSED))
+        return true;
+
+    return (m_current_state == CD_AUDIO_STATE_IDLE) &&
+        (m_cdrom->GetMasterClockCycles() >= (m_idle_clock + k_cdrom_audio_sector_cycles));
 }
 
 INLINE u32 CdRomAudio::ReadSubcodePosition(u32* lba)
@@ -202,12 +211,14 @@ INLINE void CdRomAudio::PauseAudio()
 {
     m_playback_delay_cycles = 0;
     m_current_state = CD_AUDIO_STATE_IDLE;
-    m_idle_clock = m_cdrom->GetMasterClockCycles();
     TraceCdRomAudioEvent(TRACE_CDROM_AUDIO_STATE, m_current_lba);
     if (m_laseractive->IsActive())
         m_laseractive->NotifyAudioStop(true);
     else
+    {
         m_cdrom_pickup->Hold(m_current_lba);
+        m_idle_clock = m_cdrom_pickup->GetPauseClock();
+    }
 }
 
 INLINE void CdRomAudio::SetIdle()
@@ -249,9 +260,10 @@ INLINE void CdRomAudio::SetStopLBA(u32 lba, CdAudioStopEvent event)
 
     if (m_laseractive->IsActive())
         m_laseractive->SetAudioEnd(lba);
-    else if (m_current_state == CD_AUDIO_STATE_PAUSED)
+    else if ((m_current_state == CD_AUDIO_STATE_PAUSED) || (m_current_state == CD_AUDIO_STATE_IDLE))
     {
         m_seek_cycles = 0;
+        m_current_sample = 0;
         m_playback_delay_cycles = (s32)m_cdrom_pickup->PlayAudio();
     }
 

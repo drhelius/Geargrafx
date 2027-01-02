@@ -41,6 +41,8 @@ static const double k_pickup_data_window_end = 10.0;
 static const double k_pickup_jump_sectors = 1.2 - k_pickup_audio_delay;
 static const double k_pickup_data_sectors = 2.0;
 
+static const double k_pickup_pause_sectors = 0.0205 * k_pickup_sectors_per_second;
+static const double k_pickup_pause_delay = 0.0024 * GG_MASTER_CLOCK_RATE;
 static const double k_pickup_status_delay = 0.0043 * GG_MASTER_CLOCK_RATE;
 static const double k_pickup_data_phase_delay = 0.00375 * GG_MASTER_CLOCK_RATE;
 static const double k_pickup_subcode_delay = 0.00595 * GG_MASTER_CLOCK_RATE;
@@ -186,6 +188,14 @@ void CdRomPickup::Hold(double sector)
     m_origin = sector;
     m_window_end = sector - k_pickup_audio_window_end;
     m_hold = true;
+}
+
+u64 CdRomPickup::GetPauseClock()
+{
+    double position = Position(m_clock);
+    double frame = ceil(position + k_pickup_pause_sectors);
+
+    return m_clock + (u64)(((frame - position) * k_pickup_sector_cycles) + k_pickup_pause_delay);
 }
 
 u32 CdRomPickup::ReadPosition(u32* lba)

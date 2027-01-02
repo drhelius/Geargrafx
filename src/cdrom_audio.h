@@ -73,6 +73,7 @@ public:
     int EndFrame(s16* sample_buffer);
     CdAudioState GetCurrentState();
     CdAudioState GetSubcodeState();
+    bool CanSetStopLBA();
     u32 ReadSubcodePosition(u32* lba);
     CdRomAudio_State* GetState();
     bool IsSeeking();
@@ -125,7 +126,7 @@ private:
     LaserActive* m_laseractive;
 };
 
-static const u64 k_cdrom_audio_idle_cycles = GG_MASTER_CLOCK_RATE / 40;
+static const u64 k_cdrom_audio_sector_cycles = GG_MASTER_CLOCK_RATE / 75;
 
 #include "cdrom_audio_inline.h"
 
